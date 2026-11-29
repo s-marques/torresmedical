@@ -33,3 +33,7 @@ auth.json
 # Testes de layout no celular (Playwright)
 /apps/web/test-results/
 /apps/web/playwright-report/
+
+# PoC #173: config com tokens e evidências da execução
+*.local.json
+*.local.jsonl

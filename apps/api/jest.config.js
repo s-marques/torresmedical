@@ -1,7 +1,7 @@
 /** @type {import('jest').Config} */
 module.exports = {
   moduleFileExtensions: ['js', 'json', 'ts'],
-  roots: ['<rootDir>/src', '<rootDir>/test', '<rootDir>/prisma'],
+  roots: ['<rootDir>/src', '<rootDir>/test', '<rootDir>/prisma', '<rootDir>/scripts'],
   testRegex: '.*\\.(spec|e2e-spec)\\.ts$',
   transform: {
     // CommonJS no Jest: o client do Prisma 7 usa import() dinâmico, que o Jest só

@@ -831,6 +831,15 @@ o provider no módulo e acrescente o id em `EXPORTACAO_LOTE_ENTIDADES` (`package
 roda sem o teto de linhas (`ExportService.semLimite`) e com a transação de até 15 minutos
 (`transactionTimeoutMs` do `@MessageConsumer`).
 
+## WhatsApp multinúmero (decisão e PoC, #173)
+
+Investigação sobre operar vários números (clínica e profissionais) de forma autorizada pelo provedor.
+A **proposta de decisão** (opções, custo, riscos, recomendação e pendências) está em
+[`docs/decisoes/whatsapp-multinumero.md`](docs/decisoes/whatsapp-multinumero.md). A prova de conceito
+(`status`, receber e enviar por 2 números) fica em
+[`apps/api/scripts/poc-whatsapp-multinumero`](apps/api/scripts/poc-whatsapp-multinumero/README.md), com
+roteiro e config de exemplo; a config real e as evidências ficam fora do git (`*.local.*`).
+
 ## Scripts (na raiz)
 
 ```bash
