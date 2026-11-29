@@ -1,8 +1,8 @@
 # WhatsApp multinúmero: viabilidade e autorização do provedor (#173)
 
 - **Status:** PROPOSTA. A recomendação abaixo precisa da confirmação do dev, e os critérios de aceite da
-  #173 só se completam com a PoC rodada (roteiro em
-  [`apps/api/scripts/poc-whatsapp-multinumero/README.md`](../../apps/api/scripts/poc-whatsapp-multinumero/README.md)).
+  #173 só se completam com a PoC rodada. **Como testar:**
+  [`whatsapp-multinumero-como-testar.md`](whatsapp-multinumero-como-testar.md).
 - **Pesquisado em:** 29/11/2026, em documentação pública. O que não pôde ser confirmado por fonte pública
   está marcado como **a confirmar**.
 - **Requisito do cliente:** "Integração de múltiplos números depende de viabilidade e autorização da
@@ -78,8 +78,8 @@
    profissionais nela enquanto o risco de bloqueio não for aceito por escrito pelo cliente.
 3. **Alternativa mista:** número da clínica na Cloud API (é o ativo que não pode ser perdido) e
    profissionais na DinastiAPI até migrar. Pior em risco que o item 1, melhor em esforço inicial.
-4. **Rodar a PoC antes de qualquer desenvolvimento**, nos dois números, com o roteiro da pasta
-   `apps/api/scripts/poc-whatsapp-multinumero/`.
+4. **Rodar a PoC antes de qualquer desenvolvimento**, nos dois números, seguindo
+   [`whatsapp-multinumero-como-testar.md`](whatsapp-multinumero-como-testar.md).
 
 ## 6. Validação por número
 
