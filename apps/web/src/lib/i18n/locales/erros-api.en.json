@@ -71,5 +71,7 @@
   "CONTA_RECEBER_BAIXA_EXCEDE_SALDO": "The amount received is greater than the open balance",
   "CONTA_RECEBER_RENEGOCIACAO_SOMA": "The installments must add up to the open balance",
   "META_COMERCIAL_DUPLICADA": "There is already a goal for this metric in this period for the same owner",
-  "META_COMERCIAL_PERIODO_INVALIDO": "Invalid period for the chosen type"
+  "META_COMERCIAL_PERIODO_INVALIDO": "Invalid period for the chosen type",
+  "ASSISTENTE_INDISPONIVEL": "The assistant is unavailable right now. Try again later",
+  "ASSISTENTE_LIMITE_EXCEDIDO": "Too many questions in a row. Wait a moment and try again"
 }

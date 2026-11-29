@@ -163,6 +163,7 @@ export const PAGINAS: Partial<Record<TelaId, ComponentType>> = {
     () => import('@/features/gestao-profissionais/receita-profissionais/ReceitaProfissionaisPage'),
   ),
   'painel.painel': lazy(() => import('@/features/painel/painel/PainelPage')),
+  'painel.busca-inteligente': lazy(() => import('@/features/painel/assistente/AssistentePage')),
   'regulatorio-qualidade.funcionarios': lazy(
     () => import('@/features/regulatorio-qualidade/funcionarios/FuncionariosPage'),
   ),

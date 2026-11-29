@@ -115,12 +115,12 @@ const GERENCIA: AcessosPorTela = {
   'configuracoes-gestao.respostas-rapidas': 'E',
   'configuracoes-gestao.configuracoes': 'V',
   'configuracoes-gestao.minha-empresa': 'E',
-  'painel.busca-inteligente': 'V',
+  'painel.busca-inteligente': 'T',
 };
 
 const RECEPCAO: AcessosPorTela = {
   'painel.painel': 'V',
-  'painel.busca-inteligente': 'V',
+  'painel.busca-inteligente': 'T',
   'comercial-atendimento.atividades': 'C',
   'comercial-atendimento.pacientes': 'E',
   'comercial-atendimento.origens-cliente': 'V',
@@ -143,7 +143,7 @@ const RECEPCAO: AcessosPorTela = {
 
 const MEDICO: AcessosPorTela = {
   'painel.painel': 'V',
-  'painel.busca-inteligente': 'V',
+  'painel.busca-inteligente': 'T',
   'comercial-atendimento.pacientes': 'V',
   'comercial-atendimento.agenda': 'C',
   'comercial-atendimento.pesquisa-profissional': 'V',
@@ -201,7 +201,7 @@ const FINANCEIRO: AcessosPorTela = {
 
 const COMERCIAL: AcessosPorTela = {
   'painel.painel': 'V',
-  'painel.busca-inteligente': 'V',
+  'painel.busca-inteligente': 'T',
   'comercial-atendimento.pipeline': 'T',
   'comercial-atendimento.negocios': 'T',
   'comercial-atendimento.atividades': 'T',

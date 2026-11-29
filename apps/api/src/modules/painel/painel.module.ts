@@ -9,6 +9,11 @@ import { GestaoProfissionaisModule } from '../gestao-profissionais/gestao-profis
 import { AlertasAgendador } from './alertas/alertas.agendador';
 import { AlertasController } from './alertas/alertas.controller';
 import { AlertasService } from './alertas/alertas.service';
+import { AssistenteController } from './assistente/assistente.controller';
+import { AssistenteService } from './assistente/assistente.service';
+import { FerramentasAssistente } from './assistente/ferramentas-assistente';
+import { PROVEDOR_IA } from './assistente/provedor-ia';
+import { carregarConfigOpenAi, ProvedorOpenAi } from './assistente/provedor-openai';
 import { BuscaController } from './busca/busca.controller';
 import { BuscaService } from './busca/busca.service';
 import { DashboardController } from './dashboard/dashboard.controller';
@@ -24,11 +29,18 @@ import { OcupacaoService } from './ocupacao/ocupacao.service';
     FinanceiroModule,
     GestaoProfissionaisModule,
   ],
-  controllers: [DashboardController, AlertasController, BuscaController],
+  controllers: [DashboardController, AlertasController, BuscaController, AssistenteController],
   providers: [
     DashboardService,
     OcupacaoService,
     BuscaService,
+    // Assistente Inteligente (#59): o provedor de IA é trocável por este token.
+    AssistenteService,
+    FerramentasAssistente,
+    {
+      provide: PROVEDOR_IA,
+      useFactory: () => new ProvedorOpenAi(carregarConfigOpenAi(process.env)),
+    },
     AlertasService,
     AlertasAgendador,
     // Regras da central de notificações (#160): cada módulo dono do dado contribui com as suas.

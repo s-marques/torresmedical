@@ -132,6 +132,7 @@ model Usuario {
   canaisWhatsapp    CanalWhatsappUsuario[]
   profissionais     UsuarioProfissional[]
   preferencias      PreferenciaUsuario?
+  conversasAssistente ConversaAssistente[]
 
   @@index([empresaId])
   @@index([perfilId])
@@ -4421,4 +4422,39 @@ model CobrancaEnvio {
   @@unique([contaReceberId, marco])
   @@index([createdAt])
   @@map("cobrancas_envios")
+}
+
+enum PapelMensagemAssistente {
+  USUARIO
+  ASSISTENTE
+}
+
+/// Conversa do Assistente Inteligente (issue #59). Só o próprio usuário a enxerga. O conteúdo
+/// pode trazer dado pessoal: nunca vai para log.
+model ConversaAssistente {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId String    @map("usuario_id") @db.Uuid
+  titulo    String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  usuario   Usuario              @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  mensagens MensagemAssistente[]
+
+  @@index([usuarioId, updatedAt])
+  @@map("conversas_assistente")
+}
+
+model MensagemAssistente {
+  id         String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversaId String                  @map("conversa_id") @db.Uuid
+  papel      PapelMensagemAssistente
+  conteudo   String
+  createdAt  DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversa ConversaAssistente @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+
+  @@index([conversaId, createdAt])
+  @@map("mensagens_assistente")
 }

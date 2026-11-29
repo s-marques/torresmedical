@@ -2687,5 +2687,38 @@
       "vazio": "No goals registered in the period. Add one in the Goals tab.",
       "realizadoDeProjetado": "{{realizado}} of {{projetado}}"
     }
+  },
+  "assistente": {
+    "titulo": "Smart Assistant",
+    "descricao": "Ask about your data — queries the database in real time",
+    "novaConversa": "New conversation",
+    "conversas": "Conversations",
+    "recolherPainel": "Collapse side panel",
+    "expandirPainel": "Expand side panel",
+    "semConversas": "No conversations yet",
+    "grupos": {
+      "hoje": "Today",
+      "ontem": "Yesterday",
+      "anteriores": "Earlier"
+    },
+    "boasVindas": "How can I help?",
+    "explicacao": "Ask about patients, appointments, finance, professionals, sales and more. I check the data in real time.",
+    "sugestoes": [
+      "How many appointments do we have today?",
+      "Which patients have open accounts?",
+      "Give me a report of the 10 biggest debtors",
+      "What is this month's revenue?"
+    ],
+    "placeholder": "Ask about your data... (Enter to send)",
+    "campoPergunta": "Question to the assistant",
+    "enviar": "Send",
+    "voce": "You",
+    "assistente": "Assistant",
+    "consultando": "Checking the data…",
+    "excluirConversa": "Delete conversation",
+    "excluirTitulo": "Delete conversation?",
+    "excluirDescricao": "This action cannot be undone.",
+    "excluir": "Delete",
+    "erroCarregar": "Could not load the conversation."
   }
 }

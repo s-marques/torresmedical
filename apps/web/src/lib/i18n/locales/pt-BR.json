@@ -2576,5 +2576,38 @@
       "vazio": "Nenhuma meta cadastrada no período. Cadastre uma na aba Metas.",
       "realizadoDeProjetado": "{{realizado}} de {{projetado}}"
     }
+  },
+  "assistente": {
+    "titulo": "Assistente Inteligente",
+    "descricao": "Pergunte sobre seus dados — consulta o banco em tempo real",
+    "novaConversa": "Nova conversa",
+    "conversas": "Conversas",
+    "recolherPainel": "Recolher painel lateral",
+    "expandirPainel": "Expandir painel lateral",
+    "semConversas": "Nenhuma conversa ainda",
+    "grupos": {
+      "hoje": "Hoje",
+      "ontem": "Ontem",
+      "anteriores": "Anteriores"
+    },
+    "boasVindas": "Como posso ajudar?",
+    "explicacao": "Pergunte sobre pacientes, agendamentos, financeiro, profissionais, vendas e mais. Consulto os dados em tempo real.",
+    "sugestoes": [
+      "Quantos agendamentos temos hoje?",
+      "Quais pacientes tem contas em aberto?",
+      "Me faz um relatorio dos 10 maiores devedores",
+      "Qual o faturamento deste mes?"
+    ],
+    "placeholder": "Pergunte sobre seus dados... (Enter para enviar)",
+    "campoPergunta": "Pergunta ao assistente",
+    "enviar": "Enviar",
+    "voce": "Você",
+    "assistente": "Assistente",
+    "consultando": "Consultando os dados…",
+    "excluirConversa": "Excluir conversa",
+    "excluirTitulo": "Excluir conversa?",
+    "excluirDescricao": "Esta ação não pode ser desfeita.",
+    "excluir": "Excluir",
+    "erroCarregar": "Não foi possível carregar a conversa."
   }
 }
