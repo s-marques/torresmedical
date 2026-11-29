@@ -105,6 +105,7 @@ export * from './schemas/gestao-profissionais/protocolo-mae';
 export * from './schemas/gestao-profissionais/receita-profissional';
 export * from './schemas/lookups/lookup';
 export * from './schemas/painel/alertas';
+export * from './schemas/painel/assistente';
 export * from './schemas/painel/busca';
 export * from './schemas/painel/dashboard';
 export * from './schemas/regulatorio-qualidade/alvara-licenca';
