@@ -67,8 +67,7 @@ const paraConversa = (c: ConversaRow): ConversaAssistente => ({
   atualizadaEm: c.updatedAt.toISOString(),
 });
 
-const naoEncontrada = () =>
-  new ApiException(404, ErrorCode.NOT_FOUND, 'Conversa não encontrada');
+const naoEncontrada = () => new ApiException(404, ErrorCode.NOT_FOUND, 'Conversa não encontrada');
 
 /**
  * Assistente Inteligente (issue #59). Cada usuário só vê e altera as próprias conversas (conversa

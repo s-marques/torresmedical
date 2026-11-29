@@ -78,7 +78,9 @@ describe('Painel: Assistente Inteligente (e2e)', () => {
   });
 
   const perguntar = (usuario: Awaited<ReturnType<typeof criarUsuarioTeste>>, corpo: unknown) =>
-    comUsuario(app, usuario).post(PERGUNTAS).send(corpo as object);
+    comUsuario(app, usuario)
+      .post(PERGUNTAS)
+      .send(corpo as object);
 
   describe('POST /perguntas', () => {
     it('abre uma conversa, responde e audita só com ids', async () => {
@@ -145,7 +147,9 @@ describe('Painel: Assistente Inteligente (e2e)', () => {
 
     it('401 sem login e 403 sem a permissão de criar', async () => {
       await request(app.getHttpServer()).post(PERGUNTAS).send({ pergunta: 'Oi' }).expect(401);
-      const somenteVer = await criarUsuarioTeste(app, { permissoes: ['painel.busca-inteligente.ver'] });
+      const somenteVer = await criarUsuarioTeste(app, {
+        permissoes: ['painel.busca-inteligente.ver'],
+      });
 
       await perguntar(somenteVer, { pergunta: 'Oi' }).expect(403);
       expect(await prisma.conversaAssistente.count()).toBe(0);
@@ -263,7 +267,9 @@ describe('Painel: Assistente Inteligente (e2e)', () => {
     });
 
     it('403 sem a permissão de ver', async () => {
-      await comUsuario(app, await criarUsuarioTeste(app)).get(CONVERSAS).expect(403);
+      await comUsuario(app, await criarUsuarioTeste(app))
+        .get(CONVERSAS)
+        .expect(403);
     });
   });
 
@@ -318,7 +324,9 @@ describe('Painel: Assistente Inteligente (e2e)', () => {
         (await comUsuario(app, usuario).get(CONVERSAS).expect(200)).body,
       );
       expect(data).toHaveLength(0);
-      expect(await prisma.conversaAssistente.count({ where: { deletedAt: { not: null } } })).toBe(1);
+      expect(await prisma.conversaAssistente.count({ where: { deletedAt: { not: null } } })).toBe(
+        1,
+      );
     });
 
     it('404 em conversa de outro usuário, sem auditar', async () => {

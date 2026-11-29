@@ -1,4 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import {
   conversaAssistenteDetalheSchema,
@@ -12,11 +21,7 @@ import {
 } from '@torres/shared';
 import { CurrentUser, RequirePermission } from '../../../common/auth/auth.decorators';
 import type { UsuarioAutenticado } from '../../../common/auth/usuario-autenticado';
-import {
-  ApiErrorResponses,
-  ApiZodBody,
-  ApiZodResponse,
-} from '../../../common/swagger/zod-openapi';
+import { ApiErrorResponses, ApiZodBody, ApiZodResponse } from '../../../common/swagger/zod-openapi';
 import { ZodValidationPipe } from '../../../common/validation/zod-validation.pipe';
 import { AssistenteService } from './assistente.service';
 

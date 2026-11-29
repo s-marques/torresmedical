@@ -2687,5 +2687,38 @@
       "vazio": "No hay metas registradas en el período. Registre una en la pestaña Metas.",
       "realizadoDeProjetado": "{{realizado}} de {{projetado}}"
     }
+  },
+  "assistente": {
+    "titulo": "Asistente Inteligente",
+    "descricao": "Pregunta sobre tus datos — consulta la base en tiempo real",
+    "novaConversa": "Nueva conversación",
+    "conversas": "Conversaciones",
+    "recolherPainel": "Contraer panel lateral",
+    "expandirPainel": "Expandir panel lateral",
+    "semConversas": "Aún no hay conversaciones",
+    "grupos": {
+      "hoje": "Hoy",
+      "ontem": "Ayer",
+      "anteriores": "Anteriores"
+    },
+    "boasVindas": "¿Cómo puedo ayudar?",
+    "explicacao": "Pregunta sobre pacientes, citas, finanzas, profesionales, ventas y más. Consulto los datos en tiempo real.",
+    "sugestoes": [
+      "¿Cuántas citas tenemos hoy?",
+      "¿Qué pacientes tienen cuentas abiertas?",
+      "Hazme un informe de los 10 mayores deudores",
+      "¿Cuál es la facturación de este mes?"
+    ],
+    "placeholder": "Pregunta sobre tus datos... (Enter para enviar)",
+    "campoPergunta": "Pregunta al asistente",
+    "enviar": "Enviar",
+    "voce": "Tú",
+    "assistente": "Asistente",
+    "consultando": "Consultando los datos…",
+    "excluirConversa": "Eliminar conversación",
+    "excluirTitulo": "¿Eliminar conversación?",
+    "excluirDescricao": "Esta acción no se puede deshacer.",
+    "excluir": "Eliminar",
+    "erroCarregar": "No se pudo cargar la conversación."
   }
 }

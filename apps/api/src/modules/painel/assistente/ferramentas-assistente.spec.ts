@@ -19,7 +19,11 @@ function criar(permissoes: Permissao[], escopo = escopoFalso()) {
       ],
     }),
   };
-  const service = new FerramentasAssistente(recepcao as never, indicadores as never, escopo as never);
+  const service = new FerramentasAssistente(
+    recepcao as never,
+    indicadores as never,
+    escopo as never,
+  );
   return { ferramentas: service.para({ permissoes: new Set(permissoes) }), recepcao, indicadores };
 }
 

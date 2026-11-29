@@ -20,7 +20,9 @@ describe('tituloDaConversa', () => {
 
 describe('perguntarAssistenteSchema', () => {
   it('aceita pergunta com ou sem conversa', () => {
-    expect(perguntarAssistenteSchema.safeParse({ pergunta: ' Oi ' }).data).toEqual({ pergunta: 'Oi' });
+    expect(perguntarAssistenteSchema.safeParse({ pergunta: ' Oi ' }).data).toEqual({
+      pergunta: 'Oi',
+    });
     const conversaId = '00000000-0000-4000-8000-000000000001';
     expect(perguntarAssistenteSchema.safeParse({ conversaId, pergunta: 'Oi' }).success).toBe(true);
   });
@@ -30,9 +32,12 @@ describe('perguntarAssistenteSchema', () => {
       'Pergunta é obrigatória.',
     );
     expect(
-      perguntarAssistenteSchema.safeParse({ pergunta: 'x'.repeat(PERGUNTA_ASSISTENTE_MAXIMO + 1) }).success,
+      perguntarAssistenteSchema.safeParse({ pergunta: 'x'.repeat(PERGUNTA_ASSISTENTE_MAXIMO + 1) })
+        .success,
     ).toBe(false);
-    expect(perguntarAssistenteSchema.safeParse({ conversaId: 'abc', pergunta: 'Oi' }).success).toBe(false);
+    expect(perguntarAssistenteSchema.safeParse({ conversaId: 'abc', pergunta: 'Oi' }).success).toBe(
+      false,
+    );
     expect(perguntarAssistenteSchema.safeParse({ pergunta: 'Oi', extra: 1 }).success).toBe(false);
   });
 });

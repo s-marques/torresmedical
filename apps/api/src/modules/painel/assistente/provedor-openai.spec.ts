@@ -7,7 +7,12 @@ jest.mock('openai', () => ({
   default: jest.fn().mockImplementation(() => ({ chat: { completions: { create } } })),
 }));
 
-const CONFIG: ConfigOpenAi = { apiKey: 'chave-de-teste', modelo: 'modelo-teste', timeoutMs: 1000, maxPassos: 3 };
+const CONFIG: ConfigOpenAi = {
+  apiKey: 'chave-de-teste',
+  modelo: 'modelo-teste',
+  timeoutMs: 1000,
+  maxPassos: 3,
+};
 const ENTRADA = { instrucoes: 'regras', historico: [{ papel: 'user' as const, conteudo: 'Oi' }] };
 
 const texto = (content: string) => ({ choices: [{ message: { role: 'assistant', content } }] });
@@ -54,7 +59,9 @@ describe('ProvedorOpenAi', () => {
   });
 
   it('executa a ferramenta pedida e devolve o resultado ao modelo', async () => {
-    create.mockResolvedValueOnce(chamada('total', '{"mes":"2026-11"}')).mockResolvedValueOnce(texto('São 7.'));
+    create
+      .mockResolvedValueOnce(chamada('total', '{"mes":"2026-11"}'))
+      .mockResolvedValueOnce(texto('São 7.'));
     const executar = jest.fn().mockResolvedValue({ total: 7 });
 
     const resposta = await new ProvedorOpenAi(CONFIG).responder({
