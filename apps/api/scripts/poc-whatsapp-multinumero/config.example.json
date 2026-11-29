@@ -1,0 +1,22 @@
+{
+  "porta": 7600,
+  "graphVersion": "v23.0",
+  "appSecret": "segredo-do-app-meta",
+  "verifyToken": "token-qualquer-para-o-handshake",
+  "numeros": [
+    {
+      "rotulo": "clinica",
+      "tipo": "clinica",
+      "provedor": "cloud-api",
+      "phoneNumberId": "id-do-numero-no-whatsapp-manager",
+      "accessToken": "token-de-acesso"
+    },
+    {
+      "rotulo": "profissional",
+      "tipo": "profissional",
+      "provedor": "dinastiapi",
+      "baseUrl": "https://instancia.exemplo.com.br",
+      "token": "token-da-instancia"
+    }
+  ]
+}
