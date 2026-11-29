@@ -35,21 +35,3 @@ ALTER TABLE "conversas_assistente" ADD CONSTRAINT "conversas_assistente_usuario_
 
 -- AddForeignKey
 ALTER TABLE "mensagens_assistente" ADD CONSTRAINT "mensagens_assistente_conversa_id_fkey" FOREIGN KEY ("conversa_id") REFERENCES "conversas_assistente"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- Tela Busca Inteligente (issue #59): quem já via a tela passa a poder perguntar (criar) e excluir
--- as próprias conversas. Idempotente; só acrescenta.
-INSERT INTO "perfis_permissoes" ("perfil_id", "permissao")
-SELECT p."id", v."permissao"
-FROM "perfis" p
-JOIN (VALUES
-  ('Gerência', 'painel.busca-inteligente.criar'),
-  ('Gerência', 'painel.busca-inteligente.excluir'),
-  ('Recepção', 'painel.busca-inteligente.criar'),
-  ('Recepção', 'painel.busca-inteligente.excluir'),
-  ('Médico', 'painel.busca-inteligente.criar'),
-  ('Médico', 'painel.busca-inteligente.excluir'),
-  ('Comercial', 'painel.busca-inteligente.criar'),
-  ('Comercial', 'painel.busca-inteligente.excluir')
-) AS v("nome", "permissao") ON v."nome" = p."nome"
-WHERE p."padrao" = true
-ON CONFLICT DO NOTHING;
