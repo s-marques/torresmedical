@@ -64,6 +64,9 @@ export const PAGINAS: Partial<Record<TelaId, ComponentType>> = {
   'comercial-atendimento.whatsapp': lazy(
     () => import('@/features/comercial-atendimento/whatsapp/WhatsappPage'),
   ),
+  'consultorio-assistencial.relatorios': lazy(
+    () => import('@/features/consultorio-assistencial/relatorios/RelatoriosAssistencialPage'),
+  ),
   'consultorio-assistencial.atendimento-medico': lazy(
     () => import('@/features/consultorio-assistencial/atendimento-medico/AtendimentoMedicoPage'),
   ),

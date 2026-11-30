@@ -1143,6 +1143,13 @@
     "modulo": "Comercial",
     "relatorios": "Relatórios"
   },
+  "relatoriosAssistencial": {
+    "titulo": "Relatórios Assistenciais",
+    "descricao": "Saldo de pacotes, aplicações, tempo de consulta, faltas e tempos de atendimento.",
+    "painel": "Painel",
+    "modulo": "Consultório / Assistencial",
+    "relatorios": "Relatórios"
+  },
   "relatoriosEstoque": {
     "titulo": "Relatórios de Estoque",
     "descricao": "Vencimentos, perdas, posição, movimentação, compras, curva ABC, consumo e previsão de compras.",

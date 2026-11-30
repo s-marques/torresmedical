@@ -61,6 +61,7 @@ import { MensalidadesController } from './mensalidades/mensalidades.controller';
 import { MensalidadesTitulosService } from './mensalidades/mensalidades-titulos.service';
 import { MensalidadesService } from './mensalidades/mensalidades.service';
 import { PacotesController } from './pacotes/pacotes.controller';
+import { DadosRelatorioAssistencialService } from './relatorios/dados-relatorio-assistencial.service';
 import { RelatoriosComercial } from './relatorios/relatorios-comercial';
 import { PacotesService } from './pacotes/pacotes.service';
 import { CrmConfigController } from './pipeline/crm-config.controller';
@@ -180,6 +181,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     PesquisaProfissionalAgendador,
     InsightsAgendaAiGrowth,
     RelatoriosComercial,
+    DadosRelatorioAssistencialService,
     IndicadoresGestaoService,
   ],
   exports: [
@@ -201,6 +203,8 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     // Painel "Hoje" (#170): resumo do dia e negócios abertos por marco.
     RecepcaoService,
     NegociosListaService,
+    // Relatórios Assistenciais (#43): agendamentos, pacotes e pacientes do período.
+    DadosRelatorioAssistencialService,
     // Mensagens automáticas por WhatsApp: régua de cobrança do Financeiro (#166).
     MensagensSaidaWhatsappService,
   ],

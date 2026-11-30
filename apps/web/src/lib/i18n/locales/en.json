@@ -1254,6 +1254,13 @@
     "modulo": "Commercial",
     "relatorios": "Reports"
   },
+  "relatoriosAssistencial": {
+    "titulo": "Care Reports",
+    "descricao": "Package balance, applications, consultation time, no-shows and waiting times.",
+    "painel": "Dashboard",
+    "modulo": "Clinical / Care",
+    "relatorios": "Reports"
+  },
   "relatoriosEstoque": {
     "titulo": "Inventory Reports",
     "descricao": "Expirations, losses, stock position, movements, purchases, ABC curve, consumption and purchase forecast.",
