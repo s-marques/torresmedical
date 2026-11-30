@@ -1,5 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ProntuariosLoteFonte } from './prontuarios/prontuarios-lote.fonte';
+import { criarRelatoriosController } from '../../common/relatorios/relatorios.controller';
 import { ComercialAtendimentoModule } from '../comercial-atendimento/comercial-atendimento.module';
 import { ConfiguracoesGestaoModule } from '../configuracoes-gestao/configuracoes-gestao.module';
 import { GestaoProfissionaisModule } from '../gestao-profissionais/gestao-profissionais.module';
@@ -23,6 +24,7 @@ import { AtendimentoRegistrosController } from './prontuarios/atendimento-regist
 import { ProntuarioExportacaoService } from './prontuarios/prontuario-exportacao.service';
 import { ProntuariosController } from './prontuarios/prontuarios.controller';
 import { ProntuariosService } from './prontuarios/prontuarios.service';
+import { RelatoriosAssistencial } from './relatorios/relatorios-assistencial';
 import { SoroterapiaController } from './soroterapia/soroterapia.controller';
 import { SoroterapiaService } from './soroterapia/soroterapia.service';
 import { PrescricoesController } from './receituarios/prescricoes.controller';
@@ -57,6 +59,7 @@ import { ReceituarioBlocosService } from './receituarios/receituario-blocos.serv
     ReceituarioBlocosController,
     PrescricoesController,
     SoroterapiaController,
+    criarRelatoriosController('consultorio-assistencial.relatorios', RelatoriosAssistencial),
   ],
   providers: [
     ProntuariosLoteFonte,
@@ -76,6 +79,7 @@ import { ReceituarioBlocosService } from './receituarios/receituario-blocos.serv
     ReceituarioBlocosService,
     PrescricoesService,
     SoroterapiaService,
+    RelatoriosAssistencial,
   ],
   exports: [PacientesVinculadosService],
 })
