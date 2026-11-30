@@ -5,6 +5,7 @@ import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { ENTIDADE_RELATORIO } from '../../src/common/relatorios/relatorios.controller';
 import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth';
 import { createE2eApp } from '../utils/create-e2e-app';
+import { diaDaClinica } from '../utils/datas';
 import { truncateAll } from '../utils/database';
 import { expectAudit } from '../utils/expect-audit';
 
@@ -19,7 +20,8 @@ const TODAS: readonly Permissao[] = [
 ];
 
 const DIA_MS = 86_400_000;
-const diaIso = (dias: number) => new Date(Date.now() + dias * DIA_MS).toISOString().slice(0, 10);
+/** Dia no fuso da clínica, como o serviço (em UTC erraria 1 dia entre 21h e 0h em São Paulo). */
+const diaIso = (dias: number) => diaDaClinica(dias);
 const data = (dias: number) => new Date(`${diaIso(dias)}T00:00:00Z`);
 /** Janela larga: do ano passado até o próximo. */
 const PERIODO = { de: diaIso(-400), ate: diaIso(400) };
