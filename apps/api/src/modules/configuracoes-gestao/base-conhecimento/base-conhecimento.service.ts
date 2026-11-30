@@ -41,6 +41,26 @@ export class BaseConhecimentoService {
     });
   }
 
+  /**
+   * Documentos que a IA pode usar: os já indexados, do profissional da linha e os gerais (sem
+   * profissional). Sem `profissionalId`, só os gerais (issue #174).
+   */
+  indexadosParaIa(
+    profissionalId: string | null,
+  ): Promise<Pick<DocumentoConhecimento, 'titulo' | 'categoria' | 'conteudo'>[]> {
+    return this.txHost.tx.documentoConhecimento.findMany({
+      where: {
+        deletedAt: null,
+        indexadoEm: { not: null },
+        OR: profissionalId
+          ? [{ profissionalId }, { profissionalId: null }]
+          : [{ profissionalId: null }],
+      },
+      orderBy: [{ categoria: 'asc' }, { titulo: 'asc' }],
+      select: { titulo: true, categoria: true, conteudo: true },
+    });
+  }
+
   async findById(id: string): Promise<DocumentoConhecimento> {
     const documento = await this.txHost.tx.documentoConhecimento.findFirst({
       where: { id, deletedAt: null },

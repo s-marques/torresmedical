@@ -1627,6 +1627,8 @@ model ConversaWhatsapp {
   atendente Usuario?           @relation(fields: [atendenteId], references: [id], onDelete: SetNull)
   mensagens MensagemWhatsapp[]
   tags      ConversaTag[]
+  decisoesIa DecisaoIaWhatsapp[]
+  negocios  Negocio[]
 
   @@index([canalId, status, ultimaMensagemEm])
   @@index([contatoId])
@@ -1701,11 +1703,71 @@ model MensagemWhatsapp {
   envioConfirmacao     EnvioConfirmacao?
   pesquisaNps          PesquisaNps?
   pesquisaProfissional PesquisaProfissional?
+  decisaoIa            DecisaoIaWhatsapp?
 
   @@index([conversaId, enviadaEm])
   @@index([autorUsuarioId])
   @@index([respondeAId])
   @@map("mensagens_whatsapp")
+}
+
+enum IntencaoIa {
+  AGENDAR
+  REMARCAR
+  CANCELAR
+  DUVIDA_ADMINISTRATIVA
+  VALORES
+  LOCALIZACAO
+  LEAD_PROFISSIONAL
+  RISCO_CLINICO
+  OUTRO
+
+  @@map("intencao_ia")
+}
+
+enum DecisaoIa {
+  RESPONDEU
+  TRANSFERIU
+  RISCO
+
+  @@map("decisao_ia")
+}
+
+enum MotivoTransferenciaIa {
+  SEM_RESPOSTA_NA_BASE
+  PEDIDO_DE_AGENDA
+  MIDIA_NAO_SUPORTADA
+  IA_INDISPONIVEL
+  RESPOSTA_INVALIDA
+  NUMERO_EM_BYPASS
+  RISCO_CLINICO
+
+  @@map("motivo_transferencia_ia")
+}
+
+/// Dono: comercial-atendimento. O que a IA de primeiro atendimento fez com uma mensagem recebida
+/// (issue #174). Uma linha por mensagem (`mensagem_id` único): é o que torna o consumidor
+/// idempotente e alimenta o monitoramento da IA (#177). Não guarda o texto da conversa.
+model DecisaoIaWhatsapp {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversaId           String                 @map("conversa_id") @db.Uuid
+  mensagemId           String                 @unique @map("mensagem_id") @db.Uuid
+  intencao             IntencaoIa
+  decisao              DecisaoIa
+  motivoTransferencia  MotivoTransferenciaIa? @map("motivo_transferencia")
+  /// Contexto que a IA coletou, para a recepção (e para a #176).
+  profissionalDesejado String?                @map("profissional_desejado")
+  servico              String?
+  /// Negócio criado quando a intenção é lead de profissional.
+  negocioId            String?                @map("negocio_id") @db.Uuid
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversa ConversaWhatsapp @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+  mensagem MensagemWhatsapp @relation(fields: [mensagemId], references: [id], onDelete: Cascade)
+
+  @@index([conversaId, createdAt])
+  @@index([decisao, createdAt])
+  @@map("decisoes_ia_whatsapp")
 }
 
 /// Dono: comercial-atendimento. Etiqueta das conversas (modal "Gerenciar Tags").
@@ -3270,6 +3332,8 @@ model Negocio {
   responsavelId          String?             @map("responsavel_id") @db.Uuid
   previsaoFechamento     DateTime?           @map("previsao_fechamento") @db.Date
   origemClienteId        String?             @map("origem_cliente_id") @db.Uuid
+  /// Conversa do WhatsApp que gerou o lead (IA de primeiro atendimento, #174).
+  conversaWhatsappId     String?             @map("conversa_whatsapp_id") @db.Uuid
   status                 NegocioStatus       @default(ABERTO)
   motivoPerdaId          String?             @map("motivo_perda_id") @db.Uuid
   observacoes            String?
@@ -3289,7 +3353,9 @@ model Negocio {
   origemCliente OrigemCliente?     @relation(fields: [origemClienteId], references: [id], onDelete: Restrict)
   motivoPerda   MotivoPerda?       @relation(fields: [motivoPerdaId], references: [id], onDelete: Restrict)
   atividades    AtividadeNegocio[]
+  conversaWhatsapp ConversaWhatsapp? @relation(fields: [conversaWhatsappId], references: [id], onDelete: SetNull)
 
+  @@index([conversaWhatsappId])
   @@index([pipelineId, status])
   @@index([estagioId])
   @@index([contatoId])

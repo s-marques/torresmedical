@@ -21,10 +21,20 @@ export interface FerramentaIa {
   executar(argumentos: Record<string, unknown>): Promise<unknown>;
 }
 
+/** Ajustes opcionais da chamada. Sem eles valem os padrões do provedor (Assistente Inteligente). */
+export interface OpcoesChamadaIa {
+  modelo?: string;
+  temperatura?: number;
+  maxTokens?: number;
+  /** Pede ao modelo uma resposta que seja um objeto JSON (usado pela IA do WhatsApp, #174). */
+  respostaJson?: boolean;
+}
+
 export interface EntradaProvedorIa {
   instrucoes: string;
   historico: readonly MensagemProvedorIa[];
   ferramentas: readonly FerramentaIa[];
+  opcoes?: OpcoesChamadaIa;
 }
 
 export interface ProvedorIa {
