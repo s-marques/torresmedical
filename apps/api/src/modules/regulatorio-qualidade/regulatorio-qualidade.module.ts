@@ -1,5 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { criarLookupController } from '../../common/lookups/lookup.controller';
+import { criarRelatoriosController } from '../../common/relatorios/relatorios.controller';
+import { ComprasEstoqueModule } from '../compras-estoque/compras-estoque.module';
 import { ConfiguracoesGestaoModule } from '../configuracoes-gestao/configuracoes-gestao.module';
 import { AlvarasLicencasController } from './alvaras-licencas/alvaras-licencas.controller';
 import { AlvarasLicencasService } from './alvaras-licencas/alvaras-licencas.service';
@@ -15,12 +17,13 @@ import { FuncionariosController } from './funcionarios/funcionarios.controller';
 import { FuncionariosService } from './funcionarios/funcionarios.service';
 import { NaoConformidadesController } from './nao-conformidades/nao-conformidades.controller';
 import { NaoConformidadesService } from './nao-conformidades/nao-conformidades.service';
+import { RelatoriosRegulatorio } from './relatorios/relatorios-regulatorio';
 import { TreinamentosController } from './treinamentos/treinamentos.controller';
 import { TreinamentosService } from './treinamentos/treinamentos.service';
 
 /** Módulo REGULATÓRIO / QUALIDADE do inventário. Dono das entidades Funcionário e Cargo. */
 @Module({
-  imports: [forwardRef(() => ConfiguracoesGestaoModule)],
+  imports: [forwardRef(() => ConfiguracoesGestaoModule), forwardRef(() => ComprasEstoqueModule)],
   controllers: [
     criarLookupController('funcionarios', FuncionariosService),
     criarLookupController('cargos', CargosService),
@@ -32,6 +35,7 @@ import { TreinamentosService } from './treinamentos/treinamentos.service';
     TreinamentosController,
     ColetasResiduoController,
     FiscalController,
+    criarRelatoriosController('regulatorio-qualidade.relatorios', RelatoriosRegulatorio),
   ],
   providers: [
     FuncionariosService,
@@ -42,6 +46,7 @@ import { TreinamentosService } from './treinamentos/treinamentos.service';
     TreinamentosService,
     ColetasResiduoService,
     FiscalService,
+    RelatoriosRegulatorio,
   ],
   exports: [FuncionariosService, CargosService],
 })

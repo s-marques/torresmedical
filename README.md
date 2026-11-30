@@ -573,6 +573,27 @@ pacientes vêm do `DadosRelatorioAssistencialService` (comercial-atendimento).
 - **Escopo (#153):** usuário restrito vê só os profissionais vinculados e seus pacientes; filtrar por
   profissional de fora dá 403. Pacientes novos sem atendimento ainda não aparecem para o restrito.
 
+## Relatórios Regulatórios (`/regulatorio/relatorios`)
+
+Tela Relatórios do Regulatório / Qualidade (issue #69), na `ReportPage`. O provedor é
+`RelatoriosRegulatorio` (`modules/regulatorio-qualidade/relatorios`). O inventário só traz os nomes
+dos quatro relatórios; colunas, filtros e regras abaixo foram inferidos e confirmados com o dev.
+Cada relatório exige a permissão da tela dona dos dados, além de `regulatorio-qualidade.relatorios.ver`.
+
+| Código | Relatório               | Fonte e cálculo                                                                                                  | Filtros extras     |
+| ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------ |
+| REG-01 | Documentos a Vencer     | alvarás e licenças (`Licenca`, sem "não se aplica") com vencimento no período; vencido = antes de hoje           | unidade            |
+| REG-02 | Treinamentos Pendentes  | treinamentos com vencimento no período, vencidos ou a vencer; sem vencimento não entra                           | funcionário        |
+| REG-03 | Rastreabilidade de Lote | lotes cadastrados no período (`Lote.createdAt`), com validade, quantidade e situação (Vencido, Vencendo, Válido) | produto e situação |
+| REG-04 | Coletas de Resíduo      | coletas com a data da coleta no período, com empresa, MTR, peso e próxima coleta; rodapé com o peso total        | tipo de resíduo    |
+
+- **REG-03 sem histórico de movimentação:** o `Lote` não guarda compra, baixa ou movimentação de
+  origem (só produto, número, validade e quantidade). Ligar o lote a esses registros fica para outra
+  issue. Os lotes vêm do `LotesService` (compras-estoque).
+- **Numeração e regras a confirmar com o cliente:** "documentos" são só as licenças (não os documentos
+  de funcionários ou profissionais); "pendente" é vencido ou a vencer; o período de REG-03 é a data
+  de cadastro do lote.
+
 ## Auditoria: consulta da trilha (`/gestao/auditoria`)
 
 Tela geral do `audit_log` (issue #155, R §15 e §41): quem, o quê, quando, e o antes e depois. Tela

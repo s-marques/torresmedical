@@ -142,6 +142,28 @@ describe('LotesService', () => {
     expect(tx.lote.findMany.mock.calls[0]?.[0].orderBy[0]).toEqual({ dataVencimento: 'asc' });
   });
 
+  it('paraRelatorio: lotes cadastrados no intervalo, do mais recente, com filtro de produto', async () => {
+    const { service, tx } = setup();
+    const intervalo = {
+      gte: new Date('2026-11-01T03:00:00Z'),
+      lt: new Date('2026-12-01T03:00:00Z'),
+    };
+
+    const lotes = await service.paraRelatorio(intervalo, PRODUTO_ID, AGORA);
+
+    expect(lotes.map((l) => [l.numero, l.status])).toEqual([['LOT-1', 'VENCENDO']]);
+    const args = tx.lote.findMany.mock.calls[0]?.[0];
+    expect(args.where).toMatchObject({
+      deletedAt: null,
+      createdAt: intervalo,
+      produtoId: PRODUTO_ID,
+    });
+    expect(args.orderBy[0]).toEqual({ createdAt: 'desc' });
+
+    await service.paraRelatorio(intervalo, undefined, AGORA);
+    expect(tx.lote.findMany.mock.calls[1]?.[0].where).not.toHaveProperty('produtoId');
+  });
+
   it('cria o lote com o vencimento como data e devolve o status', async () => {
     const { service, tx } = setup();
     const criado = await service.create(

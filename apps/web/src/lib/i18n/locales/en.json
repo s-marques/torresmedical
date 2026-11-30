@@ -1325,6 +1325,13 @@
     "modulo": "Clinical / Care",
     "relatorios": "Reports"
   },
+  "relatoriosRegulatorio": {
+    "titulo": "Regulatory Reports",
+    "descricao": "Documents, trainings, traceability and collections.",
+    "painel": "Dashboard",
+    "modulo": "Regulatory / Quality",
+    "relatorios": "Reports"
+  },
   "relatoriosEstoque": {
     "titulo": "Inventory Reports",
     "descricao": "Expirations, losses, stock position, movements, purchases, ABC curve, consumption and purchase forecast.",

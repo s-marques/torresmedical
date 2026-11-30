@@ -1325,6 +1325,13 @@
     "modulo": "Consultorio / Asistencial",
     "relatorios": "Informes"
   },
+  "relatoriosRegulatorio": {
+    "titulo": "Informes Regulatorios",
+    "descricao": "Documentos, capacitaciones, trazabilidad y recolecciones.",
+    "painel": "Panel",
+    "modulo": "Regulatorio / Calidad",
+    "relatorios": "Informes"
+  },
   "relatoriosEstoque": {
     "titulo": "Informes de Inventario",
     "descricao": "Vencimientos, pérdidas, posición, movimientos, compras, curva ABC, consumo y previsión de compras.",
