@@ -18,6 +18,7 @@ import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import type { ContratoSala, ContratoSalaHora } from '../../../generated/prisma/client';
 import { ContasReceberService } from '../../financeiro/contas-receber/contas-receber.service';
 import { dataVencimentoDoMes } from './competencia-cobranca';
+import { ContratosSalaReajusteService } from './contratos-sala-reajuste.service';
 import { ContratosSalaService } from './contratos-sala.service';
 
 const diaISO = (data: Date) => data.toISOString().slice(0, 10);
@@ -53,6 +54,7 @@ export class ContratosSalaHorasService {
     private readonly contratos: ContratosSalaService,
     private readonly contasReceber: ContasReceberService,
     private readonly escopo: EscopoDadosService,
+    private readonly reajustes: ContratosSalaReajusteService,
   ) {}
 
   async list(contratoId: string, query: ListContratoHorasQuery): Promise<ContratoHorasResponse> {
@@ -64,7 +66,11 @@ export class ContratosSalaHorasService {
     });
     const dados = horas.map(toDto);
     const minutosUtilizados = dados.reduce((total, hora) => total + hora.duracaoMinutos, 0);
-    const valorHora = Number(contrato.valorUnitario);
+    const valorHora = await this.reajustes.valorNaCompetencia(
+      contratoId,
+      Number(contrato.valorUnitario),
+      query.mes,
+    );
     return {
       data: dados,
       resumo: {
@@ -111,7 +117,11 @@ export class ContratosSalaHorasService {
       (total, hora) => total + minutosEntre(hora.entrada, hora.saida),
       0,
     );
-    const valorHora = Number(contrato.valorUnitario);
+    const valorHora = await this.reajustes.valorNaCompetencia(
+      contratoId,
+      Number(contrato.valorUnitario),
+      mes,
+    );
     const valorTotal = valorDasHoras(minutosUtilizados, valorHora);
     if (valorTotal <= 0) {
       throw new BusinessException(

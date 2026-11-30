@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   CONTRATO_MODALIDADE_ROTULOS,
+  calcularProximoReajuste,
   descreverDiaContrato,
   descreverValorContrato,
   valorTotalMensal,
@@ -488,6 +489,12 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
 
   private dados(input: CreateContratoSalaInput) {
     const profissional = input.locatarioTipo === 'PROFISSIONAL';
+    // Próxima data: data-base (padrão: o início do contrato) + periodicidade (issue #168).
+    const proximoReajusteEm = calcularProximoReajuste(
+      input.dataBaseReajuste ?? input.dataInicio,
+      input.periodicidadeMeses,
+      input.indiceReajuste,
+    );
     return {
       salaId: input.salaId,
       modalidade: input.modalidade,
@@ -502,6 +509,9 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
       diaVencimento: input.diaVencimento,
       formaPagamentoId: input.formaPagamentoId,
       indiceReajuste: input.indiceReajuste,
+      periodicidadeMeses: input.periodicidadeMeses,
+      dataBaseReajuste: input.dataBaseReajuste ? paraData(input.dataBaseReajuste) : null,
+      proximoReajusteEm: proximoReajusteEm ? paraData(proximoReajusteEm) : null,
       dataInicio: paraData(input.dataInicio),
       dataFim: input.dataFim ? paraData(input.dataFim) : null,
       permiteIndicacao: input.permiteIndicacao,
@@ -603,6 +613,9 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
         ? (nomes.formas.get(contrato.formaPagamentoId) ?? null)
         : null,
       indiceReajuste: contrato.indiceReajuste,
+      periodicidadeMeses: contrato.periodicidadeMeses,
+      dataBaseReajuste: diaISO(contrato.dataBaseReajuste ?? contrato.dataInicio),
+      proximoReajusteEm: contrato.proximoReajusteEm ? diaISO(contrato.proximoReajusteEm) : null,
       dataInicio: diaISO(contrato.dataInicio),
       dataFim: contrato.dataFim ? diaISO(contrato.dataFim) : null,
       dias: contrato.dias.map(({ diaSemana, inicio, fim }) => ({ diaSemana, inicio, fim })),

@@ -47,6 +47,8 @@ function valoresIniciais(contrato?: ContratoSala): ContratoSalaFormulario {
     diaVencimento: contrato?.diaVencimento ?? CONTRATO_DIA_VENCIMENTO_PADRAO,
     formaPagamentoId: contrato?.formaPagamentoId ?? null,
     indiceReajuste: contrato?.indiceReajuste ?? 'NENHUM',
+    periodicidadeMeses: contrato?.periodicidadeMeses ?? null,
+    dataBaseReajuste: contrato?.dataBaseReajuste ?? '',
     dataInicio: contrato?.dataInicio ?? '',
     dataFim: contrato?.dataFim ?? '',
     dias: contrato?.dias ?? [],
@@ -184,6 +186,18 @@ export function ModalContrato({ contrato, onFechar }: Readonly<ModalContratoProp
           tipo="select"
           opcoes={OPCOES_INDICE}
           className="sm:col-span-2"
+        />
+        <FormField
+          name="periodicidadeMeses"
+          label={t('contratoReajuste.campos.periodicidade')}
+          descricao={t('contratoReajuste.campos.periodicidadeDescricao')}
+          tipo="numero"
+        />
+        <FormField
+          name="dataBaseReajuste"
+          label={t('contratoReajuste.campos.dataBase')}
+          descricao={t('contratoReajuste.campos.dataBaseDescricao')}
+          tipo="data"
         />
         <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2">
           Vigência

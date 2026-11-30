@@ -18,6 +18,12 @@ import { ContratosSalaCobrancaService } from './salas/contratos-sala-cobranca.se
 import { ContratosSalaHorasController } from './salas/contratos-sala-horas.controller';
 import { ContratosSalaHorasService } from './salas/contratos-sala-horas.service';
 import { ContratosSalaService } from './salas/contratos-sala.service';
+import { ContratosSalaReajusteAgendador } from './salas/contratos-sala-reajuste.agendador';
+import { ContratosSalaReajusteAvisoService } from './salas/contratos-sala-reajuste-aviso.service';
+import { NOTIFICADOR_REAJUSTE_CONTRATO } from './salas/contratos-sala-reajuste-aviso';
+import { NotificadorReajusteContratoWhatsapp } from './salas/contratos-sala-reajuste-aviso-whatsapp';
+import { ContratosSalaReajusteController } from './salas/contratos-sala-reajuste.controller';
+import { ContratosSalaReajusteService } from './salas/contratos-sala-reajuste.service';
 import { SALA_EM_USO_VERIFICADORES } from './salas/sala-em-uso';
 import { SalasBloqueiosController } from './salas/salas-bloqueios.controller';
 import { SalasBloqueiosService } from './salas/salas-bloqueios.service';
@@ -82,6 +88,7 @@ import { ProfissionaisService } from './profissionais/profissionais.service';
     ContratosSalaAssinaturaController,
     ContratosSalaCobrancaController,
     ContratosSalaHorasController,
+    ContratosSalaReajusteController,
     ReceitaProfissionaisController,
     SalasBloqueiosController,
     criarRelatoriosController('gestao-profissionais.relatorios', RelatoriosReceitaProfissionais),
@@ -108,6 +115,11 @@ import { ProfissionaisService } from './profissionais/profissionais.service';
     ContratosSalaCobrancaService,
     ContratosSalaAssinaturaService,
     ContratosSalaHorasService,
+    ContratosSalaReajusteService,
+    ContratosSalaReajusteAvisoService,
+    ContratosSalaReajusteAgendador,
+    // Aviso de reajuste (issue #168): WhatsApp. O e-mail entra quando houver envio de e-mail.
+    { provide: NOTIFICADOR_REAJUSTE_CONTRATO, useClass: NotificadorReajusteContratoWhatsapp },
     ReceitaProfissionaisService,
     RelatoriosReceitaProfissionais,
     SalasBloqueiosService,
@@ -138,6 +150,8 @@ import { ProfissionaisService } from './profissionais/profissionais.service';
     ContratosSalaService,
     // Receita recorrente dos Indicadores do Financeiro.
     ContratosSalaCobrancaService,
+    // Alertas de reajuste em 30 dias: central de notificações (#160).
+    ContratosSalaReajusteService,
     // Relatório GES-03 (Ocupação por Sala) de Configurações / Gestão.
     SalasPainelService,
   ],

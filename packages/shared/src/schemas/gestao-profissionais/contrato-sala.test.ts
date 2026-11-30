@@ -43,6 +43,8 @@ describe('contratoSalaInputSchema', () => {
       diaVencimento: 10,
       formaPagamentoId: null,
       indiceReajuste: 'NENHUM',
+      periodicidadeMeses: null,
+      dataBaseReajuste: null,
       dataFim: null,
       dias: [],
       permiteIndicacao: true,
@@ -50,6 +52,22 @@ describe('contratoSalaInputSchema', () => {
       aguardandoAssinatura: false,
       observacoes: null,
     });
+  });
+
+  it('reajuste (#168): periodicidade de 1 a 120 meses inteiros e data-base não anterior ao início', () => {
+    expect(createContratoSalaSchema.parse({ ...BASE, periodicidadeMeses: 12 })).toMatchObject({
+      periodicidadeMeses: 12,
+    });
+    expect(mensagens({ ...BASE, periodicidadeMeses: 0 })).toContain(
+      'periodicidadeMeses: A periodicidade deve ser de, no mínimo, 1 mês',
+    );
+    expect(mensagens({ ...BASE, periodicidadeMeses: 1.5 })).toContain(
+      'periodicidadeMeses: A periodicidade deve ser um número inteiro de meses',
+    );
+    expect(mensagens({ ...BASE, periodicidadeMeses: 121 }).length).toBeGreaterThan(0);
+    expect(
+      mensagens({ ...BASE, dataInicio: '2026-05-01', dataBaseReajuste: '2026-04-30' }),
+    ).toContain('dataBaseReajuste: A data-base não pode ser anterior à data de início');
   });
 
   it('aguardandoAssinatura (#142): padrão falso; aceita verdadeiro e rejeita outros tipos', () => {

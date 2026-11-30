@@ -73,5 +73,6 @@
   "META_COMERCIAL_DUPLICADA": "There is already a goal for this metric in this period for the same owner",
   "META_COMERCIAL_PERIODO_INVALIDO": "Invalid period for the chosen type",
   "ASSISTENTE_INDISPONIVEL": "The assistant is unavailable right now. Try again later",
-  "ASSISTENTE_LIMITE_EXCEDIDO": "Too many questions in a row. Wait a moment and try again"
+  "ASSISTENTE_LIMITE_EXCEDIDO": "Too many questions in a row. Wait a moment and try again",
+  "REAJUSTE_INVALIDO": "The adjustment is not valid for this contract"
 }

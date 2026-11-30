@@ -94,6 +94,20 @@ export const CONTRATO_INDICE_REAJUSTE_ROTULOS: Record<ContratoIndiceReajuste, st
   LIVRE_NEGOCIACAO: 'Livre negociação',
 };
 
+export const CONTRATO_PERIODICIDADE_MIN = 1;
+export const CONTRATO_PERIODICIDADE_MAX = 120;
+/** Periodicidade sugerida ao escolher um índice (12 meses, o reajuste anual). */
+export const CONTRATO_PERIODICIDADE_PADRAO = 12;
+
+/** Periodicidade do reajuste, em meses (issue #168). */
+export const periodicidadeMesesSchema = z
+  .number({ error: 'Periodicidade inválida' })
+  .int({ error: 'A periodicidade deve ser um número inteiro de meses' })
+  .min(CONTRATO_PERIODICIDADE_MIN, { error: 'A periodicidade deve ser de, no mínimo, 1 mês' })
+  .max(CONTRATO_PERIODICIDADE_MAX, {
+    error: `A periodicidade deve ser de, no máximo, ${CONTRATO_PERIODICIDADE_MAX} meses`,
+  });
+
 export const CONTRATO_STATUS = [
   'ATIVO',
   'CANCELADO',
@@ -187,6 +201,13 @@ export const contratoSalaInputSchema = z
       .nullish()
       .transform((valor) => valor ?? null),
     indiceReajuste: contratoIndiceReajusteSchema.default('NENHUM'),
+    /** Reajuste (issue #168): periodicidade em meses e data-base; a próxima data é calculada. */
+    periodicidadeMeses: periodicidadeMesesSchema.nullish().transform((valor) => valor ?? null),
+    dataBaseReajuste: z
+      .string({ error: 'Data-base inválida' })
+      .nullish()
+      .transform((valor) => valor || null)
+      .pipe(z.iso.date({ error: 'Data-base inválida' }).nullable()),
     dataInicio: dataSchema('Data de início', 'f'),
     dataFim: z
       .string({ error: 'Data de fim inválida' })
@@ -222,6 +243,13 @@ export const contratoSalaInputSchema = z
         code: 'custom',
         path: ['quantidadeMensal'],
         message: 'Os turnos contratados devem ser um número inteiro',
+      });
+    }
+    if (contrato.dataBaseReajuste && contrato.dataBaseReajuste < contrato.dataInicio) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dataBaseReajuste'],
+        message: 'A data-base não pode ser anterior à data de início',
       });
     }
     if (contrato.dataFim && contrato.dataFim < contrato.dataInicio) {
@@ -354,6 +382,11 @@ export const contratoSalaSchema = z.object({
   formaPagamentoId: z.uuid().nullable(),
   formaPagamentoNome: z.string().nullable(),
   indiceReajuste: contratoIndiceReajusteSchema,
+  periodicidadeMeses: z.number().int().nullable(),
+  /** Base da contagem do reajuste: o início do contrato ou a vigência do último reajuste. */
+  dataBaseReajuste: z.iso.date(),
+  /** Calculada: data-base + periodicidade (`null` sem índice ou sem periodicidade). */
+  proximoReajusteEm: z.iso.date().nullable(),
   dataInicio: z.iso.date(),
   dataFim: z.iso.date().nullable(),
   dias: z.array(contratoDiaSchema),

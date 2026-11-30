@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatarData } from '@/lib/formatar';
 import { formatarMoeda } from '@/lib/forms/mascaras';
+import { SecaoReajuste } from './SecaoReajuste';
 import { StatusContrato } from './StatusContrato';
 
 const SEM_VALOR = '-';
@@ -101,6 +102,7 @@ export function ModalDetalhesContrato({
           {CONTRATO_INDICE_REAJUSTE_ROTULOS[contrato.indiceReajuste]}
         </Linha>
       </Secao>
+      <SecaoReajuste contrato={contrato} />
       <Secao titulo="Vigência">
         <Linha rotulo="Início">{formatarData(contrato.dataInicio)}</Linha>
         <Linha rotulo="Fim">{contrato.dataFim ? formatarData(contrato.dataFim) : SEM_VALOR}</Linha>

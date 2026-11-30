@@ -2720,5 +2720,43 @@
     "excluirDescricao": "Esta acción no se puede deshacer.",
     "excluir": "Eliminar",
     "erroCarregar": "No se pudo cargar la conversación."
+  },
+  "contratoReajuste": {
+    "secao": "Reajuste",
+    "aplicar": "Aplicar reajuste",
+    "periodicidade": "Periodicidad",
+    "periodicidadeMeses_one": "{{count}} mes",
+    "periodicidadeMeses_other": "{{count}} meses",
+    "dataBase": "Fecha base",
+    "proximo": "Próximo reajuste",
+    "semPrevisao": "Sin previsión",
+    "campos": {
+      "periodicidade": "Periodicidad del reajuste (meses)",
+      "periodicidadeDescricao": "Ej.: 12 para un reajuste anual. Sin índice, no hay reajuste previsto.",
+      "dataBase": "Fecha base del reajuste (opcional)",
+      "dataBaseDescricao": "Por defecto: la fecha de inicio. La próxima fecha es la fecha base más la periodicidad."
+    },
+    "modal": {
+      "titulo": "Aplicar reajuste",
+      "contrato": "Contrato: {{sala}} - {{locatario}}",
+      "valorAtual": "Valor actual: {{valor}}",
+      "percentual": "Porcentaje (%)",
+      "indice": "Índice de referencia",
+      "vigencia": "Vigencia",
+      "observacao": "Observación (opcional)",
+      "novoValor": "Nuevo valor: {{valor}}",
+      "aviso": "El nuevo valor se aplica a los cobros de los meses desde la vigencia. Una vigencia a mitad de mes se aplica desde el mes siguiente.",
+      "confirmar": "Aplicar",
+      "sucesso": "Reajuste aplicado."
+    },
+    "historico": {
+      "titulo": "Historial de valores",
+      "vazio": "Ningún reajuste aplicado.",
+      "vigencia": "Vigencia",
+      "percentual": "Porcentaje",
+      "valorAnterior": "Valor anterior",
+      "valorNovo": "Nuevo valor",
+      "usuario": "Aplicado por"
+    }
   }
 }
