@@ -525,6 +525,7 @@ export class EstoqueService {
         diasParaAcabar: calculo.diasParaAcabar,
         custoUnitario: custo ? custo.toDecimalPlaces(2).toString() : null,
         custoTotal: custo ? custo.mul(calculo.qtdSugerida).toDecimalPlaces(2).toString() : null,
+        fornecedorId: ultima?.compra.fornecedorId ?? null,
         fornecedorNome: ultima?.compra.fornecedor.nome ?? null,
       };
     });
@@ -558,7 +559,9 @@ export class EstoqueService {
       where: { produtoId: { in: ids }, compra: { status: 'RECEBIDA', deletedAt: null } },
       orderBy: [{ compra: { dataEntrada: 'desc' } }, { createdAt: 'desc' }],
       distinct: ['produtoId'],
-      include: { compra: { select: { fornecedor: { select: { nome: true } } } } },
+      include: {
+        compra: { select: { fornecedorId: true, fornecedor: { select: { nome: true } } } },
+      },
     });
     return new Map(itens.map((i) => [i.produtoId, i]));
   }

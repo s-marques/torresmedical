@@ -49,7 +49,8 @@
     "primeiraPagina": "Ir a la primera página",
     "paginaAnterior": "Ir a la página anterior",
     "proximaPagina": "Ir a la página siguiente",
-    "ultimaPagina": "Ir a la última página"
+    "ultimaPagina": "Ir a la última página",
+    "selecionarPagina": "Seleccionar todas las filas de la página"
   },
   "selecao": {
     "buscar": "Buscar…",
@@ -2920,5 +2921,16 @@
       "buscar": "Buscar SKU…",
       "vazio": "No se encontraron SKU"
     }
+  },
+  "sugestaoPedido": {
+    "selecionar": "Seleccionar {{nome}}",
+    "selecionados_one": "{{count}} producto seleccionado",
+    "selecionados_other": "{{count}} productos seleccionados",
+    "limpar": "Limpiar selección",
+    "gerar": "Generar pedido",
+    "progresso": "Pedido {{atual}} de {{total}}, generado desde la sugerencia de compra. Revise los ítems antes de crear.",
+    "semFornecedor_one": "{{count}} producto sin proveedor (sin compra recibida) quedó fuera. Haga su pedido desde la pantalla Pedidos en Tránsito.",
+    "semFornecedor_other": "{{count}} productos sin proveedor (sin compra recibida) quedaron fuera. Haga sus pedidos desde la pantalla Pedidos en Tránsito.",
+    "nenhumFornecedor": "Ninguno de los productos seleccionados tiene proveedor (sin compra recibida). Haga el pedido desde la pantalla Pedidos en Tránsito."
   }
 }

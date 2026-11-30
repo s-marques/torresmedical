@@ -49,7 +49,8 @@
     "primeiraPagina": "Go to first page",
     "paginaAnterior": "Go to previous page",
     "proximaPagina": "Go to next page",
-    "ultimaPagina": "Go to last page"
+    "ultimaPagina": "Go to last page",
+    "selecionarPagina": "Select all rows on the page"
   },
   "selecao": {
     "buscar": "Search…",
@@ -2920,5 +2921,16 @@
       "buscar": "Search SKU…",
       "vazio": "No SKUs found"
     }
+  },
+  "sugestaoPedido": {
+    "selecionar": "Select {{nome}}",
+    "selecionados_one": "{{count}} product selected",
+    "selecionados_other": "{{count}} products selected",
+    "limpar": "Clear selection",
+    "gerar": "Create order",
+    "progresso": "Order {{atual}} of {{total}}, created from the purchase suggestion. Review the items before creating.",
+    "semFornecedor_one": "{{count}} product with no supplier (no received purchase) was left out. Create its order from the In-transit Orders screen.",
+    "semFornecedor_other": "{{count}} products with no supplier (no received purchase) were left out. Create their orders from the In-transit Orders screen.",
+    "nenhumFornecedor": "None of the selected products has a supplier (no received purchase). Create the order from the In-transit Orders screen."
   }
 }

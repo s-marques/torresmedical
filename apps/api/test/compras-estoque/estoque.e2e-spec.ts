@@ -482,6 +482,7 @@ describe('Estoque (e2e)', () => {
           diasParaAcabar: null,
           custoUnitario: '2',
           custoTotal: '10',
+          fornecedorId: null,
           fornecedorNome: null,
         }),
         expect.objectContaining({
@@ -493,6 +494,7 @@ describe('Estoque (e2e)', () => {
           diasParaAcabar: 12,
           custoUnitario: '1.25',
           custoTotal: '35',
+          fornecedorId: fornecedor.id,
           fornecedorNome: 'Distribuidora Alfa',
         }),
       ]);

@@ -122,6 +122,19 @@ export type RespostaPaginada<T> = {
   totais?: Readonly<Record<string, unknown>>;
 };
 
+/**
+ * Seleção de linhas (checkbox por linha e "selecionar a página" no cabeçalho). Controlada por
+ * quem usa o grid, que guarda as linhas escolhidas e assim mantém a seleção entre páginas.
+ */
+export interface SelecaoGrid<T> {
+  /** Ids (`idLinha`) das linhas marcadas. */
+  selecionados: ReadonlySet<string>;
+  /** Marca ou desmarca as linhas (uma, ou todas as da página pelo cabeçalho). */
+  onAlternar: (linhas: readonly T[], marcado: boolean) => void;
+  /** Nome acessível do checkbox da linha, ex.: o nome do produto. */
+  rotulo: (linha: T) => string;
+}
+
 export interface DataGridProps<T> {
   /** Listagem no contrato padrão, ex.: `/api/configuracoes-gestao/unidades`. */
   url: string;
@@ -157,6 +170,8 @@ export interface DataGridProps<T> {
    * linha não disparam.
    */
   aoClicarLinha?: (linha: T) => void;
+  /** Checkbox por linha. Sem ela, o grid não tem seleção. */
+  selecao?: SelecaoGrid<T>;
   /** Estado vazio, ex.: "Nenhum veiculo encontrado.". Padrão: "Nenhum resultado.". */
   mensagemVazio?: string;
   /** Opções de "Linhas por página". A primeira é o padrão. */

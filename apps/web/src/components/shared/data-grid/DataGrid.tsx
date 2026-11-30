@@ -11,6 +11,7 @@ import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, MoreHorizontalIcon } from 
 import { useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,12 +44,13 @@ import {
   proximaOrdenacao,
   TAMANHOS_PAGINA,
 } from './estado-grid';
-import type { AcaoLinha, ColunaGrid, DataGridProps } from './tipos';
+import type { AcaoLinha, ColunaGrid, DataGridProps, SelecaoGrid } from './tipos';
 import { useEstadoGrid } from './use-estado-grid';
 import { useExportacao } from './use-exportacao';
 
 const FEATURES = tableFeatures({ columnVisibilityFeature });
 const COLUNA_ACOES = '__acoes';
+const COLUNA_SELECAO = '__selecao';
 const SEM_LINHAS: never[] = [];
 const LINHAS_CARREGANDO = 3;
 
@@ -87,6 +89,7 @@ export function DataGrid<T extends RowData>({
   exportacao,
   acoes,
   aoClicarLinha,
+  selecao,
   mensagemVazio: mensagemVazioInformada,
   tamanhosPagina = TAMANHOS_PAGINA,
   resumo,
@@ -121,7 +124,10 @@ export function DataGrid<T extends RowData>({
   const [visibilidade, setVisibilidade] = useState<ColumnVisibilityState>(() =>
     Object.fromEntries(colunas.filter((c) => c.oculta).map((c) => [c.id, false])),
   );
-  const definicoes = useMemo(() => montarDefinicoes(colunas, acoes), [colunas, acoes]);
+  const definicoes = useMemo(
+    () => montarDefinicoes(colunas, acoes, selecao),
+    [colunas, acoes, selecao],
+  );
   const porId = useMemo(() => new Map(colunas.map((c) => [c.id, c])), [colunas]);
   const table = useTable({
     features: FEATURES,
@@ -203,13 +209,17 @@ export function DataGrid<T extends RowData>({
           {linhas.map((linha) => {
             const celulas = linha.getVisibleCells();
             const celulaAcoes = celulas.find((celula) => celula.column.id === COLUNA_ACOES);
-            const dados = celulas.filter((celula) => celula !== celulaAcoes);
+            const celulaSelecao = celulas.find((celula) => celula.column.id === COLUNA_SELECAO);
+            const dados = celulas.filter(
+              (celula) => celula !== celulaAcoes && celula !== celulaSelecao,
+            );
             const celulaTitulo =
               dados.find((celula) => porId.get(celula.column.id)?.tituloCartao) ?? dados[0];
             return (
               <CartaoLinha
                 key={linha.id}
                 abrir={aoClicarLinha && (() => aoClicarLinha(linha.original))}
+                selecao={celulaSelecao && <table.FlexRender cell={celulaSelecao} />}
                 titulo={celulaTitulo && <table.FlexRender cell={celulaTitulo} />}
                 acoes={celulaAcoes && <table.FlexRender cell={celulaAcoes} />}
                 campos={dados
@@ -231,14 +241,23 @@ export function DataGrid<T extends RowData>({
           >
             <TableHeader>
               <TableRow>
-                {visiveis.map((coluna) => (
-                  <Cabecalho
-                    key={coluna.id}
-                    coluna={porId.get(coluna.id)}
-                    ordenacao={estado.sort}
-                    onOrdenar={(sort) => alterar({ sort })}
-                  />
-                ))}
+                {visiveis.map((coluna) =>
+                  coluna.id === COLUNA_SELECAO && selecao ? (
+                    <CabecalhoSelecao
+                      key={coluna.id}
+                      selecao={selecao}
+                      linhas={consulta.data?.data ?? SEM_LINHAS}
+                      idLinha={idLinha}
+                    />
+                  ) : (
+                    <Cabecalho
+                      key={coluna.id}
+                      coluna={porId.get(coluna.id)}
+                      ordenacao={estado.sort}
+                      onOrdenar={(sort) => alterar({ sort })}
+                    />
+                  ),
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -330,14 +349,32 @@ function RodapeTotais<T>({
 function montarDefinicoes<T extends RowData>(
   colunas: readonly ColunaGrid<T>[],
   acoes: ((linha: T) => AcaoLinha[]) | undefined,
+  selecao: SelecaoGrid<T> | undefined,
 ): Definicao<T>[] {
-  const definicoes: Definicao<T>[] = colunas.map((coluna) => ({
-    id: coluna.id,
-    header: coluna.titulo,
-    enableHiding: coluna.ocultavel !== false,
-    cell: ({ row }) =>
-      coluna.celula ? coluna.celula(row.original) : valorPadrao(row.original, coluna.id),
-  }));
+  const definicoes: Definicao<T>[] = [];
+  if (selecao) {
+    definicoes.push({
+      id: COLUNA_SELECAO,
+      header: '',
+      enableHiding: false,
+      cell: ({ row }) => (
+        <Checkbox
+          checked={selecao.selecionados.has(row.id)}
+          aria-label={selecao.rotulo(row.original)}
+          onCheckedChange={(marcado) => selecao.onAlternar([row.original], marcado === true)}
+        />
+      ),
+    });
+  }
+  for (const coluna of colunas) {
+    definicoes.push({
+      id: coluna.id,
+      header: coluna.titulo,
+      enableHiding: coluna.ocultavel !== false,
+      cell: ({ row }) =>
+        coluna.celula ? coluna.celula(row.original) : valorPadrao(row.original, coluna.id),
+    });
+  }
   if (acoes) {
     definicoes.push({
       id: COLUNA_ACOES,
@@ -347,6 +384,31 @@ function montarDefinicoes<T extends RowData>(
     });
   }
   return definicoes;
+}
+
+/** Checkbox do cabeçalho: marca ou desmarca todas as linhas da página. */
+function CabecalhoSelecao<T>({
+  selecao,
+  linhas,
+  idLinha,
+}: Readonly<{
+  selecao: SelecaoGrid<T>;
+  linhas: readonly T[];
+  idLinha: (linha: T, indice: number) => string;
+}>) {
+  const { t } = useTranslation();
+  const marcadas = linhas.filter((linha, i) => selecao.selecionados.has(idLinha(linha, i))).length;
+  const todas = linhas.length > 0 && marcadas === linhas.length;
+  return (
+    <TableHead className="w-10">
+      <Checkbox
+        checked={todas ? true : marcadas > 0 && 'indeterminate'}
+        disabled={linhas.length === 0}
+        aria-label={t('grid.selecionarPagina')}
+        onCheckedChange={(marcado) => selecao.onAlternar(linhas, marcado === true)}
+      />
+    </TableHead>
+  );
 }
 
 function Cabecalho<T>({
@@ -482,6 +544,7 @@ function ListaCartoes({
 }
 
 interface CartaoLinhaProps {
+  selecao?: ReactNode;
   titulo: ReactNode;
   acoes?: ReactNode;
   campos: { id: string; rotulo: string; valor: ReactNode }[];
@@ -489,12 +552,13 @@ interface CartaoLinhaProps {
 }
 
 /** A primeira coluna vira o título do cartão; as demais, pares "rótulo: valor". */
-function CartaoLinha({ titulo, acoes, campos, abrir }: Readonly<CartaoLinhaProps>) {
+function CartaoLinha({ selecao, titulo, acoes, campos, abrir }: Readonly<CartaoLinhaProps>) {
   const { className: clicavel, ...propsClique } = abrir ? propsDeLinhaClicavel(abrir) : {};
   return (
     <li className={cn('rounded-md border p-3', clicavel)} {...propsClique}>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 font-medium break-words">{titulo}</div>
+        {selecao && <div className="pt-0.5">{selecao}</div>}
+        <div className="min-w-0 flex-1 font-medium break-words">{titulo}</div>
         {acoes}
       </div>
       {campos.length > 0 && (

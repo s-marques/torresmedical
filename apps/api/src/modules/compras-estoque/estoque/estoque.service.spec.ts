@@ -202,6 +202,31 @@ describe('EstoqueService', () => {
     });
   });
 
+  it('sugestão traz o id e o nome do fornecedor da última compra recebida (base do pedido, #203)', async () => {
+    const { service, tx } = setup();
+    tx.produto.findMany.mockResolvedValue([
+      produto({ id: 'a', nome: 'Com compra' }),
+      produto({ id: 'b', nome: 'Sem compra' }),
+    ]);
+    tx.compraItem.findMany.mockResolvedValue([
+      {
+        produtoId: 'a',
+        valorUnitario: dec(1.25),
+        compra: { fornecedorId: 'f1', fornecedor: { nome: 'Distribuidora Alfa' } },
+      },
+    ]);
+    const page = await service.sugestao(SUGESTAO_QUERY, AGORA);
+    const porNome = Object.fromEntries(page.data.map((s) => [s.nome, s]));
+    expect(porNome['Com compra']).toMatchObject({
+      fornecedorId: 'f1',
+      fornecedorNome: 'Distribuidora Alfa',
+    });
+    expect(porNome['Sem compra']).toMatchObject({ fornecedorId: null, fornecedorNome: null });
+    expect(tx.compraItem.findMany.mock.calls[0]?.[0].include.compra.select).toMatchObject({
+      fornecedorId: true,
+    });
+  });
+
   it('sugestão filtra por prioridade e ordena por custo total', async () => {
     const { service, tx } = setup();
     tx.produto.findMany.mockResolvedValue([
