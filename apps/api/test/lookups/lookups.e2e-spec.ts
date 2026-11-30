@@ -70,6 +70,13 @@ function configs(prisma: PrismaService, empresaId: string): Record<LookupEntidad
       criar: ({ nome, deletedAt }) =>
         prisma.unidadeMedida.create({ data: { nome, deletedAt, sigla: sigla(nome) } }),
     },
+    'skus-coworking': {
+      label: (nome) => `${nome} · ${nome}`,
+      criar: (data) =>
+        prisma.skuCoworking.create({
+          data: { ...data, codigo: data.nome, categoria: 'OUTRAS', unidade: 'MES' },
+        }),
+    },
     funcionarios: { criar: (data) => prisma.funcionario.create({ data }) },
     cargos: { criar: (data) => prisma.cargo.create({ data }) },
     'formas-pagamento': {

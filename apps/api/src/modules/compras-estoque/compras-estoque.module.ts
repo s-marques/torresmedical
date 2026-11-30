@@ -21,7 +21,10 @@ import { PedidosCompraController } from './pedidos-compra/pedidos-compra.control
 import { PedidosCompraService } from './pedidos-compra/pedidos-compra.service';
 import { ProdutosController } from './produtos/produtos.controller';
 import { ProdutosService } from './produtos/produtos.service';
+import { RelatorioReceitaSku } from './relatorios/relatorio-receita-sku';
 import { RelatoriosEstoque } from './relatorios/relatorios-estoque';
+import { SkusCoworkingController } from './skus-coworking/skus-coworking.controller';
+import { SkusCoworkingService } from './skus-coworking/skus-coworking.service';
 import { UnidadesMedidaController } from './unidades-medida/unidades-medida.controller';
 import { UnidadesMedidaService } from './unidades-medida/unidades-medida.service';
 
@@ -35,6 +38,8 @@ const SERVICES = [
   EstoqueService,
   PedidosCompraService,
   BaixasInsumosService,
+  SkusCoworkingService,
+  RelatorioReceitaSku,
   RelatoriosEstoque,
 ];
 
@@ -57,6 +62,8 @@ const SERVICES = [
     ProdutosController,
     criarLookupController('categorias', CategoriasService),
     CategoriasController,
+    criarLookupController('skus-coworking', SkusCoworkingService),
+    SkusCoworkingController,
     criarLookupController('unidades-medida', UnidadesMedidaService),
     UnidadesMedidaController,
     ComprasController,

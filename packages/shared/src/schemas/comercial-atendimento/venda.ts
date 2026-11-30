@@ -26,8 +26,8 @@ export const VENDA_ROTULO_STATUS: Readonly<Record<VendaStatus, string>> = {
   CANCELADA: 'Cancelada',
 };
 
-/** Busca de itens do PDV: produto/serviço (campo de busca) ou protocolo (botão Protocolo). */
-export const VENDA_ORIGENS = ['produto', 'protocolo'] as const;
+/** Busca de itens do PDV: produto/serviço (campo de busca), protocolo (botão Protocolo) ou SKU do coworking (issue #169). */
+export const VENDA_ORIGENS = ['produto', 'protocolo', 'sku'] as const;
 export const vendaOrigemSchema = z.enum(VENDA_ORIGENS, { error: 'Origem inválida' });
 export type VendaOrigem = z.infer<typeof vendaOrigemSchema>;
 

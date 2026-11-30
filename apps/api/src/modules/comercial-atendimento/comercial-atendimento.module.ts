@@ -207,6 +207,8 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     DadosRelatorioAssistencialService,
     // Mensagens automáticas por WhatsApp: régua de cobrança do Financeiro (#166).
     MensagensSaidaWhatsappService,
+    // Receita por SKU do coworking no relatório EST-15 (#169).
+    VendasService,
   ],
 })
 export class ComercialAtendimentoModule {}

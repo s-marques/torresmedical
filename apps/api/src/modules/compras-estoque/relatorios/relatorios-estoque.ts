@@ -13,6 +13,7 @@ import {
 } from '../../../common/relatorios/relatorio.types';
 import { ordenarEPaginar } from '../../comercial-atendimento/relatorios/relatorios-comercial';
 import { hojeNaClinica } from '../../comercial-atendimento/pacotes/pacotes.service';
+import { RelatorioReceitaSku } from './relatorio-receita-sku';
 
 export const SEM_CATEGORIA = 'Sem categoria';
 
@@ -178,7 +179,10 @@ const coluna = <T>(
 export class RelatoriosEstoque implements ProvedorRelatorios {
   readonly relatorios: readonly ReportDefinition[];
 
-  constructor(private readonly txHost: TransactionHost<PrismaAdapter>) {
+  constructor(
+    private readonly txHost: TransactionHost<PrismaAdapter>,
+    private readonly receitaSku: RelatorioReceitaSku,
+  ) {
     this.relatorios = [
       this.vencimentoProximo(),
       this.perdaPorValidade(),
@@ -192,6 +196,7 @@ export class RelatoriosEstoque implements ProvedorRelatorios {
       this.evolucaoDeCompras(),
       this.consumoPorProduto(),
       this.previsaoDeCompras(),
+      this.receitaSku.definicao(),
     ];
   }
 

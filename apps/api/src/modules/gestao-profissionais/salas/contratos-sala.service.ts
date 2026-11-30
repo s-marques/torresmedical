@@ -1,10 +1,13 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
-import { Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import {
   CONTRATO_MODALIDADE_ROTULOS,
   calcularProximoReajuste,
   descreverDiaContrato,
   descreverValorContrato,
+  mensagemObrigatoria,
+  skuAtendeModalidade,
+  SKU_UNIDADE_ROTULOS,
   valorTotalMensal,
   type ContratoExportColumn,
   type ItemBusca,
@@ -28,6 +31,7 @@ import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ArquivosService } from '../../../common/storage/arquivos.service';
 import type { ContratoSalaStatus, Prisma } from '../../../generated/prisma/client';
 import { PacientesService } from '../../comercial-atendimento/pacientes/pacientes.service';
+import { SkusCoworkingService } from '../../compras-estoque/skus-coworking/skus-coworking.service';
 import { ContasReceberService } from '../../financeiro/contas-receber/contas-receber.service';
 import { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
 import { ProfissionaisService } from '../profissionais/profissionais.service';
@@ -49,6 +53,7 @@ type ContratoComRelacoes = Prisma.ContratoSalaGetPayload<{ include: typeof INCLU
 
 /** Nomes que vêm de outros módulos, já resolvidos para a página. */
 interface Nomes {
+  skus: ReadonlyMap<string, { codigo: string; nome: string }>;
   pacientes: ReadonlyMap<string, string>;
   formas: ReadonlyMap<string, string>;
   pdfs: ReadonlyMap<string, string>;
@@ -85,6 +90,21 @@ export const CONTRATO_EXPORT_DEFINITIONS: readonly ExportColumn<
 const diaISO = (data: Date) => data.toISOString().slice(0, 10);
 const paraData = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
+/** Mês seguinte a uma competência `AAAA-MM`. */
+function proximoMes(competencia: string): string {
+  const [ano = 0, mes = 1] = competencia.split('-').map(Number);
+  return new Date(Date.UTC(ano, mes, 1)).toISOString().slice(0, 7);
+}
+
+/** Horas entre dois horários `HH:MM` do mesmo dia (0 se a saída não passa da entrada). */
+function duracaoEmHoras(entrada: string, saida: string): number {
+  const minutos = (hora: string) => {
+    const [h = 0, m = 0] = hora.split(':').map(Number);
+    return h * 60 + m;
+  };
+  return Math.max(0, minutos(saida) - minutos(entrada)) / 60;
+}
+
 /**
  * Contratos de aluguel de sala (aba Contratos da tela Salas). Também é o verificador da regra
  * "sala com contrato não pode ser excluída".
@@ -102,7 +122,67 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
     private readonly escopo: EscopoDadosService,
     private readonly acesso: AcessoProfissionalService,
     private readonly cancelamentos: CancelamentosService,
+    @Inject(forwardRef(() => SkusCoworkingService))
+    private readonly skus: SkusCoworkingService,
   ) {}
+
+  /**
+   * Quantidade e receita dos contratos de sala por SKU nas competências `AAAA-MM` de `de` a `ate`
+   * (issue #169). A receita é o das contas a receber geradas. A quantidade depende da modalidade:
+   * Mensal = 1 mês por cobrança; Por Turno = os turnos contratados por cobrança; Hora Avulsa = as
+   * horas lançadas em "Horas Utilizadas" no período. `skuId` nulo = contrato anterior ao catálogo.
+   */
+  async receitaPorSku(
+    de: string,
+    ate: string,
+  ): Promise<Array<{ skuId: string | null; quantidade: number; receita: number }>> {
+    const cobrancas = await this.contasReceber.somarPorContrato(de, ate);
+    if (cobrancas.length === 0) return [];
+    const contratos = await this.txHost.tx.contratoSala.findMany({
+      where: { id: { in: cobrancas.map((c) => c.contratoSalaId) } },
+      select: { id: true, skuId: true, modalidade: true, quantidadeMensal: true },
+    });
+    const dados = new Map(contratos.map((c) => [c.id, c]));
+    const idsHora = contratos.filter((c) => c.modalidade === 'HORA').map((c) => c.id);
+    const horas = idsHora.length
+      ? await this.txHost.tx.contratoSalaHora.findMany({
+          where: {
+            contratoId: { in: idsHora },
+            data: { gte: paraData(`${de}-01`), lt: paraData(`${proximoMes(ate)}-01`) },
+          },
+          select: { contratoId: true, entrada: true, saida: true },
+        })
+      : [];
+    const horasPorContrato = new Map<string, number>();
+    for (const h of horas) {
+      horasPorContrato.set(
+        h.contratoId,
+        (horasPorContrato.get(h.contratoId) ?? 0) + duracaoEmHoras(h.entrada, h.saida),
+      );
+    }
+
+    const porSku = new Map<string | null, { quantidade: number; receita: number }>();
+    for (const cobranca of cobrancas) {
+      const contrato = dados.get(cobranca.contratoSalaId);
+      if (!contrato) continue;
+      const quantidade =
+        contrato.modalidade === 'HORA'
+          ? (horasPorContrato.get(contrato.id) ?? 0)
+          : contrato.modalidade === 'TURNO'
+            ? cobranca.contas * Number(contrato.quantidadeMensal ?? 1)
+            : cobranca.contas;
+      const total = porSku.get(contrato.skuId) ?? { quantidade: 0, receita: 0 };
+      total.quantidade += quantidade;
+      total.receita += cobranca.valor;
+      porSku.set(contrato.skuId, total);
+    }
+    return [...porSku].map(([skuId, total]) => ({ skuId, ...total }));
+  }
+
+  /** Contratos (não excluídos) que usam o SKU: trava a exclusão e a troca de unidade do SKU. */
+  contarPorSku(skuId: string): Promise<number> {
+    return this.txHost.tx.contratoSala.count({ where: { skuId, ...NAO_EXCLUIDOS } });
+  }
 
   async emUso(ids: readonly string[]): Promise<ReadonlySet<string>> {
     const contratos = await this.txHost.tx.contratoSala.findMany({
@@ -260,7 +340,8 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
   }
 
   async create(input: CreateContratoSalaInput): Promise<ContratoSalaDto> {
-    await this.validar(input);
+    if (!input.skuId) this.invalido('skuId', mensagemObrigatoria('SKU'));
+    await this.validar(input, null);
     const criado = await this.txHost.tx.contratoSala.create({
       data: {
         ...this.dados(input),
@@ -278,8 +359,8 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
   }
 
   async update(id: string, input: UpdateContratoSalaInput): Promise<ContratoSalaDto> {
-    await this.buscar(id);
-    await this.validar(input);
+    const atual = await this.buscar(id);
+    await this.validar(input, atual.skuId);
     const alterado = await this.txHost.tx.contratoSala.update({
       where: { id },
       data: { ...this.dados(input), dias: { deleteMany: {}, create: input.dias } },
@@ -446,7 +527,7 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
   }
 
   /** Sala, locatário e forma de pagamento precisam existir (os dois últimos são de outros módulos). */
-  private async validar(input: CreateContratoSalaInput): Promise<void> {
+  private async validar(input: CreateContratoSalaInput, skuAtualId: string | null): Promise<void> {
     // Usuário restrito só contrata para um profissional seu (issue #153).
     this.escopo.garantirProfissional(
       input.locatarioTipo === 'PROFISSIONAL' ? input.locatarioId : null,
@@ -465,6 +546,7 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
       }
       throw erro;
     }
+    if (input.skuId) await this.validarSku(input, skuAtualId);
     if (input.aguardandoAssinatura && input.locatarioTipo !== 'PROFISSIONAL') {
       this.invalido('aguardandoAssinatura', 'Só o contrato de profissional aguarda assinatura');
     }
@@ -477,6 +559,33 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
         }
         throw erro;
       }
+    }
+  }
+
+  /**
+   * O SKU precisa existir, estar ativo (o contrato que já o usa pode mantê-lo inativo) e ter a
+   * unidade da modalidade: Mensal → mês, Por Turno → período, Hora Avulsa → hora (issue #169).
+   */
+  private async validarSku(
+    input: CreateContratoSalaInput,
+    skuAtualId: string | null,
+  ): Promise<void> {
+    if (!input.skuId) return;
+    let sku;
+    try {
+      sku = await this.skus.findById(input.skuId);
+    } catch (erro) {
+      if (erro instanceof BusinessException && erro.getStatus() === 404) {
+        this.invalido('skuId', 'SKU inválido');
+      }
+      throw erro;
+    }
+    if (!sku.ativo && sku.id !== skuAtualId) this.invalido('skuId', 'O SKU está inativo');
+    if (!skuAtendeModalidade(sku.unidade, input.modalidade)) {
+      this.invalido(
+        'skuId',
+        `A unidade do SKU (${SKU_UNIDADE_ROTULOS[sku.unidade]}) não atende a modalidade do contrato`,
+      );
     }
   }
 
@@ -497,6 +606,8 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
     );
     return {
       salaId: input.salaId,
+      // Na edição, SKU vazio (contrato anterior ao catálogo) mantém o que já está gravado.
+      skuId: input.skuId ?? undefined,
       modalidade: input.modalidade,
       locatarioTipo: input.locatarioTipo,
       profissionalId: profissional ? input.locatarioId : null,
@@ -541,7 +652,8 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
           }),
         ),
       );
-    const [pacientes, formas, pdfs] = await Promise.all([
+    const [skus, pacientes, formas, pdfs] = await Promise.all([
+      this.skus.resumos(unicos(contratos.map((c) => c.skuId))),
       resolver(
         unicos(contratos.map((c) => c.pacienteId)),
         async (id) => (await this.pacientes.findLookupById(id)).label,
@@ -555,7 +667,7 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
         async (id) => (await this.arquivos.findById(id)).nomeOriginal,
       ),
     ]);
-    return { pacientes, formas, pdfs };
+    return { skus, pacientes, formas, pdfs };
   }
 
   /**
@@ -596,6 +708,9 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
       salaId: contrato.salaId,
       salaNome: contrato.sala.nome,
       salaNumero: contrato.sala.numero,
+      skuId: contrato.skuId,
+      skuCodigo: contrato.skuId ? (nomes.skus.get(contrato.skuId)?.codigo ?? null) : null,
+      skuNome: contrato.skuId ? (nomes.skus.get(contrato.skuId)?.nome ?? null) : null,
       locatarioTipo: contrato.locatarioTipo,
       locatarioId,
       locatarioNome: profissional

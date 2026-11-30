@@ -74,5 +74,9 @@
   "META_COMERCIAL_PERIODO_INVALIDO": "Período no válido para el tipo elegido",
   "ASSISTENTE_INDISPONIVEL": "El asistente no está disponible en este momento. Inténtalo de nuevo más tarde",
   "ASSISTENTE_LIMITE_EXCEDIDO": "Demasiadas preguntas seguidas. Espera un momento e inténtalo de nuevo",
-  "REAJUSTE_INVALIDO": "El reajuste no es válido para este contrato"
+  "REAJUSTE_INVALIDO": "El reajuste no es válido para este contrato",
+  "SKU_CODIGO_DUPLICADO": "Ya existe un SKU con este código",
+  "SKU_UNIDADE_EM_USO": "No se puede cambiar la unidad: hay contratos de sala que usan este SKU",
+  "SKU_EM_USO": "No se puede eliminar: hay contratos de sala que usan este SKU. Desactívalo",
+  "SKU_PRECO_DUPLICADO": "Ya existe un precio de este SKU que comienza en esta fecha"
 }

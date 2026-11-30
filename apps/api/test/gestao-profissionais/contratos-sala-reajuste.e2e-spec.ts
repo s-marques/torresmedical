@@ -219,9 +219,18 @@ describe('Reajuste dos contratos de salas (e2e)', () => {
 
   describe('contrato com periodicidade', () => {
     it('cria e edita calculando a próxima data a partir da data-base', async () => {
+      const sku = await prisma.skuCoworking.create({
+        data: {
+          codigo: 'LOC-MES',
+          nome: 'Sala mensal',
+          categoria: 'LOCACAO_MENSAL',
+          unidade: 'MES',
+        },
+      });
       const corpo = {
         modalidade: 'MENSAL',
         salaId,
+        skuId: sku.id,
         locatarioTipo: 'PROFISSIONAL',
         locatarioId: profissionalId,
         valorUnitario: 1000,

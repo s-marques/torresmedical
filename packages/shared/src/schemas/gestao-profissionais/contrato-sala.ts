@@ -1,3 +1,4 @@
+import { traduzirValidacao } from '../../i18n/validacao';
 import { z } from 'zod';
 import { exportQuerySchema, listQuerySchema } from '../common/list-query';
 import { cancelarComMotivoSchema } from '../configuracoes-gestao/cancelamento';
@@ -167,122 +168,140 @@ const uuidObrigatorio = (rotulo: string, genero: 'm' | 'f' = 'm') =>
  * mensal (Mensal), por turno (Por Turno) ou por hora (Hora Avulsa); `quantidadeMensal` são os
  * turnos ou horas contratados por mês (só nessas duas modalidades).
  */
-export const contratoSalaInputSchema = z
-  .strictObject({
-    modalidade: contratoModalidadeSchema.default('MENSAL'),
-    salaId: uuidObrigatorio('Sala', 'f'),
-    locatarioTipo: contratoLocatarioTipoSchema.default('PROFISSIONAL'),
-    locatarioId: uuidObrigatorio('Locatário'),
-    especialidade: z
-      .string({ error: 'Especialidade inválida' })
-      .trim()
-      .max(CONTRATO_ESPECIALIDADE_MAX, {
-        error: `Especialidade deve ter no máximo ${CONTRATO_ESPECIALIDADE_MAX} caracteres`,
-      })
-      .nullish()
-      .transform((valor) => valor || null),
-    valorUnitario: valorSchema,
-    quantidadeMensal: z
-      .number({ error: 'Informe a quantidade' })
-      .positive({ error: 'A quantidade deve ser maior que zero' })
-      .max(CONTRATO_QUANTIDADE_MAX, { error: 'Quantidade inválida' })
-      .nullish()
-      .transform((valor) => valor ?? null),
-    permuta: z.boolean({ error: 'Valor inválido' }).default(false),
-    tipoReceita: contratoTipoReceitaSchema.default('FIXO'),
-    diaVencimento: z
-      .number({ error: 'Informe o dia de vencimento' })
-      .int({ error: 'O dia de vencimento deve ser um número inteiro' })
-      .min(1, { error: 'O dia de vencimento deve ser de 1 a 31' })
-      .max(31, { error: 'O dia de vencimento deve ser de 1 a 31' })
-      .default(CONTRATO_DIA_VENCIMENTO_PADRAO),
-    formaPagamentoId: z
-      .uuid({ error: 'Forma de pagamento inválida' })
-      .nullish()
-      .transform((valor) => valor ?? null),
-    indiceReajuste: contratoIndiceReajusteSchema.default('NENHUM'),
-    /** Reajuste (issue #168): periodicidade em meses e data-base; a próxima data é calculada. */
-    periodicidadeMeses: periodicidadeMesesSchema.nullish().transform((valor) => valor ?? null),
-    dataBaseReajuste: z
-      .string({ error: 'Data-base inválida' })
-      .nullish()
-      .transform((valor) => valor || null)
-      .pipe(z.iso.date({ error: 'Data-base inválida' }).nullable()),
-    dataInicio: dataSchema('Data de início', 'f'),
-    dataFim: z
-      .string({ error: 'Data de fim inválida' })
-      .nullish()
-      .transform((valor) => valor || null)
-      .pipe(z.iso.date({ error: 'Data de fim inválida' }).nullable()),
-    dias: z.array(contratoDiaSchema).max(7).default([]),
-    permiteIndicacao: z.boolean({ error: 'Valor inválido' }).default(true),
-    participaEventos: z.boolean({ error: 'Valor inválido' }).default(false),
-    /** Só na criação, para locatário profissional: o contrato nasce "aguardando assinatura" (#142). */
-    aguardandoAssinatura: z.boolean({ error: 'Valor inválido' }).default(false),
-    observacoes: z
-      .string({ error: 'Observações inválidas' })
-      .trim()
-      .max(CONTRATO_OBSERVACOES_MAX, {
-        error: `Observações devem ter no máximo ${CONTRATO_OBSERVACOES_MAX} caracteres`,
-      })
-      .nullish()
-      .transform((valor) => valor || null),
-  })
-  .superRefine((contrato, ctx) => {
-    if (contrato.modalidade !== 'MENSAL' && contrato.quantidadeMensal === null) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['quantidadeMensal'],
-        message: mensagemObrigatoria(
-          contrato.modalidade === 'TURNO' ? 'Turnos contratados' : 'Horas contratadas',
-        ),
-      });
-    }
-    if (contrato.modalidade === 'TURNO' && !Number.isInteger(contrato.quantidadeMensal ?? 0)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['quantidadeMensal'],
-        message: 'Os turnos contratados devem ser um número inteiro',
-      });
-    }
-    if (contrato.dataBaseReajuste && contrato.dataBaseReajuste < contrato.dataInicio) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['dataBaseReajuste'],
-        message: 'A data-base não pode ser anterior à data de início',
-      });
-    }
-    if (contrato.dataFim && contrato.dataFim < contrato.dataInicio) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['dataFim'],
-        message: 'A data de fim não pode ser anterior à data de início',
-      });
-    }
-    const vistos = new Set<number>();
-    contrato.dias.forEach((dia, i) => {
-      if (vistos.has(dia.diaSemana)) {
+/** SKU opcional (edição de contrato anterior ao catálogo): vazio vira `null`. */
+const skuIdOpcional = z
+  .union([z.uuid({ error: () => traduzirValidacao('validacao.formato.uuid') }), z.literal('')])
+  .nullish()
+  .transform((valor) => valor || null);
+
+/** SKU obrigatório (contrato novo, issue #169). */
+const skuIdObrigatorio = uuidObrigatorio('SKU');
+
+/** O mesmo formulário com o SKU opcional (edição) ou obrigatório (criação). */
+function montarContratoSalaSchema<S extends z.ZodType<string | null>>(skuIdSchema: S) {
+  return z
+    .strictObject({
+      modalidade: contratoModalidadeSchema.default('MENSAL'),
+      salaId: uuidObrigatorio('Sala', 'f'),
+      /** SKU do catálogo do coworking (issue #169): obrigatório no contrato novo. */
+      skuId: skuIdSchema,
+      locatarioTipo: contratoLocatarioTipoSchema.default('PROFISSIONAL'),
+      locatarioId: uuidObrigatorio('Locatário'),
+      especialidade: z
+        .string({ error: 'Especialidade inválida' })
+        .trim()
+        .max(CONTRATO_ESPECIALIDADE_MAX, {
+          error: `Especialidade deve ter no máximo ${CONTRATO_ESPECIALIDADE_MAX} caracteres`,
+        })
+        .nullish()
+        .transform((valor) => valor || null),
+      valorUnitario: valorSchema,
+      quantidadeMensal: z
+        .number({ error: 'Informe a quantidade' })
+        .positive({ error: 'A quantidade deve ser maior que zero' })
+        .max(CONTRATO_QUANTIDADE_MAX, { error: 'Quantidade inválida' })
+        .nullish()
+        .transform((valor) => valor ?? null),
+      permuta: z.boolean({ error: 'Valor inválido' }).default(false),
+      tipoReceita: contratoTipoReceitaSchema.default('FIXO'),
+      diaVencimento: z
+        .number({ error: 'Informe o dia de vencimento' })
+        .int({ error: 'O dia de vencimento deve ser um número inteiro' })
+        .min(1, { error: 'O dia de vencimento deve ser de 1 a 31' })
+        .max(31, { error: 'O dia de vencimento deve ser de 1 a 31' })
+        .default(CONTRATO_DIA_VENCIMENTO_PADRAO),
+      formaPagamentoId: z
+        .uuid({ error: 'Forma de pagamento inválida' })
+        .nullish()
+        .transform((valor) => valor ?? null),
+      indiceReajuste: contratoIndiceReajusteSchema.default('NENHUM'),
+      /** Reajuste (issue #168): periodicidade em meses e data-base; a próxima data é calculada. */
+      periodicidadeMeses: periodicidadeMesesSchema.nullish().transform((valor) => valor ?? null),
+      dataBaseReajuste: z
+        .string({ error: 'Data-base inválida' })
+        .nullish()
+        .transform((valor) => valor || null)
+        .pipe(z.iso.date({ error: 'Data-base inválida' }).nullable()),
+      dataInicio: dataSchema('Data de início', 'f'),
+      dataFim: z
+        .string({ error: 'Data de fim inválida' })
+        .nullish()
+        .transform((valor) => valor || null)
+        .pipe(z.iso.date({ error: 'Data de fim inválida' }).nullable()),
+      dias: z.array(contratoDiaSchema).max(7).default([]),
+      permiteIndicacao: z.boolean({ error: 'Valor inválido' }).default(true),
+      participaEventos: z.boolean({ error: 'Valor inválido' }).default(false),
+      /** Só na criação, para locatário profissional: o contrato nasce "aguardando assinatura" (#142). */
+      aguardandoAssinatura: z.boolean({ error: 'Valor inválido' }).default(false),
+      observacoes: z
+        .string({ error: 'Observações inválidas' })
+        .trim()
+        .max(CONTRATO_OBSERVACOES_MAX, {
+          error: `Observações devem ter no máximo ${CONTRATO_OBSERVACOES_MAX} caracteres`,
+        })
+        .nullish()
+        .transform((valor) => valor || null),
+    })
+    .superRefine((contrato, ctx) => {
+      if (contrato.modalidade !== 'MENSAL' && contrato.quantidadeMensal === null) {
         ctx.addIssue({
           code: 'custom',
-          path: ['dias', i, 'diaSemana'],
-          message: 'Dia da semana repetido',
+          path: ['quantidadeMensal'],
+          message: mensagemObrigatoria(
+            contrato.modalidade === 'TURNO' ? 'Turnos contratados' : 'Horas contratadas',
+          ),
         });
       }
-      vistos.add(dia.diaSemana);
-      if (dia.fim <= dia.inicio) {
+      if (contrato.modalidade === 'TURNO' && !Number.isInteger(contrato.quantidadeMensal ?? 0)) {
         ctx.addIssue({
           code: 'custom',
-          path: ['dias', i, 'fim'],
-          message: 'A hora final deve ser depois da hora inicial',
+          path: ['quantidadeMensal'],
+          message: 'Os turnos contratados devem ser um número inteiro',
         });
       }
+      if (contrato.dataBaseReajuste && contrato.dataBaseReajuste < contrato.dataInicio) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['dataBaseReajuste'],
+          message: 'A data-base não pode ser anterior à data de início',
+        });
+      }
+      if (contrato.dataFim && contrato.dataFim < contrato.dataInicio) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['dataFim'],
+          message: 'A data de fim não pode ser anterior à data de início',
+        });
+      }
+      const vistos = new Set<number>();
+      contrato.dias.forEach((dia, i) => {
+        if (vistos.has(dia.diaSemana)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['dias', i, 'diaSemana'],
+            message: 'Dia da semana repetido',
+          });
+        }
+        vistos.add(dia.diaSemana);
+        if (dia.fim <= dia.inicio) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['dias', i, 'fim'],
+            message: 'A hora final deve ser depois da hora inicial',
+          });
+        }
+      });
     });
-  });
+}
+
+export const contratoSalaInputSchema = montarContratoSalaSchema(skuIdOpcional);
 
 export type ContratoSalaFormulario = z.input<typeof contratoSalaInputSchema>;
 export type CreateContratoSalaInput = z.output<typeof contratoSalaInputSchema>;
 export type UpdateContratoSalaInput = CreateContratoSalaInput;
-export const createContratoSalaSchema = contratoSalaInputSchema;
+/** `POST`: o contrato novo exige o SKU (issue #169). */
+export const createContratoSalaSchema = montarContratoSalaSchema(skuIdObrigatorio);
+/** `PATCH`: contratos antigos, sem SKU, continuam editáveis. */
 export const updateContratoSalaSchema = contratoSalaInputSchema;
 
 export const CONTRATO_MOTIVO_MAX = 500;
@@ -368,6 +387,10 @@ export const contratoSalaSchema = z.object({
   salaId: z.uuid(),
   salaNome: z.string(),
   salaNumero: z.string().nullable(),
+  /** SKU do catálogo do coworking; `null` nos contratos anteriores ao catálogo (issue #169). */
+  skuId: z.uuid().nullable(),
+  skuCodigo: z.string().nullable(),
+  skuNome: z.string().nullable(),
   locatarioTipo: contratoLocatarioTipoSchema,
   locatarioId: z.uuid(),
   locatarioNome: z.string(),

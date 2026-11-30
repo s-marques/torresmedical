@@ -3,6 +3,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import type { ConsultaRelatorio } from '../../../common/relatorios/relatorio.types';
 import { COBERTURA_PADRAO_DIAS, RelatoriosEstoque } from './relatorios-estoque';
+import type { RelatorioReceitaSku } from './relatorio-receita-sku';
 
 const consulta = (filtros: ConsultaRelatorio['filtros'] = {}): ConsultaRelatorio => ({
   periodo: { de: '2026-01-01', ate: '2026-01-31' },
@@ -13,11 +14,16 @@ const consulta = (filtros: ConsultaRelatorio['filtros'] = {}): ConsultaRelatorio
 const decimal = (n: number) => new Prisma.Decimal(n);
 
 function criar(tx: Record<string, unknown>) {
-  return new RelatoriosEstoque({ tx } as unknown as TransactionHost<PrismaAdapter>);
+  return new RelatoriosEstoque(
+    { tx } as unknown as TransactionHost<PrismaAdapter>,
+    {
+      definicao: () => ({ id: 'EST-15', permissao: 'compras-estoque.skus-coworking.ver' }),
+    } as unknown as RelatorioReceitaSku,
+  );
 }
 
 describe('RelatoriosEstoque', () => {
-  it('registra EST-01, EST-04 a EST-14 com a permissão da tela dona dos dados', () => {
+  it('registra EST-01, EST-04 a EST-15 com a permissão da tela dona dos dados', () => {
     const { relatorios } = criar({});
 
     expect(relatorios.map((r) => [r.id, r.permissao])).toEqual([
@@ -33,6 +39,7 @@ describe('RelatoriosEstoque', () => {
       ['EST-12', 'compras-estoque.entrada-compras.ver'],
       ['EST-13', 'compras-estoque.estoque.ver'],
       ['EST-14', 'compras-estoque.estoque.ver'],
+      ['EST-15', 'compras-estoque.skus-coworking.ver'],
     ]);
     // Falha C7: todo relatório de produto traz o nome do produto.
     const comProduto = [

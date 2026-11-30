@@ -112,6 +112,7 @@
 | Fornecedores | T | L | — | — | E | — |
 | Produtos/Serviços | T | L | V | V | V | V |
 | Categorias | T | L | — | — | V | — |
+| Catálogo do Coworking | T | L | — | — | V | V |
 | Baixa de Insumos | T | L | — | — | — | — |
 | Lotes / Validade | T | L | — | — | — | — |
 | Pedidos em Trânsito | T | L | — | — | V | — |

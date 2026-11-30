@@ -92,6 +92,7 @@ const GERENCIA: AcessosPorTela = {
   'compras-estoque.fornecedores': 'L',
   'compras-estoque.produtos-servicos': 'L',
   'compras-estoque.categorias': 'L',
+  'compras-estoque.skus-coworking': 'L',
   'compras-estoque.baixa-insumos': 'L',
   'compras-estoque.lotes-validade': 'L',
   'compras-estoque.pedidos-transito': 'L',
@@ -191,6 +192,7 @@ const FINANCEIRO: AcessosPorTela = {
   'compras-estoque.fornecedores': 'E',
   'compras-estoque.produtos-servicos': 'V',
   'compras-estoque.categorias': 'V',
+  'compras-estoque.skus-coworking': 'V',
   'compras-estoque.pedidos-transito': 'V',
   'compras-estoque.relatorios': 'L',
   'regulatorio-qualidade.alvaras-licencas': 'V',
@@ -225,6 +227,7 @@ const COMERCIAL: AcessosPorTela = {
   'gestao-profissionais.receita-profissionais': 'V',
   'gestao-profissionais.relatorios': 'L',
   'compras-estoque.produtos-servicos': 'V',
+  'compras-estoque.skus-coworking': 'V',
   'configuracoes-gestao.ai-growth': 'L',
   'configuracoes-gestao.respostas-rapidas': 'E',
 };

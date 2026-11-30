@@ -3,6 +3,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import type { ExportService } from '../../../common/export/export.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import type { ProdutosService } from '../../compras-estoque/produtos/produtos.service';
+import type { SkusCoworkingService } from '../../compras-estoque/skus-coworking/skus-coworking.service';
 import type { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
 import type { ProtocolosService } from '../../gestao-profissionais/protocolos/protocolos.service';
 import type { PacientesService } from '../pacientes/pacientes.service';
@@ -86,6 +87,13 @@ function setup() {
       data: [{ id: ID, nome: 'P1', profissionalNome: null, categoria: 'Geral', valorTotal: 90 }],
     }),
   };
+  const skus = {
+    findById: jest.fn().mockResolvedValue({}),
+    vendaveis: jest.fn().mockResolvedValue({
+      ...PAGINA,
+      data: [{ id: ID, nome: 'MES-1 · Sala mensal', detalhe: 'Locação mensal · Mês', valor: 1200 }],
+    }),
+  };
   const service = new VendasService(
     txHost,
     exportService as unknown as ExportService,
@@ -93,8 +101,9 @@ function setup() {
     formas as unknown as FormasPagamentoService,
     produtos as unknown as ProdutosService,
     protocolos as unknown as ProtocolosService,
+    skus as unknown as SkusCoworkingService,
   );
-  return { service, venda, exportService, pacientes, formas, produtos, protocolos };
+  return { service, venda, exportService, pacientes, formas, produtos, protocolos, skus };
 }
 
 const consulta = (extra: object = {}) => ({
