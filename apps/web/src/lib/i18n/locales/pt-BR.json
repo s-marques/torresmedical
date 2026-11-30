@@ -1212,6 +1212,13 @@
     "modulo": "Consultório / Assistencial",
     "relatorios": "Relatórios"
   },
+  "relatoriosRegulatorio": {
+    "titulo": "Relatórios Regulatórios",
+    "descricao": "Documentos, treinamentos, rastreabilidade e coletas.",
+    "painel": "Painel",
+    "modulo": "Regulatório / Qualidade",
+    "relatorios": "Relatórios"
+  },
   "relatoriosEstoque": {
     "titulo": "Relatórios de Estoque",
     "descricao": "Vencimentos, perdas, posição, movimentação, compras, curva ABC, consumo e previsão de compras.",

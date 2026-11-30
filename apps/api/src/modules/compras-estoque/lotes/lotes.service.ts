@@ -135,6 +135,24 @@ export class LotesService {
     return lotes.map((l) => toLote(l, hoje));
   }
 
+  /**
+   * Lotes cadastrados no intervalo (`createdAt`), do mais recente ao mais antigo, para o
+   * relatório REG-03 (Rastreabilidade de Lote). O lote não guarda compra nem baixa de origem.
+   */
+  async paraRelatorio(
+    intervalo: { gte: Date; lt: Date },
+    produtoId?: string,
+    agora = new Date(),
+  ): Promise<Lote[]> {
+    const hoje = hojeNaClinica(agora);
+    const lotes = await this.txHost.tx.lote.findMany({
+      where: { ...ATIVOS, createdAt: intervalo, ...(produtoId ? { produtoId } : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      include: INCLUDE,
+    });
+    return lotes.map((l) => toLote(l, hoje));
+  }
+
   // --- Escrita ---
 
   /** "Novo Lote" → "Cadastrar". O produto precisa existir e ser um produto (não serviço). */
