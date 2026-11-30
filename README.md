@@ -837,8 +837,10 @@ Investigação sobre operar vários números (clínica e profissionais) de forma
 A **proposta de decisão** (opções, custo, riscos, recomendação e pendências) está em
 [`docs/decisoes/whatsapp-multinumero.md`](docs/decisoes/whatsapp-multinumero.md). A prova de conceito
 (`status`, receber e enviar por 2 números) fica em
-[`apps/api/scripts/poc-whatsapp-multinumero`](apps/api/scripts/poc-whatsapp-multinumero/README.md), com
-roteiro e config de exemplo; a config real e as evidências ficam fora do git (`*.local.*`).
+[`apps/api/scripts/poc-whatsapp-multinumero`](apps/api/scripts/poc-whatsapp-multinumero/README.md), e o
+**guia de como testar** (o que providenciar, passo a passo e resultado esperado) em
+[`docs/decisoes/whatsapp-multinumero-como-testar.md`](docs/decisoes/whatsapp-multinumero-como-testar.md).
+A config real e as evidências ficam fora do git (`*.local.*`).
 
 ## Scripts (na raiz)
 
