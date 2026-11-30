@@ -102,7 +102,8 @@ describe('Relatórios Regulatórios (e2e)', () => {
 
     it('403 sem a permissão da tela', async () => {
       const semTela = await criarUsuarioTeste(app, { permissoes: [] });
-      await http(semTela).get(BASE).expect(403);
+      const res = await http(semTela).get(BASE);
+      expect(res.status).toBe(403);
     });
 
     it('só mostra e só executa os relatórios cuja tela dona o usuário pode ver', async () => {
@@ -151,14 +152,15 @@ describe('Relatórios Regulatórios (e2e)', () => {
     });
 
     it('400 com unidade inválida ou período invertido', async () => {
-      await http()
+      const unidadeInvalida = await http()
         .get(`${BASE}/REG-01`)
-        .query({ ...PERIODO, unidadeId: 'x' })
-        .expect(400);
-      await http()
+        .query({ ...PERIODO, unidadeId: 'x' });
+      const periodoInvertido = await http()
         .get(`${BASE}/REG-01`)
-        .query({ de: diaIso(10), ate: diaIso(1) })
-        .expect(400);
+        .query({ de: diaIso(10), ate: diaIso(1) });
+
+      expect(unidadeInvalida.status).toBe(400);
+      expect(periodoInvertido.status).toBe(400);
     });
   });
 
@@ -274,7 +276,8 @@ describe('Relatórios Regulatórios (e2e)', () => {
 
   describe('Geral', () => {
     it('404 para relatório inexistente', async () => {
-      await http().get(`${BASE}/REG-99`).query(PERIODO).expect(404);
+      const res = await http().get(`${BASE}/REG-99`).query(PERIODO);
+      expect(res.status).toBe(404);
     });
 
     it('exporta Excel e grava a ação EXPORT no audit_log', async () => {
@@ -313,10 +316,10 @@ describe('Relatórios Regulatórios (e2e)', () => {
       const soVer = await criarUsuarioTeste(app, {
         permissoes: [TELA_VER, 'regulatorio-qualidade.alvaras-licencas.ver'],
       });
-      await http(soVer)
+      const res = await http(soVer)
         .get(`${BASE}/REG-01/export`)
-        .query({ ...PERIODO, format: 'xlsx' })
-        .expect(403);
+        .query({ ...PERIODO, format: 'xlsx' });
+      expect(res.status).toBe(403);
     });
   });
 });
