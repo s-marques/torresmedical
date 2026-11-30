@@ -346,7 +346,8 @@
         "baixa-insumos": "Supply Write-off",
         "lotes-validade": "Batches / Expiry",
         "pedidos-transito": "Orders in Transit",
-        "relatorios": "Reports"
+        "relatorios": "Reports",
+        "skus-coworking": "Coworking Catalog"
       },
       "regulatorio-qualidade": {
         "alvaras-licencas": "Permits and Licenses",
@@ -2757,6 +2758,98 @@
       "valorAnterior": "Previous amount",
       "valorNovo": "New amount",
       "usuario": "Applied by"
+    }
+  },
+  "skus": {
+    "titulo": "Coworking Catalog",
+    "descricao": "SKUs sold by Torres: rentals, indoor media and events, with price and validity.",
+    "novo": "New SKU",
+    "buscar": "Search by code or name...",
+    "vazio": "No SKUs found.",
+    "categorias": {
+      "LOCACAO_MENSAL": "Monthly rental",
+      "LOCACAO_PERIODO": "Rental by period",
+      "LOCACAO_HORA": "Hourly rental",
+      "MIDIA_INDOOR": "Indoor media",
+      "EVENTOS": "Events",
+      "OUTRAS": "Other"
+    },
+    "unidades": {
+      "MES": "Month",
+      "PERIODO": "Period",
+      "HORA": "Hour",
+      "EVENTO": "Event",
+      "INSERCAO": "Placement"
+    },
+    "campos": {
+      "codigo": "Code",
+      "nome": "Name",
+      "categoria": "Category",
+      "unidade": "Unit",
+      "descricao": "Description",
+      "valor": "Price (R$)",
+      "vigenciaInicio": "Valid from",
+      "ativo": "Active",
+      "ativoAjuda": "An inactive SKU is not offered for new contracts and sales."
+    },
+    "colunas": {
+      "codigo": "Code",
+      "nome": "Name",
+      "categoria": "Category",
+      "unidade": "Unit",
+      "precoVigente": "Current price",
+      "status": "Status"
+    },
+    "filtros": {
+      "categoria": "Category",
+      "todasCategorias": "All categories"
+    },
+    "acoes": {
+      "precos": "Prices",
+      "editar": "Edit",
+      "excluir": "Delete"
+    },
+    "modal": {
+      "tituloNovo": "New SKU",
+      "tituloEditar": "Edit SKU",
+      "criar": "Create SKU"
+    },
+    "precos": {
+      "titulo": "Prices of {{codigo}}",
+      "descricao": "Price per {{unidade}}. A new price applies from its start date.",
+      "novo": "New price",
+      "adicionar": "Add price",
+      "vigente": "Current",
+      "futuro": "Upcoming",
+      "encerrado": "Ended",
+      "erroCarregar": "Could not load the prices.",
+      "colunas": {
+        "valor": "Price",
+        "inicio": "Start",
+        "fim": "End",
+        "situacao": "Status"
+      }
+    },
+    "sucesso": {
+      "criado": "SKU created.",
+      "atualizado": "SKU updated.",
+      "excluido": "SKU deleted.",
+      "precoAdicionado": "Price added."
+    },
+    "excluir": {
+      "titulo": "Delete SKU",
+      "descricao": "Are you sure you want to delete SKU {{codigo}}? This action cannot be undone."
+    },
+    "contrato": {
+      "campo": "Catalog SKU",
+      "placeholder": "Select the SKU",
+      "ajuda": "The SKU current price fills in the amount; you can change it.",
+      "semSku": "Contract from before the catalog: no SKU."
+    },
+    "pdv": {
+      "botao": "Coworking SKU",
+      "buscar": "Search SKU…",
+      "vazio": "No SKUs found"
     }
   }
 }

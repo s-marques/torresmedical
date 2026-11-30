@@ -103,6 +103,9 @@ export const PAGINAS: Partial<Record<TelaId, ComponentType>> = {
   'compras-estoque.categorias': lazy(
     () => import('@/features/compras-estoque/categorias/CategoriasPage'),
   ),
+  'compras-estoque.skus-coworking': lazy(
+    () => import('@/features/compras-estoque/skus-coworking/SkusCoworkingPage'),
+  ),
   'compras-estoque.entrada-compras': lazy(
     () => import('@/features/compras-estoque/compras/ComprasPage'),
   ),

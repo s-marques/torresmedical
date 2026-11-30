@@ -12,6 +12,7 @@ const ID_1 = '00000000-0000-4000-8000-0000000000d1';
 const ID_2 = '00000000-0000-4000-8000-0000000000d2';
 const PRODUTO = '00000000-0000-4000-8000-0000000000a1';
 const PROTOCOLO = '00000000-0000-4000-8000-0000000000a2';
+const SKU = '00000000-0000-4000-8000-0000000000a3';
 
 function consulta(parcial: Partial<ConsultaRealizada>): ConsultaRealizada {
   return {
@@ -63,6 +64,9 @@ const CONSULTAS_API = [
 const CATALOGOS: Record<string, unknown[]> = {
   produto: [{ id: PRODUTO, nome: 'Soro Teste', detalhe: 'Infusão', valor: 250 }],
   protocolo: [{ id: PROTOCOLO, nome: 'Protocolo Verão', detalhe: 'Geral', valor: 900 }],
+  sku: [
+    { id: SKU, nome: 'MID-01 · Painel do hall', detalhe: 'Mídia indoor · Inserção', valor: 300 },
+  ],
 };
 
 function pagina<T>(data: T[]) {
@@ -330,6 +334,54 @@ describe('Vendas/PDV (/vendas)', () => {
       expect(within(modal).getByLabelText('Quantidade do item 1')).toHaveValue(1);
       expect(within(modal).getByText('Total:').nextSibling).toHaveTextContent(/900,00/);
       expect(within(modal).getByRole('button', { name: 'Finalizar Venda' })).toBeEnabled();
+    });
+
+    it('o botão SKU Coworking lista os SKUs, adiciona o escolhido e envia a origem sku', async () => {
+      let corpo: unknown;
+      const tela = renderTela(
+        '/vendas?aba=vendas',
+        apiVendas((c) => (corpo = c)),
+      );
+      await screen.findByText('Cliente Teste');
+      await tela.user.click(screen.getByRole('button', { name: 'Nova Venda (PDV)' }));
+      const modal = await screen.findByRole('dialog', { name: 'Ponto de Venda (PDV)' });
+      const { user } = tela;
+
+      await user.click(within(modal).getByRole('button', { name: 'SKU Coworking' }));
+      expect(within(modal).getByPlaceholderText('Buscar SKU…')).toBeVisible();
+      await user.click(
+        await within(modal).findByRole('button', { name: /MID-01 · Painel do hall/ }),
+      );
+
+      expect(within(modal).getByLabelText('Quantidade do item 1')).toHaveValue(1);
+      expect(within(modal).getByText('Total:').nextSibling).toHaveTextContent(/300,00/);
+      await user.click(within(modal).getByRole('button', { name: 'Finalizar Venda' }));
+
+      await waitFor(() => expect(corpo).toBeDefined());
+      expect(corpo).toMatchObject({
+        itens: [{ origem: 'sku', origemId: SKU, quantidade: 1, valorUnitario: 300 }],
+      });
+    });
+
+    it('SKU Coworking sem resultado mostra a mensagem de vazio', async () => {
+      const tela = renderTela('/vendas?aba=vendas', apiVendas());
+      await screen.findByText('Cliente Teste');
+      await tela.user.click(screen.getByRole('button', { name: 'Nova Venda (PDV)' }));
+      const modal = await screen.findByRole('dialog', { name: 'Ponto de Venda (PDV)' });
+      CATALOGOS.sku = [];
+      try {
+        await tela.user.click(within(modal).getByRole('button', { name: 'SKU Coworking' }));
+        expect(await within(modal).findByText('Nenhum SKU encontrado')).toBeVisible();
+      } finally {
+        CATALOGOS.sku = [
+          {
+            id: SKU,
+            nome: 'MID-01 · Painel do hall',
+            detalhe: 'Mídia indoor · Inserção',
+            valor: 300,
+          },
+        ];
+      }
     });
 
     it('remove um item pela lixeira e volta a desabilitar Finalizar Venda', async () => {

@@ -346,7 +346,8 @@
         "baixa-insumos": "Baja de Insumos",
         "lotes-validade": "Lotes / Vencimiento",
         "pedidos-transito": "Pedidos en Tránsito",
-        "relatorios": "Informes"
+        "relatorios": "Informes",
+        "skus-coworking": "Catálogo del Coworking"
       },
       "regulatorio-qualidade": {
         "alvaras-licencas": "Permisos y Licencias",
@@ -2757,6 +2758,98 @@
       "valorAnterior": "Valor anterior",
       "valorNovo": "Nuevo valor",
       "usuario": "Aplicado por"
+    }
+  },
+  "skus": {
+    "titulo": "Catálogo del Coworking",
+    "descricao": "SKU que vende Torres: alquiler, medios indoor y eventos, con precio y vigencia.",
+    "novo": "Nuevo SKU",
+    "buscar": "Buscar por código o nombre...",
+    "vazio": "No se encontraron SKU.",
+    "categorias": {
+      "LOCACAO_MENSAL": "Alquiler mensual",
+      "LOCACAO_PERIODO": "Alquiler por período",
+      "LOCACAO_HORA": "Alquiler por hora",
+      "MIDIA_INDOOR": "Medios indoor",
+      "EVENTOS": "Eventos",
+      "OUTRAS": "Otras"
+    },
+    "unidades": {
+      "MES": "Mes",
+      "PERIODO": "Período",
+      "HORA": "Hora",
+      "EVENTO": "Evento",
+      "INSERCAO": "Inserción"
+    },
+    "campos": {
+      "codigo": "Código",
+      "nome": "Nombre",
+      "categoria": "Categoría",
+      "unidade": "Unidad",
+      "descricao": "Descripción",
+      "valor": "Precio (R$)",
+      "vigenciaInicio": "Inicio de la vigencia",
+      "ativo": "Activo",
+      "ativoAjuda": "Un SKU inactivo no se ofrece para nuevos contratos ni ventas."
+    },
+    "colunas": {
+      "codigo": "Código",
+      "nome": "Nombre",
+      "categoria": "Categoría",
+      "unidade": "Unidad",
+      "precoVigente": "Precio vigente",
+      "status": "Estado"
+    },
+    "filtros": {
+      "categoria": "Categoría",
+      "todasCategorias": "Todas las categorías"
+    },
+    "acoes": {
+      "precos": "Precios",
+      "editar": "Editar",
+      "excluir": "Eliminar"
+    },
+    "modal": {
+      "tituloNovo": "Nuevo SKU",
+      "tituloEditar": "Editar SKU",
+      "criar": "Crear SKU"
+    },
+    "precos": {
+      "titulo": "Precios de {{codigo}}",
+      "descricao": "Precio por {{unidade}}. El precio nuevo rige desde la fecha de inicio.",
+      "novo": "Nuevo precio",
+      "adicionar": "Agregar precio",
+      "vigente": "Vigente",
+      "futuro": "Futuro",
+      "encerrado": "Finalizado",
+      "erroCarregar": "No se pudieron cargar los precios.",
+      "colunas": {
+        "valor": "Precio",
+        "inicio": "Inicio",
+        "fim": "Fin",
+        "situacao": "Situación"
+      }
+    },
+    "sucesso": {
+      "criado": "SKU creado.",
+      "atualizado": "SKU actualizado.",
+      "excluido": "SKU eliminado.",
+      "precoAdicionado": "Precio agregado."
+    },
+    "excluir": {
+      "titulo": "Eliminar SKU",
+      "descricao": "¿Seguro que deseas eliminar el SKU {{codigo}}? Esta acción no se puede deshacer."
+    },
+    "contrato": {
+      "campo": "SKU del catálogo",
+      "placeholder": "Selecciona el SKU",
+      "ajuda": "El precio vigente del SKU rellena el valor; puedes cambiarlo.",
+      "semSku": "Contrato anterior al catálogo: sin SKU."
+    },
+    "pdv": {
+      "botao": "SKU Coworking",
+      "buscar": "Buscar SKU…",
+      "vazio": "No se encontraron SKU"
     }
   }
 }

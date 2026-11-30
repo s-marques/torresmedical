@@ -34,6 +34,7 @@ describe('Onboarding do profissional (e2e)', () => {
   let usuario: UsuarioTeste;
   let salaId: string;
   let profissionalId: string;
+  let skuId: string;
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -44,6 +45,16 @@ describe('Onboarding do profissional (e2e)', () => {
     await truncateAll(prisma);
     usuario = await criarUsuarioTeste(app, { permissoes: PERMISSOES });
     salaId = (await prisma.sala.create({ data: { nome: 'Sala 7', numero: '07' } })).id;
+    skuId = (
+      await prisma.skuCoworking.create({
+        data: {
+          codigo: 'LOC-MES',
+          nome: 'Sala mensal',
+          categoria: 'LOCACAO_MENSAL',
+          unidade: 'MES',
+        },
+      })
+    ).id;
     profissionalId = (
       await prisma.profissional.create({ data: { nome: 'Dra. Ana Teste', ativo: false } })
     ).id;
@@ -87,6 +98,7 @@ describe('Onboarding do profissional (e2e)', () => {
     const corpo = (extra: Record<string, unknown> = {}) => ({
       modalidade: 'MENSAL',
       salaId,
+      skuId,
       locatarioTipo: 'PROFISSIONAL',
       locatarioId: profissionalId,
       valorUnitario: 1500,

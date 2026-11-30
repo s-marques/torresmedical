@@ -1,5 +1,5 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
-import { Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import {
   calcularTotaisVenda,
   listProtocolosQuerySchema,
@@ -19,6 +19,7 @@ import type { ExportColumn, ExportFile } from '../../../common/export/export.typ
 import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ProdutosService } from '../../compras-estoque/produtos/produtos.service';
+import { SkusCoworkingService } from '../../compras-estoque/skus-coworking/skus-coworking.service';
 import { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
 import { ProtocolosService } from '../../gestao-profissionais/protocolos/protocolos.service';
 import { PacientesService } from '../pacientes/pacientes.service';
@@ -35,9 +36,10 @@ const NAO_EXCLUIDAS = { deletedAt: null } as const;
 const ORIGEM_PARA_BANCO = {
   produto: 'PRODUTO',
   protocolo: 'PROTOCOLO',
+  sku: 'SKU',
 } as const satisfies Record<VendaOrigem, string>;
 
-const ORIGEM_DO_BANCO = { PRODUTO: 'produto', PROTOCOLO: 'protocolo' } as const;
+const ORIGEM_DO_BANCO = { PRODUTO: 'produto', PROTOCOLO: 'protocolo', SKU: 'sku' } as const;
 
 const STATUS_FILTRO = {
   'orcamento-aprovado': 'ORCAMENTO_APROVADO',
@@ -91,7 +93,32 @@ export class VendasService {
     private readonly formasPagamento: FormasPagamentoService,
     private readonly produtos: ProdutosService,
     private readonly protocolos: ProtocolosService,
+    @Inject(forwardRef(() => SkusCoworkingService))
+    private readonly skus: SkusCoworkingService,
   ) {}
+
+  /**
+   * Quantidade e receita dos itens de SKU das vendas finalizadas no intervalo, por SKU (issue #169).
+   * `gte` inclusive e `lt` exclusivo, como o intervalo do relatório.
+   */
+  async receitaPorSku(intervalo: {
+    gte: Date;
+    lt: Date;
+  }): Promise<Array<{ skuId: string; quantidade: number; receita: number }>> {
+    const grupos = await this.txHost.tx.vendaItem.groupBy({
+      by: ['origemId'],
+      where: {
+        origem: 'SKU',
+        venda: { ...NAO_EXCLUIDAS, status: 'FINALIZADA', createdAt: intervalo },
+      },
+      _sum: { quantidade: true, total: true },
+    });
+    return grupos.map((g) => ({
+      skuId: g.origemId,
+      quantidade: g._sum.quantidade ?? 0,
+      receita: g._sum.total?.toNumber() ?? 0,
+    }));
+  }
 
   async list(query: ListVendasQuery): Promise<Page<Venda>> {
     const where = this.where(query);
@@ -156,6 +183,7 @@ export class VendasService {
   /** Busca do PDV: produtos/serviços (campo de busca) ou protocolos (botão Protocolo). */
   async catalogo(query: CatalogoVendaQuery): Promise<Page<CatalogoVendaItem>> {
     const { page, pageSize, search } = query;
+    if (query.tipo === 'sku') return this.skus.vendaveis({ page, pageSize, search });
     if (query.tipo === 'produto') {
       const r = await this.produtos.vendaveis({ page, pageSize, search });
       return {
@@ -185,6 +213,7 @@ export class VendasService {
   /** O cadastro de origem precisa existir (404 se não). */
   private async garantirOrigem(origem: VendaOrigem, id: string): Promise<void> {
     if (origem === 'produto') await this.produtos.findById(id);
+    else if (origem === 'sku') await this.skus.findById(id);
     else await this.protocolos.findById(id);
   }
 

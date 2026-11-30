@@ -26,6 +26,7 @@ const SALA_ID = '00000000-0000-4000-8000-0000000000a1';
 const PROF_ID = '00000000-0000-4000-8000-0000000000a2';
 const PACIENTE_ID = '00000000-0000-4000-8000-0000000000a3';
 const ARQUIVO_ID = '00000000-0000-4000-8000-0000000000a4';
+const SKU_ID = '00000000-0000-4000-8000-0000000000a9';
 const ID_1 = '00000000-0000-4000-8000-0000000000b1';
 const ID_2 = '00000000-0000-4000-8000-0000000000b2';
 const ID_3 = '00000000-0000-4000-8000-0000000000b3';
@@ -38,6 +39,9 @@ function contrato(parcial: Partial<ContratoSala>): ContratoSala {
     salaId: SALA_ID,
     salaNome: 'Sala Azul',
     salaNumero: '07',
+    skuId: null,
+    skuCodigo: null,
+    skuNome: null,
     locatarioTipo: 'PROFISSIONAL',
     locatarioId: PROF_ID,
     locatarioNome: 'Dra. Ana Teste',
@@ -139,6 +143,9 @@ function api(rotas: Parameters<typeof apiFalsa>[0] = {}) {
       [API]: () => pagina(CONTRATOS),
       '/api/lookups/profissionais': () => lookup([PROF_ID, 'Dra. Ana Teste']),
       '/api/lookups/pacientes': () => lookup([PACIENTE_ID, 'Bruno Cliente Teste']),
+      '/api/lookups/skus-coworking': () => lookup([SKU_ID, 'LOC-MES · Sala mensal']),
+      [`/api/compras-estoque/skus-coworking/${SKU_ID}/preco-vigente`]: () =>
+        json({ skuId: SKU_ID, unidade: 'MES', valor: null, vigenciaInicio: null }),
       '/api/lookups/formas-pagamento': () =>
         lookup(['00000000-0000-4000-8000-0000000000c1', 'PIX']),
       ...rotaMotivosCancelamento,
@@ -161,6 +168,11 @@ beforeEach(() => {
 });
 
 /** Sala, locatário, valor e início: o mínimo para as regras cruzadas do formulário rodarem. */
+async function escolherSku(user: ReturnType<typeof userEvent.setup>, modal: HTMLElement) {
+  await user.click(within(modal).getByRole('combobox', { name: /SKU do catálogo/ }));
+  await user.click(await screen.findByRole('option', { name: /LOC-MES/ }));
+}
+
 async function preencherBase(
   user: ReturnType<typeof userEvent.setup>,
   modal: HTMLElement,
@@ -168,6 +180,7 @@ async function preencherBase(
 ) {
   await user.click(within(modal).getByRole('combobox', { name: /Sala/ }));
   await user.click(await screen.findByRole('option', { name: 'Sala Azul (Nº 07)' }));
+  await escolherSku(user, modal);
   await user.click(
     within(modal).getByRole('combobox', { name: cliente ? /Cliente/ : /Profissional/ }),
   );
@@ -301,6 +314,7 @@ describe('Gestão de Salas: aba Contratos', () => {
 
     await user.click(within(modal).getByRole('combobox', { name: /Sala/ }));
     await user.click(await screen.findByRole('option', { name: 'Sala Azul (Nº 07)' }));
+    await escolherSku(user, modal);
     await user.click(within(modal).getByRole('combobox', { name: /Profissional/ }));
     await user.click(await screen.findByRole('option', { name: /Dra. Ana Teste/ }));
     await user.type(within(modal).getByLabelText(/Valor por Turno/), '87000');
@@ -315,6 +329,7 @@ describe('Gestão de Salas: aba Contratos', () => {
     expect(corpo).toMatchObject({
       modalidade: 'TURNO',
       salaId: SALA_ID,
+      skuId: SKU_ID,
       locatarioTipo: 'PROFISSIONAL',
       locatarioId: PROF_ID,
       valorUnitario: 870,
@@ -329,6 +344,64 @@ describe('Gestão de Salas: aba Contratos', () => {
       participaEventos: false,
     });
     expect(chamadasPara(fetchMock, API).filter(([, i]) => ehLeitura(i)).length).toBeGreaterThan(1);
+  });
+
+  it('Novo Contrato: escolher o SKU preenche o valor com o preço vigente e trocar a modalidade limpa o SKU', async () => {
+    const fetchMock = api({
+      rotas: {
+        [`/api/compras-estoque/skus-coworking/${SKU_ID}/preco-vigente`]: () =>
+          json({ skuId: SKU_ID, unidade: 'MES', valor: 1500, vigenciaInicio: '2026-01-01' }),
+      },
+    });
+    const { user } = await renderAba(fetchMock);
+    await screen.findByText('Dra. Ana Teste');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Contrato' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Contrato' });
+    expect(within(modal).getByRole('combobox', { name: /SKU do catálogo/ })).toBeVisible();
+    await escolherSku(user, modal);
+
+    await waitFor(() =>
+      expect((within(modal).getByLabelText(/Valor Mensal/) as HTMLInputElement).value).toMatch(
+        /1\.500,00/,
+      ),
+    );
+    const consulta = chamadasPara(fetchMock, '/api/lookups/skus-coworking').at(-1)?.[0] ?? '';
+    expect(new URL(consulta, 'http://x').searchParams.get('modalidade')).toBe('MENSAL');
+
+    await user.click(within(modal).getByRole('radio', { name: /Por Turno/ }));
+    await waitFor(() =>
+      expect(within(modal).getByRole('combobox', { name: /SKU do catálogo/ })).toHaveTextContent(
+        'Selecione o SKU',
+      ),
+    );
+  });
+
+  it('Novo Contrato sem SKU mostra "SKU é obrigatório." e não envia', async () => {
+    const fetchMock = api();
+    const { user } = await renderAba(fetchMock);
+    await screen.findByText('Dra. Ana Teste');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Contrato' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Contrato' });
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+
+    expect(await within(modal).findByText('SKU é obrigatório.')).toBeVisible();
+    expect(chamadasPara(fetchMock, API).filter(([, i]) => !ehLeitura(i))).toHaveLength(0);
+  });
+
+  it('Editar contrato antigo, sem SKU, avisa e não exige o SKU', async () => {
+    const { user } = await renderAba();
+    await screen.findByText('Dra. Ana Teste');
+
+    await user.click(screen.getByRole('button', { name: 'Editar contrato de Dra. Ana Teste' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar Contrato' });
+
+    expect(within(modal).getByText('Contrato anterior ao catálogo: sem SKU.')).toBeVisible();
+    expect(within(modal).getByRole('combobox', { name: /SKU do catálogo/ })).not.toHaveAttribute(
+      'aria-required',
+      'true',
+    );
   });
 
   it('Novo Contrato: Cliente busca nos pacientes e Hora Avulsa pede as horas', async () => {

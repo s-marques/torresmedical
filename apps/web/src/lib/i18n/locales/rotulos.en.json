@@ -52,5 +52,8 @@
   "Data de emissão": "Issue date",
   "Justificativa": "Reason",
   "Período": "Period",
-  "Valor": "Value"
+  "Valor": "Value",
+  "Código": "Code",
+  "Início da vigência": "Valid from",
+  "SKU": "SKU"
 }

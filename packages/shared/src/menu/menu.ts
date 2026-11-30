@@ -96,6 +96,7 @@ const DEFINICAO = {
       fornecedores: ['Fornecedores', '/fornecedores'],
       produtosServicos: ['Produtos/Serviços', '/produtos'],
       categorias: ['Categorias', '/categorias'],
+      skusCoworking: ['Catálogo do Coworking', '/skus-coworking'],
       baixaInsumos: ['Baixa de Insumos', '/baixa-insumos'],
       lotesValidade: ['Lotes / Validade', '/lotes'],
       pedidosTransito: ['Pedidos em Trânsito', '/pedidos-compra'],
@@ -174,6 +175,8 @@ export interface ModuloMenu {
 export const TELAS_FORA_DO_INVENTARIO: readonly TelaId[] = [
   /** Encaminhamento de pacientes entre profissionais (issue #146, R §26). */
   'consultorio-assistencial.encaminhamentos',
+  /** Catálogo de SKUs do coworking, com preço e vigência (issue #169, C8 e R §27). */
+  'compras-estoque.skus-coworking',
   /** Metas comerciais projetadas × realizadas (issue #172, R §24). */
   'comercial-atendimento.metas',
   /** Pesquisa de experiência do profissional (issue #145, R §36). */

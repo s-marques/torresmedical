@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { traduzirValidacao } from '../../i18n/validacao';
 import type { Permissao } from '../../auth/permissoes';
 import type { TelaId } from '../../menu/menu';
 import { listQuerySchema } from '../common/list-query';
@@ -19,6 +20,7 @@ export const LOOKUP_ENTIDADES = [
   'produtos',
   'categorias',
   'unidades-medida',
+  'skus-coworking',
   'funcionarios',
   'cargos',
   'formas-pagamento',
@@ -79,6 +81,14 @@ export const lookupQuerySchemas = {
   produtos: lookupQuerySchema({ tipo: tipoItem }),
   categorias: lookupQuerySchema({ tipo: tipoItem }),
   'unidades-medida': lookupQuerySchema({}),
+  /** `modalidade`: só os SKUs da unidade que atende a modalidade do contrato (issue #169). */
+  'skus-coworking': lookupQuerySchema({
+    modalidade: z
+      .enum(['MENSAL', 'TURNO', 'HORA'], {
+        error: () => traduzirValidacao('validacao.opcaoInvalida'),
+      })
+      .optional(),
+  }),
   funcionarios: lookupQuerySchema({}),
   cargos: lookupQuerySchema({}),
   'formas-pagamento': lookupQuerySchema({
@@ -186,6 +196,8 @@ export const LOOKUP_PERMISSOES: Readonly<Record<LookupEntidade, PermissoesLookup
   produtos: PRODUTO,
   categorias: [...PRODUTO, 'compras-estoque.categorias.ver'],
   'unidades-medida': PRODUTO,
+  /** Contrato de sala (issue #169): o seletor de SKU. */
+  'skus-coworking': telas('compras-estoque.skus-coworking', 'gestao-profissionais.salas'),
   funcionarios: FUNCIONARIO,
   cargos: FUNCIONARIO,
   'formas-pagamento': telas(

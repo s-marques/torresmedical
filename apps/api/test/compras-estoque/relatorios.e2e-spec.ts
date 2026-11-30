@@ -403,6 +403,186 @@ describe('Relatórios de Estoque (e2e)', () => {
         .expect(403);
     });
   });
+
+  describe('EST-15: receita por SKU do coworking (issue #169)', () => {
+    const competencia = diaIso(0).slice(0, 7);
+
+    async function cenario() {
+      const sku = (
+        codigo: string,
+        nome: string,
+        categoria: 'LOCACAO_MENSAL' | 'LOCACAO_HORA' | 'MIDIA_INDOOR',
+        unidade: 'MES' | 'HORA' | 'INSERCAO',
+      ) => prisma.skuCoworking.create({ data: { codigo, nome, categoria, unidade } });
+      const mes = await sku('LOC-MES', 'Sala mensal', 'LOCACAO_MENSAL', 'MES');
+      const hora = await sku('LOC-HORA', 'Sala por hora', 'LOCACAO_HORA', 'HORA');
+      const midia = await sku('MID-01', 'Painel do hall', 'MIDIA_INDOOR', 'INSERCAO');
+      const sala = await prisma.sala.create({ data: { nome: 'Sala 1' } });
+      const profissional = await prisma.profissional.create({ data: { nome: 'Dra. Teste' } });
+      const contrato = (skuId: string | null, modalidade: 'MENSAL' | 'HORA') =>
+        prisma.contratoSala.create({
+          data: {
+            salaId: sala.id,
+            skuId,
+            modalidade,
+            locatarioTipo: 'PROFISSIONAL',
+            profissionalId: profissional.id,
+            valorUnitario: 100,
+            dataInicio: new Date('2026-01-01T00:00:00Z'),
+          },
+        });
+      const conta = (
+        contratoSalaId: string,
+        valor: number,
+        status: 'PENDENTE' | 'RECEBIDO' | 'CANCELADO' | 'RENEGOCIADO' = 'PENDENTE',
+        competenciaConta = competencia,
+      ) =>
+        prisma.contaReceber.create({
+          data: {
+            descricao: 'Aluguel',
+            valor,
+            dataVencimento: data(5),
+            contratoSalaId,
+            competencia: competenciaConta,
+            status,
+          },
+        });
+      return { mes, hora, midia, contrato, conta };
+    }
+
+    it('soma a receita dos contratos (sem canceladas e renegociadas) e das vendas de SKU', async () => {
+      const { mes, midia, contrato, conta } = await cenario();
+      const c1 = await contrato(mes.id, 'MENSAL');
+      const c2 = await contrato(mes.id, 'MENSAL');
+      await conta(c1.id, 1200, 'RECEBIDO');
+      await conta(c2.id, 1000);
+      await conta(c2.id, 777, 'CANCELADO');
+      await conta(c2.id, 888, 'RENEGOCIADO');
+      await conta(c2.id, 999, 'PENDENTE', '2020-01');
+      await prisma.venda.create({
+        data: {
+          subtotal: 600,
+          total: 600,
+          status: 'FINALIZADA',
+          itens: {
+            create: [
+              {
+                origem: 'SKU',
+                origemId: midia.id,
+                descricao: 'MID-01',
+                quantidade: 3,
+                valorUnitario: 200,
+                total: 600,
+              },
+              {
+                origem: 'PRODUTO',
+                origemId: midia.id,
+                descricao: 'Soro',
+                quantidade: 9,
+                valorUnitario: 9,
+                total: 81,
+              },
+            ],
+          },
+        },
+      });
+      await prisma.venda.create({
+        data: {
+          subtotal: 50,
+          total: 50,
+          status: 'CANCELADA',
+          itens: {
+            create: {
+              origem: 'SKU',
+              origemId: midia.id,
+              descricao: 'MID-01',
+              quantidade: 1,
+              valorUnitario: 50,
+              total: 50,
+            },
+          },
+        },
+      });
+      const comSku = await criarUsuarioTeste(app, {
+        permissoes: [TELA_VER, 'compras-estoque.skus-coworking.ver'],
+      });
+
+      const res = await http(comSku).get(`${BASE}/EST-15`).query(PERIODO).expect(200);
+
+      expect(paginaRelatorioSchema.parse(res.body).data).toEqual([
+        {
+          item: 'LOC-MES · Sala mensal',
+          categoria: 'Locação mensal',
+          unidade: 'Mês',
+          quantidade: 2,
+          valorMedio: 1100,
+          receita: 2200,
+          participacaoVolume: 40,
+          participacaoFaturamento: 78.6,
+        },
+        {
+          item: 'MID-01 · Painel do hall',
+          categoria: 'Mídia indoor',
+          unidade: 'Inserção',
+          quantidade: 3,
+          valorMedio: 200,
+          receita: 600,
+          participacaoVolume: 60,
+          participacaoFaturamento: 21.4,
+        },
+      ]);
+      expect(res.body.totais).toMatchObject({ quantidade: 5, receita: 2800 });
+    });
+
+    it('Hora Avulsa conta as horas lançadas; contrato sem SKU aparece à parte; agrupa por categoria', async () => {
+      const { hora, contrato, conta } = await cenario();
+      const porHora = await contrato(hora.id, 'HORA');
+      const antigo = await contrato(null, 'MENSAL');
+      await conta(porHora.id, 360);
+      await conta(antigo.id, 900);
+      await prisma.contratoSalaHora.createMany({
+        data: [
+          { contratoId: porHora.id, data: data(0), entrada: '08:00', saida: '10:30' },
+          { contratoId: porHora.id, data: data(0), entrada: '14:00', saida: '15:30' },
+        ],
+      });
+      const comSku = await criarUsuarioTeste(app, {
+        permissoes: [TELA_VER, 'compras-estoque.skus-coworking.ver'],
+      });
+
+      const porSku = await http(comSku).get(`${BASE}/EST-15`).query(PERIODO).expect(200);
+      expect(
+        porSku.body.data.map((l: { item: string; quantidade: number }) => [l.item, l.quantidade]),
+      ).toEqual([
+        ['Sem SKU (contratos anteriores ao catálogo)', 1],
+        ['LOC-HORA · Sala por hora', 4],
+      ]);
+
+      const porCategoria = await http(comSku)
+        .get(`${BASE}/EST-15`)
+        .query({ ...PERIODO, agrupar: 'categoria' })
+        .expect(200);
+      expect(porCategoria.body.data.map((l: { item: string }) => l.item)).toEqual([
+        'Sem SKU (contratos anteriores ao catálogo)',
+        'Locação por hora',
+      ]);
+    });
+
+    it('sem a permissão do catálogo o relatório não aparece e responde 403', async () => {
+      const catalogo = await http().get(BASE).expect(200);
+      expect(catalogo.body.data.map((r: { id: string }) => r.id)).not.toContain('EST-15');
+      await http().get(`${BASE}/EST-15`).query(PERIODO).expect(403);
+
+      const comSku = await criarUsuarioTeste(app, {
+        permissoes: [TELA_VER, 'compras-estoque.skus-coworking.ver'],
+      });
+      const visivel = await http(comSku).get(BASE).expect(200);
+      expect(catalogoRelatoriosSchema.parse(visivel.body).data.map((r) => r.id)).toEqual([
+        'EST-15',
+      ]);
+      expect(visivel.body.data[0].filtros[0].parametro).toBe('agrupar');
+    });
+  });
 });
 
 function binario(res: request.Response, callback: (erro: Error | null, corpo: Buffer) => void) {
