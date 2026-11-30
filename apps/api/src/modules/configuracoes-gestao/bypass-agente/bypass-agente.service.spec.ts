@@ -79,4 +79,16 @@ describe('BypassAgenteService', () => {
       data: { deletedAt: expect.any(Date) },
     });
   });
+
+  it('telefoneEmBypass: só conta telefone ativo e não excluído', async () => {
+    const fake = txHostFalso('bypassAgente', [REGISTRO]);
+    fake.delegate.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    const service = new BypassAgenteService(fake.txHost);
+
+    expect(await service.telefoneEmBypass('5565999990000')).toBe(true);
+    expect(await service.telefoneEmBypass('5565911110000')).toBe(false);
+    expect(fake.delegate.count).toHaveBeenCalledWith({
+      where: { telefone: '5565999990000', ativo: true, deletedAt: null },
+    });
+  });
 });

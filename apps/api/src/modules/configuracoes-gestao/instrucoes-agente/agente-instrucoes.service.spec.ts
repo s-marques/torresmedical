@@ -211,4 +211,28 @@ describe('AgenteInstrucoesService', () => {
       data: { deletedAt: expect.any(Date), ativo: false },
     });
   });
+
+  it('ativaPublicada: devolve a instrução ativa e publicada, com a temperatura em número', async () => {
+    const { service, instrucao } = servico();
+    instrucao.findFirst.mockResolvedValueOnce(
+      registro({ status: 'PUBLICADO', ativo: true, temperatura: '0.30' }),
+    );
+
+    expect(await service.ativaPublicada()).toEqual({
+      id: ID,
+      modelo: 'gpt-4.1-mini',
+      temperatura: 0.3,
+      maxTokens: 1500,
+      systemPrompt: 'Você é um assistente.',
+    });
+    expect(instrucao.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { ativo: true, status: 'PUBLICADO', deletedAt: null } }),
+    );
+  });
+
+  it('ativaPublicada: sem instrução ativa e publicada, devolve null', async () => {
+    const { service, instrucao } = servico();
+    instrucao.findFirst.mockResolvedValueOnce(null);
+    expect(await service.ativaPublicada()).toBeNull();
+  });
 });

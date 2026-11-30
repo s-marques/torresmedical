@@ -7,6 +7,7 @@ import {
   ProvedorIaIndisponivelError,
   type EntradaProvedorIa,
   type FerramentaIa,
+  type OpcoesChamadaIa,
   type ProvedorIa,
 } from './provedor-ia';
 
@@ -62,7 +63,12 @@ export class ProvedorOpenAi implements ProvedorIa {
       : null;
   }
 
-  async responder({ instrucoes, historico, ferramentas }: EntradaProvedorIa): Promise<string> {
+  async responder({
+    instrucoes,
+    historico,
+    ferramentas,
+    opcoes,
+  }: EntradaProvedorIa): Promise<string> {
     if (!this.cliente) throw new ProvedorIaIndisponivelError('OPENAI_API_KEY não configurada');
     const mensagens: ChatCompletionMessageParam[] = [
       { role: 'system', content: instrucoes },
@@ -76,7 +82,7 @@ export class ProvedorOpenAi implements ProvedorIa {
     for (let passo = 0; passo < this.config.maxPassos; passo++) {
       // No último passo as ferramentas saem, para o modelo fechar a resposta com o que já tem.
       const ultimo = passo === this.config.maxPassos - 1;
-      const completion = await this.chamar(mensagens, ultimo ? [] : tools);
+      const completion = await this.chamar(mensagens, ultimo ? [] : tools, opcoes);
       const mensagem = completion.choices[0]?.message;
       if (!mensagem) throw new ProvedorIaIndisponivelError('resposta vazia do provedor');
 
@@ -101,12 +107,18 @@ export class ProvedorOpenAi implements ProvedorIa {
     throw new ProvedorIaIndisponivelError('limite de passos excedido');
   }
 
-  private async chamar(mensagens: ChatCompletionMessageParam[], tools: ChatCompletionTool[]) {
+  private async chamar(
+    mensagens: ChatCompletionMessageParam[],
+    tools: ChatCompletionTool[],
+    opcoes?: OpcoesChamadaIa,
+  ) {
     try {
       return await this.cliente!.chat.completions.create({
-        model: this.config.modelo,
+        model: opcoes?.modelo ?? this.config.modelo,
         messages: mensagens,
-        temperature: 0.2,
+        temperature: opcoes?.temperatura ?? 0.2,
+        ...(opcoes?.maxTokens ? { max_completion_tokens: opcoes.maxTokens } : {}),
+        ...(opcoes?.respostaJson ? { response_format: { type: 'json_object' as const } } : {}),
         ...(tools.length > 0 ? { tools } : {}),
       });
     } catch (erro) {

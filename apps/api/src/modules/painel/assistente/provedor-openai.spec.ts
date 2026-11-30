@@ -35,6 +35,34 @@ function ferramenta(executar: FerramentaIa['executar']): FerramentaIa {
 describe('ProvedorOpenAi', () => {
   beforeEach(() => create.mockReset());
 
+  it('usa as opções da chamada: modelo, temperatura, limite de tokens e resposta JSON', async () => {
+    create.mockResolvedValueOnce(texto('{}'));
+
+    await new ProvedorOpenAi(CONFIG).responder({
+      ...ENTRADA,
+      ferramentas: [],
+      opcoes: { modelo: 'outro-modelo', temperatura: 0.7, maxTokens: 321, respostaJson: true },
+    });
+
+    expect(create.mock.calls[0]![0]).toMatchObject({
+      model: 'outro-modelo',
+      temperature: 0.7,
+      max_completion_tokens: 321,
+      response_format: { type: 'json_object' },
+    });
+  });
+
+  it('sem opções, mantém o modelo da configuração e a temperatura baixa', async () => {
+    create.mockResolvedValueOnce(texto('ok'));
+
+    await new ProvedorOpenAi(CONFIG).responder({ ...ENTRADA, ferramentas: [] });
+
+    const pedido = create.mock.calls[0]![0];
+    expect(pedido).toMatchObject({ model: 'modelo-teste', temperature: 0.2 });
+    expect(pedido.response_format).toBeUndefined();
+    expect(pedido.max_completion_tokens).toBeUndefined();
+  });
+
   it('sem chave fica indisponível, sem chamar a rede', async () => {
     const provedor = new ProvedorOpenAi({ ...CONFIG, apiKey: undefined });
     await expect(provedor.responder({ ...ENTRADA, ferramentas: [] })).rejects.toBeInstanceOf(

@@ -29,6 +29,15 @@ export class AgenteInstrucoesExtrasService {
     });
   }
 
+  /** Instruções extras ativas, que entram no prompt do agente (issue #174). */
+  ativas(): Promise<{ titulo: string; descricao: string }[]> {
+    return this.txHost.tx.agenteInstrucaoExtra.findMany({
+      where: { ativo: true, deletedAt: null },
+      orderBy: { createdAt: 'asc' },
+      select: { titulo: true, descricao: true },
+    });
+  }
+
   async findById(id: string): Promise<AgenteInstrucaoExtra> {
     const registro = await this.txHost.tx.agenteInstrucaoExtra.findFirst({
       where: { id, deletedAt: null },

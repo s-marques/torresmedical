@@ -107,4 +107,27 @@ describe('BaseConhecimentoService', () => {
 
     await expect(service.create(ENTRADA)).rejects.toBe(erro);
   });
+
+  it('indexadosParaIa: só indexados e não excluídos, do profissional e gerais', async () => {
+    const { service, delegate } = servico();
+
+    await service.indexadosParaIa(PROFISSIONAL);
+    expect(delegate.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          deletedAt: null,
+          indexadoEm: { not: null },
+          OR: [{ profissionalId: PROFISSIONAL }, { profissionalId: null }],
+        },
+        select: { titulo: true, categoria: true, conteudo: true },
+      }),
+    );
+
+    await service.indexadosParaIa(null);
+    expect(delegate.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { deletedAt: null, indexadoEm: { not: null }, OR: [{ profissionalId: null }] },
+      }),
+    );
+  });
 });

@@ -46,6 +46,12 @@ import { PesquisaProfissionalConfigService } from './pesquisa-profissional/pesqu
 import { PesquisaProfissionalController } from './pesquisa-profissional/pesquisa-profissional.controller';
 import { PesquisaProfissionalPublicaController } from './pesquisa-profissional/pesquisa-profissional-publica.controller';
 import { PesquisaProfissionalService } from './pesquisa-profissional/pesquisa-profissional.service';
+import { PROVEDOR_IA } from '../painel/assistente/provedor-ia';
+import { carregarConfigOpenAi, ProvedorOpenAi } from '../painel/assistente/provedor-openai';
+import { AnalisadorIaService } from './whatsapp/ia/analisador-ia.service';
+import { LeadsWhatsappService } from './whatsapp/ia/leads-whatsapp.service';
+import { PrimeiroAtendimentoIaService } from './whatsapp/ia/primeiro-atendimento-ia.service';
+import { ResponderPrimeiroAtendimentoConsumer } from './whatsapp/ia/responder-primeiro-atendimento.consumer';
 import { PrepararEnviosConsumer } from './campanhas/preparar-envios.consumer';
 import { AgendaService } from './agenda/agenda.service';
 import { AgendamentosAtendimentoService } from './agenda/agendamentos-atendimento.service';
@@ -165,6 +171,15 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     MensagensAutomaticasService,
     EnviosCampanhaService,
     PrepararEnviosConsumer,
+    // IA de primeiro atendimento no WhatsApp (#174): provedor trocável pelo token PROVEDOR_IA.
+    PrimeiroAtendimentoIaService,
+    AnalisadorIaService,
+    LeadsWhatsappService,
+    ResponderPrimeiroAtendimentoConsumer,
+    {
+      provide: PROVEDOR_IA,
+      useFactory: () => new ProvedorOpenAi(carregarConfigOpenAi(process.env)),
+    },
     CampanhasAgendador,
     ConfirmacoesConfigService,
     EnvioConfirmacaoService,

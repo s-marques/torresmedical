@@ -61,6 +61,15 @@ function versaoParaDto(versao: VersaoRegistro): AgenteInstrucaoVersao {
   };
 }
 
+/** O que o motor de conversa precisa da instrução publicada. */
+export interface InstrucaoAtivaDoAgente {
+  id: string;
+  modelo: string;
+  temperatura: number;
+  maxTokens: number;
+  systemPrompt: string;
+}
+
 function regraDeNegocio(message: string, field?: string): BusinessException {
   return new BusinessException(ErrorCode.BUSINESS_RULE, message, {
     status: 422,
@@ -96,6 +105,25 @@ export class AgenteInstrucoesService {
 
   async findById(id: string): Promise<AgenteInstrucao> {
     return paraDto(await this.buscar(id));
+  }
+
+  /**
+   * Instrução que o agente usa nas conversas: a ativa, que só pode estar publicada (issue #174).
+   * Sem ela, a IA não responde e a conversa vai para a recepção.
+   */
+  async ativaPublicada(): Promise<InstrucaoAtivaDoAgente | null> {
+    const registro = await this.txHost.tx.agenteInstrucao.findFirst({
+      where: { ativo: true, status: 'PUBLICADO', deletedAt: null },
+      orderBy: { updatedAt: 'desc' },
+    });
+    if (!registro) return null;
+    return {
+      id: registro.id,
+      modelo: registro.modelo,
+      temperatura: Number(registro.temperatura),
+      maxTokens: registro.maxTokens,
+      systemPrompt: registro.systemPrompt,
+    };
   }
 
   async create(input: CreateAgenteInstrucaoInput): Promise<AgenteInstrucao> {

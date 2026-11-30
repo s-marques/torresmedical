@@ -33,6 +33,14 @@ export class BypassAgenteService {
     });
   }
 
+  /** `true` quando o telefone (só dígitos, com DDI) está ativo na lista: a IA não o responde. */
+  async telefoneEmBypass(telefone: string): Promise<boolean> {
+    const total = await this.txHost.tx.bypassAgente.count({
+      where: { telefone, ativo: true, deletedAt: null },
+    });
+    return total > 0;
+  }
+
   async findById(id: string): Promise<BypassAgente> {
     const registro = await this.txHost.tx.bypassAgente.findFirst({
       where: { id, deletedAt: null },
