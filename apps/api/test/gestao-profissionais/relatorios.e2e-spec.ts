@@ -10,6 +10,7 @@ import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { ENTIDADE_RELATORIO } from '../../src/common/relatorios/relatorios.controller';
 import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth';
 import { createE2eApp } from '../utils/create-e2e-app';
+import { dataDaClinica } from '../utils/datas';
 import { truncateAll } from '../utils/database';
 import { expectAudit } from '../utils/expect-audit';
 
@@ -330,8 +331,8 @@ describe('Relatórios de Receita Profissionais (e2e)', () => {
   });
 
   describe('RP-08 a RP-10 (não usam o período)', () => {
-    const DIA_MS = 86_400_000;
-    const venc = (dias: number) => new Date(Date.now() + dias * DIA_MS);
+    // "Hoje" no fuso da clínica, como o serviço (em UTC erraria 1 dia entre 21h e 0h em São Paulo).
+    const venc = (dias: number) => dataDaClinica(dias);
     const parcela = (dias: number, valor: string, extra: Record<string, unknown> = {}) =>
       prisma.contaReceber.create({
         data: {

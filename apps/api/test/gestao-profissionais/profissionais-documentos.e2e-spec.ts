@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth';
 import { createE2eApp } from '../utils/create-e2e-app';
+import { diaDaClinica } from '../utils/datas';
 import { truncateAll } from '../utils/database';
 import { expectAudit, expectNoAudit } from '../utils/expect-audit';
 
@@ -24,10 +25,9 @@ const PERMISSOES = [
 ] as const;
 const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
 
+/** Dia no fuso da clínica, como o serviço (em UTC erraria 1 dia entre 21h e 0h em São Paulo). */
 function diasDeHoje(dias: number): string {
-  const data = new Date();
-  data.setUTCDate(data.getUTCDate() + dias);
-  return data.toISOString().slice(0, 10);
+  return diaDaClinica(dias);
 }
 
 describe('Documentos do profissional (e2e)', () => {
