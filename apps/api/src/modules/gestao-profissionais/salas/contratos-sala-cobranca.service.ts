@@ -13,6 +13,7 @@ import { BusinessException } from '../../../common/errors/api.exception';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ContasReceberService } from '../../financeiro/contas-receber/contas-receber.service';
 import { competenciaAtual, dataVencimentoDoMes, limitesCompetencia } from './competencia-cobranca';
+import { ContratosSalaReajusteService } from './contratos-sala-reajuste.service';
 import { ContratosSalaService } from './contratos-sala.service';
 
 /**
@@ -28,6 +29,7 @@ export class ContratosSalaCobrancaService {
     private readonly contasReceber: ContasReceberService,
     private readonly audit: AuditService,
     private readonly escopo: EscopoDadosService,
+    private readonly reajustes: ContratosSalaReajusteService,
   ) {}
 
   /**
@@ -62,7 +64,12 @@ export class ContratosSalaCobrancaService {
         continue;
       }
       await this.gerarEregistrar(contrato, competencia, {
-        valor: contrato.valorUnitario,
+        // Valor vigente na competência: reajuste com vigência futura não vale ainda (issue #168).
+        valor: await this.reajustes.valorNaCompetencia(
+          contrato.id,
+          contrato.valorUnitario,
+          competencia,
+        ),
         dataVencimento: dataVencimentoDoMes(competencia, contrato.diaVencimento),
       });
       geradas++;

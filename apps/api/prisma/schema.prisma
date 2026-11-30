@@ -1942,6 +1942,14 @@ model ContratoSala {
   /// Forma de pagamento (módulo financeiro, sem FK).
   formaPagamentoId   String?                    @map("forma_pagamento_id") @db.Uuid
   indiceReajuste     ContratoSalaIndiceReajuste @default(NENHUM) @map("indice_reajuste")
+  /// Reajuste (issue #168): a cada quantos meses o valor é reajustado. Nulo = sem periodicidade.
+  periodicidadeMeses Int?                       @map("periodicidade_meses")
+  /// Base da contagem do reajuste; nula = `dataInicio`. Passa a ser a vigência do último reajuste.
+  dataBaseReajuste   DateTime?                  @map("data_base_reajuste") @db.Date
+  /// Calculada (data-base + periodicidade); nula sem índice ou sem periodicidade.
+  proximoReajusteEm  DateTime?                  @map("proximo_reajuste_em") @db.Date
+  /// Data de reajuste (`proximoReajusteEm`) para a qual o aviso de 30 dias já foi enviado.
+  avisoReajusteDe    DateTime?                  @map("aviso_reajuste_de") @db.Date
   dataInicio         DateTime                   @map("data_inicio") @db.Date
   dataFim            DateTime?                  @map("data_fim") @db.Date
   permiteIndicacao   Boolean                    @default(true) @map("permite_indicacao")
@@ -1965,6 +1973,7 @@ model ContratoSala {
   dias         ContratoSalaDia[]
   horas        ContratoSalaHora[]
   cobrancas    ContratoSalaCobranca[]
+  reajustes    ContratoSalaReajuste[]
   contasReceber ContaReceber[]
   onboardings  ProfissionalOnboarding[]
 
@@ -1973,6 +1982,28 @@ model ContratoSala {
   @@index([pacienteId])
   @@index([status])
   @@map("contratos_sala")
+}
+
+/// Dono: gestao-profissionais. Histórico de valores do contrato de sala (issue #168): um registro
+/// por reajuste aplicado, com o valor antes e depois, o percentual e quem aplicou. A vigência
+/// define a partir de qual competência a cobrança usa o valor novo.
+model ContratoSalaReajuste {
+  id             String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contratoSalaId String                     @map("contrato_sala_id") @db.Uuid
+  vigenciaEm     DateTime                   @map("vigencia_em") @db.Date
+  percentual     Decimal                    @db.Decimal(8, 4)
+  indice         ContratoSalaIndiceReajuste
+  valorAnterior  Decimal                    @map("valor_anterior") @db.Decimal(12, 2)
+  valorNovo      Decimal                    @map("valor_novo") @db.Decimal(12, 2)
+  observacao     String?
+  /// Usuário que aplicou (módulo de autenticação, sem FK).
+  usuarioId      String?                    @map("usuario_id") @db.Uuid
+  createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  contrato ContratoSala @relation(fields: [contratoSalaId], references: [id])
+
+  @@index([contratoSalaId, vigenciaEm])
+  @@map("contratos_sala_reajustes")
 }
 
 /// Dono: gestao-profissionais. Idempotência da cobrança mensal de um contrato de sala: no

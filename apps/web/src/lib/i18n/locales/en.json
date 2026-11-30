@@ -2720,5 +2720,43 @@
     "excluirDescricao": "This action cannot be undone.",
     "excluir": "Delete",
     "erroCarregar": "Could not load the conversation."
+  },
+  "contratoReajuste": {
+    "secao": "Adjustment",
+    "aplicar": "Apply adjustment",
+    "periodicidade": "Frequency",
+    "periodicidadeMeses_one": "{{count}} month",
+    "periodicidadeMeses_other": "{{count}} months",
+    "dataBase": "Base date",
+    "proximo": "Next adjustment",
+    "semPrevisao": "Not scheduled",
+    "campos": {
+      "periodicidade": "Adjustment frequency (months)",
+      "periodicidadeDescricao": "E.g., 12 for an annual adjustment. Without an index, none is scheduled.",
+      "dataBase": "Adjustment base date (optional)",
+      "dataBaseDescricao": "Default: the start date. The next date is the base date plus the frequency."
+    },
+    "modal": {
+      "titulo": "Apply adjustment",
+      "contrato": "Contract: {{sala}} - {{locatario}}",
+      "valorAtual": "Current amount: {{valor}}",
+      "percentual": "Percentage (%)",
+      "indice": "Reference index",
+      "vigencia": "Effective date",
+      "observacao": "Note (optional)",
+      "novoValor": "New amount: {{valor}}",
+      "aviso": "The new amount applies to charges for the months from the effective date. A date in the middle of a month applies from the next month.",
+      "confirmar": "Apply",
+      "sucesso": "Adjustment applied."
+    },
+    "historico": {
+      "titulo": "Amount history",
+      "vazio": "No adjustment applied.",
+      "vigencia": "Effective date",
+      "percentual": "Percentage",
+      "valorAnterior": "Previous amount",
+      "valorNovo": "New amount",
+      "usuario": "Applied by"
+    }
   }
 }
