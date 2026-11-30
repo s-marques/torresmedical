@@ -67,6 +67,15 @@ export type FiltroGrid =
       rotuloTodos: string;
     }
   | { tipo: 'checkbox'; parametro: string; rotulo: string }
+  /** Segundo grupo de chips ao lado de `status` (ex.: Tipo: Todas/NFSe/NFe/NFCe). Mesmo visual dos chips de status. */
+  | {
+      tipo: 'chips';
+      parametro: string;
+      /** Rótulo para leitores de tela. */
+      rotulo: string;
+      rotuloTodos?: string;
+      opcoes: readonly OpcaoFiltro[];
+    }
   /** Texto livre com atraso, como a busca, num parâmetro próprio (ex.: só o nome). */
   | { tipo: 'texto'; parametro: string; rotulo: string; placeholder: string };
 

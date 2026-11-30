@@ -829,6 +829,68 @@
       "confirmar": "Eliminar"
     }
   },
+  "fiscal": {
+    "titulo": "Fiscal",
+    "descricao": "Emisión y gestión de facturas fiscales.",
+    "abas": {
+      "notas": "Facturas",
+      "configuracao": "Configuración"
+    },
+    "buscar": "Buscar facturas...",
+    "vazio": "No se encontraron facturas.",
+    "todas": "Todas",
+    "filtroTipo": "Filtrar por tipo",
+    "colunas": {
+      "tipo": "Tipo",
+      "numero": "Número",
+      "serie": "Serie",
+      "cliente": "Cliente",
+      "valor": "Valor",
+      "status": "Estado",
+      "dataEmissao": "Fecha de emisión"
+    },
+    "tipos": {
+      "NFSE": "NFSe (servicio)",
+      "NFE": "NFe (producto)",
+      "NFCE": "NFCe (minorista)"
+    },
+    "status": {
+      "AUTORIZADA": "Autorizada",
+      "PENDENTE": "Pendiente",
+      "CANCELADA": "Cancelada"
+    },
+    "configuracao": {
+      "titulo": "Configuración Fiscal",
+      "salvar": "Guardar Configuración",
+      "sucesso": "Configuración fiscal guardada.",
+      "erroCarregar": "No se pudo cargar la configuración fiscal.",
+      "tokenDefinido": "Definido",
+      "tokenAjuda": "Ya definido. Déjelo en blanco para mantener el actual.",
+      "campos": {
+        "ambiente": "Ambiente",
+        "regimeTributario": "Régimen Tributario",
+        "inscricaoEstadual": "Inscripción Estatal",
+        "inscricaoMunicipal": "Inscripción Municipal",
+        "codigoMunicipioIbge": "Código de Municipio (IBGE)",
+        "cnaePrincipal": "CNAE Principal",
+        "serieNfe": "Serie NFe",
+        "proximoNumeroNfe": "Próximo Número NFe",
+        "serieNfse": "Serie NFSe",
+        "proximoNumeroNfse": "Próximo Número NFSe",
+        "cscId": "CSC ID (NFCe)",
+        "cscToken": "CSC Token (NFCe)"
+      },
+      "ambientes": {
+        "HOMOLOGACAO": "Homologación",
+        "PRODUCAO": "Producción"
+      },
+      "regimes": {
+        "SIMPLES_NACIONAL": "1 - Simples Nacional",
+        "SIMPLES_EXCESSO": "2 - Simples Nacional, exceso de sublímite",
+        "REGIME_NORMAL": "3 - Régimen Normal"
+      }
+    }
+  },
   "encaminhamentos": {
     "titulo": "Derivaciones",
     "descricao": "Pacientes derivados entre profesionales del ecosistema Torres.",

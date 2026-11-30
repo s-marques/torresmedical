@@ -112,6 +112,8 @@ export * from './schemas/painel/dashboard';
 export * from './schemas/regulatorio-qualidade/alvara-licenca';
 export * from './schemas/regulatorio-qualidade/cargo';
 export * from './schemas/regulatorio-qualidade/coleta-residuo';
+export * from './schemas/regulatorio-qualidade/configuracao-fiscal';
+export * from './schemas/regulatorio-qualidade/nota-fiscal';
 export * from './schemas/regulatorio-qualidade/comissao';
 export * from './schemas/regulatorio-qualidade/funcionario';
 export * from './schemas/regulatorio-qualidade/nao-conformidade';

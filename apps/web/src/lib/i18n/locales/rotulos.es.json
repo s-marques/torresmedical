@@ -52,5 +52,15 @@
   "Data de emissão": "Fecha de emisión",
   "Justificativa": "Justificación",
   "Período": "Período",
-  "Valor": "Valor"
+  "Valor": "Valor",
+  "Ambiente": "Ambiente",
+  "Regime Tributário": "Régimen Tributario",
+  "Inscrição Estadual": "Inscripción Estatal",
+  "Inscrição Municipal": "Inscripción Municipal",
+  "Série NFe": "Serie NFe",
+  "Próximo Número NFe": "Próximo Número NFe",
+  "Série NFSe": "Serie NFSe",
+  "Próximo Número NFSe": "Próximo Número NFSe",
+  "CSC ID": "CSC ID",
+  "CSC Token": "CSC Token"
 }

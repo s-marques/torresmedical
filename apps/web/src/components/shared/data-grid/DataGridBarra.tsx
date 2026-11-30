@@ -34,7 +34,14 @@ export function ChipsStatus({
   status,
   valor,
   onChange,
-}: Readonly<{ status: FiltroStatus; valor?: string; onChange: (valor?: string) => void }>) {
+  rotulo,
+}: Readonly<{
+  status: Pick<FiltroStatus, 'rotuloTodos' | 'opcoes'>;
+  valor?: string;
+  onChange: (valor?: string) => void;
+  /** Rótulo do grupo para leitores de tela. Padrão: "Filtrar por status". */
+  rotulo?: string;
+}>) {
   const { t } = useTranslation();
   const opcoes: OpcaoFiltro[] = [
     { valor: '', rotulo: status.rotuloTodos ?? t('comum.todos') },
@@ -43,7 +50,7 @@ export function ChipsStatus({
   return (
     <div
       role="group"
-      aria-label={t('grid.filtrarStatus')}
+      aria-label={rotulo ?? t('grid.filtrarStatus')}
       className="inline-flex w-fit flex-wrap gap-1 rounded-lg bg-muted p-1"
     >
       {opcoes.map((opcao) => {
@@ -115,6 +122,16 @@ export function FiltrosExtras({
                 placeholder={filtro.rotuloTodos}
                 aria-label={filtro.rotulo}
                 className="h-8 w-full sm:w-64"
+              />
+            );
+          case 'chips':
+            return (
+              <ChipsStatus
+                key={filtro.parametro}
+                status={filtro}
+                rotulo={filtro.rotulo}
+                valor={valores[filtro.parametro]}
+                onChange={(valor) => onChange({ [filtro.parametro]: valor })}
               />
             );
           case 'checkbox':

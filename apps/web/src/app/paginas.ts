@@ -176,6 +176,9 @@ export const PAGINAS: Partial<Record<TelaId, ComponentType>> = {
   'regulatorio-qualidade.coleta-residuos': lazy(
     () => import('@/features/regulatorio-qualidade/coletas-residuo/ColetasResiduoPage'),
   ),
+  'regulatorio-qualidade.fiscal': lazy(
+    () => import('@/features/regulatorio-qualidade/fiscal/FiscalPage'),
+  ),
   'regulatorio-qualidade.treinamentos': lazy(
     () => import('@/features/regulatorio-qualidade/treinamentos/TreinamentosPage'),
   ),

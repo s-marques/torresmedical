@@ -718,6 +718,68 @@
       "confirmar": "Excluir"
     }
   },
+  "fiscal": {
+    "titulo": "Fiscal",
+    "descricao": "Emissão e gerenciamento de notas fiscais.",
+    "abas": {
+      "notas": "Notas Fiscais",
+      "configuracao": "Configuração"
+    },
+    "buscar": "Buscar notas fiscais...",
+    "vazio": "Nenhuma nota fiscal encontrada.",
+    "todas": "Todas",
+    "filtroTipo": "Filtrar por tipo",
+    "colunas": {
+      "tipo": "Tipo",
+      "numero": "Número",
+      "serie": "Série",
+      "cliente": "Cliente",
+      "valor": "Valor",
+      "status": "Status",
+      "dataEmissao": "Data Emissão"
+    },
+    "tipos": {
+      "NFSE": "NFSe",
+      "NFE": "NFe",
+      "NFCE": "NFCe"
+    },
+    "status": {
+      "AUTORIZADA": "Autorizada",
+      "PENDENTE": "Pendente",
+      "CANCELADA": "Cancelada"
+    },
+    "configuracao": {
+      "titulo": "Configuração Fiscal",
+      "salvar": "Salvar Configuração",
+      "sucesso": "Configuração fiscal salva.",
+      "erroCarregar": "Não foi possível carregar a configuração fiscal.",
+      "tokenDefinido": "Definido",
+      "tokenAjuda": "Já definido. Deixe em branco para manter o atual.",
+      "campos": {
+        "ambiente": "Ambiente",
+        "regimeTributario": "Regime Tributário",
+        "inscricaoEstadual": "Inscrição Estadual",
+        "inscricaoMunicipal": "Inscrição Municipal",
+        "codigoMunicipioIbge": "Código Município (IBGE)",
+        "cnaePrincipal": "CNAE Principal",
+        "serieNfe": "Série NFe",
+        "proximoNumeroNfe": "Próximo Número NFe",
+        "serieNfse": "Série NFSe",
+        "proximoNumeroNfse": "Próximo Número NFSe",
+        "cscId": "CSC ID (NFCe)",
+        "cscToken": "CSC Token (NFCe)"
+      },
+      "ambientes": {
+        "HOMOLOGACAO": "Homologação",
+        "PRODUCAO": "Produção"
+      },
+      "regimes": {
+        "SIMPLES_NACIONAL": "1 - Simples Nacional",
+        "SIMPLES_EXCESSO": "2 - Simples Nacional, excesso de sublimite",
+        "REGIME_NORMAL": "3 - Regime Normal"
+      }
+    }
+  },
   "encaminhamentos": {
     "titulo": "Encaminhamentos",
     "descricao": "Pacientes encaminhados entre profissionais do ecossistema Torres.",
