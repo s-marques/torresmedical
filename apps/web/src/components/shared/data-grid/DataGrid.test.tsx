@@ -735,3 +735,75 @@ describe('DataGrid', () => {
     expect(await screen.findByText('Unidade 1')).toBeInTheDocument();
   });
 });
+
+describe('DataGrid: seleção de linhas (issue #203)', () => {
+  /** Estado controlado por quem usa o grid, como a aba Sugestão do Estoque. */
+  function renderizarComSelecao(selecionados: Set<string>, onAlternar = vi.fn()) {
+    const selecao = {
+      selecionados,
+      onAlternar,
+      rotulo: (u: Unidade) => `Selecionar ${u.nome}`,
+    };
+    return { onAlternar, ...renderizar({ selecao }) };
+  }
+
+  it('sem a prop, o grid não tem checkbox', async () => {
+    renderizar();
+    expect(await screen.findByText('Unidade 1')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('checkbox por linha marca e desmarca, com o nome acessível informado', async () => {
+    const ids = new Set([unidade(2).id]);
+    const { user, onAlternar } = renderizarComSelecao(ids);
+    expect(await screen.findByText('Unidade 1')).toBeInTheDocument();
+
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Unidade 2' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Unidade 1' })).not.toBeChecked();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Selecionar Unidade 1' }));
+    expect(onAlternar).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ nome: 'Unidade 1' })],
+      true,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Selecionar Unidade 2' }));
+    expect(onAlternar).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ nome: 'Unidade 2' })],
+      false,
+    );
+  });
+
+  it('o checkbox do cabeçalho marca todas as linhas da página e fica indeterminado com parte', async () => {
+    const { user, onAlternar } = renderizarComSelecao(new Set([unidade(1).id]));
+    expect(await screen.findByText('Unidade 1')).toBeInTheDocument();
+
+    const todas = screen.getByRole('checkbox', { name: 'Selecionar todas as linhas da página' });
+    expect(todas).toHaveAttribute('aria-checked', 'mixed');
+    await user.click(todas);
+    const [linhas, marcado] = onAlternar.mock.lastCall as [Unidade[], boolean];
+    expect(marcado).toBe(true);
+    expect(linhas).toHaveLength(10);
+  });
+
+  it('clicar no checkbox não dispara o clique da linha', async () => {
+    const aoClicarLinha = vi.fn();
+    const selecao = {
+      selecionados: new Set<string>(),
+      onAlternar: vi.fn(),
+      rotulo: (u: Unidade) => u.nome,
+    };
+    const { user } = renderizar({ selecao, aoClicarLinha });
+    await screen.findByText('Unidade 1');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Unidade 1' }));
+    expect(aoClicarLinha).not.toHaveBeenCalled();
+  });
+
+  it('no celular, o checkbox aparece no cartão', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => matchMediaStub(query, true));
+    renderizarComSelecao(new Set());
+    expect(await screen.findByText('Unidade 1')).toBeInTheDocument();
+    const cartao = screen.getAllByRole('listitem')[0] as HTMLElement;
+    expect(within(cartao).getByRole('checkbox', { name: 'Selecionar Unidade 1' })).toBeVisible();
+  });
+});

@@ -1,22 +1,17 @@
 import {
-  exportSugestaoQuerySchema,
   listMovimentacoesQuerySchema,
   listPosicaoQuerySchema,
-  listSugestaoQuerySchema,
   movimentacaoEstoquePageSchema,
   posicaoEstoquePageSchema,
-  PRIORIDADES_SUGESTAO,
   ROTULO_ESTOQUE_STATUS,
-  ROTULO_PRIORIDADE_SUGESTAO,
   ROTULO_TIPO_MOVIMENTACAO,
-  sugestaoCompraPageSchema,
   TIPOS_MOVIMENTACAO,
   ESTOQUE_STATUS_FILTRO,
 } from '@torres/shared';
 import { CircleArrowDownIcon, CircleArrowUpIcon, RefreshCwIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { DataGrid } from '@/components/shared/data-grid/DataGrid';
-import type { ExportacaoGrid, FiltroGrid, FiltroStatus } from '@/components/shared/data-grid/tipos';
+import type { FiltroGrid, FiltroStatus } from '@/components/shared/data-grid/tipos';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
@@ -24,11 +19,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useLookup } from '@/lib/api/lookups';
 import { AbaAjustes } from './AbaAjustes';
 import { AbaAlertas } from './AbaAlertas';
+import { AbaSugestao } from './AbaSugestao';
 import { CardsResumo } from './CardsResumo';
-import { COLUNAS_MOVIMENTACOES, COLUNAS_POSICAO, COLUNAS_SUGESTAO } from './colunas';
+import { COLUNAS_MOVIMENTACOES, COLUNAS_POSICAO } from './colunas';
 import { ModalEntrada } from './ModalEntrada';
 import { ModalSaida } from './ModalSaida';
-import { URL_MOVIMENTACOES, URL_POSICAO, URL_SUGESTAO } from './use-estoque';
+import { URL_MOVIMENTACOES, URL_POSICAO } from './use-estoque';
 
 const STATUS_POSICAO: FiltroStatus = {
   opcoes: ESTOQUE_STATUS_FILTRO.map((valor) => ({ valor, rotulo: ROTULO_ESTOQUE_STATUS[valor] })),
@@ -39,23 +35,9 @@ const TIPOS: FiltroStatus = {
   opcoes: TIPOS_MOVIMENTACAO.map((valor) => ({ valor, rotulo: ROTULO_TIPO_MOVIMENTACAO[valor] })),
 };
 
-const PRIORIDADES: FiltroStatus = {
-  parametro: 'prioridade',
-  opcoes: PRIORIDADES_SUGESTAO.map((valor) => ({
-    valor,
-    rotulo: ROTULO_PRIORIDADE_SUGESTAO[valor],
-  })),
-};
-
 const PERIODO: readonly FiltroGrid[] = [
   { tipo: 'periodo', rotulo: 'Período', parametroDe: 'de', parametroAte: 'ate' },
 ];
-
-const EXPORTACAO_SUGESTAO: ExportacaoGrid = {
-  permissao: 'compras-estoque.estoque.exportar',
-  nomeArquivo: 'sugestao-compra',
-  schema: exportSugestaoQuerySchema,
-};
 
 type Aba = 'posicao' | 'movimentacoes' | 'ajustes' | 'alertas' | 'sugestao';
 
@@ -166,18 +148,7 @@ export default function EstoquePage() {
         </TabsContent>
 
         <TabsContent value="sugestao">
-          <DataGrid
-            url={URL_SUGESTAO}
-            schema={sugestaoCompraPageSchema}
-            querySchema={listSugestaoQuerySchema}
-            colunas={COLUNAS_SUGESTAO}
-            busca="Buscar produto..."
-            status={PRIORIDADES}
-            filtros={filtroCategoria}
-            exportacao={EXPORTACAO_SUGESTAO}
-            mensagemVazio="Nenhum produto para sugerir."
-            tamanhosPagina={[20, 50, 100]}
-          />
+          <AbaSugestao filtros={filtroCategoria} />
         </TabsContent>
       </Tabs>
 

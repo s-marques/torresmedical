@@ -24,7 +24,14 @@ const ID_FORMULARIO = 'form-pedido-compra';
 export interface ModalPedidoProps {
   /** Com pedido: edição. */
   pedido?: PedidoCompra;
+  /** Novo pedido já preenchido (ex.: gerado da Sugestão do Estoque, issue #203). */
+  valoresIniciais?: PedidoCompraFormulario;
+  /** Texto sob o título. */
+  descricao?: string;
+  /** Cancelar ou fechar sem salvar. */
   onFechar: () => void;
+  /** Depois de salvar. Sem ela, salvar também chama `onFechar`. */
+  onSalvo?: () => void;
 }
 
 const hoje = () => {
@@ -227,16 +234,25 @@ function ItensPedido() {
 }
 
 /** Modal "Novo Pedido de Compra" e edição do pedido (só em trânsito). */
-export function ModalPedido({ pedido, onFechar }: Readonly<ModalPedidoProps>) {
+export function ModalPedido({
+  pedido,
+  valoresIniciais: preenchido,
+  descricao,
+  onFechar,
+  onSalvo,
+}: Readonly<ModalPedidoProps>) {
   const criar = useCriarPedidoCompra();
   const editar = useEditarPedidoCompra(pedido?.id ?? '');
-  const form = useFormulario(pedidoCompraInputSchema, { defaultValues: valoresIniciais(pedido) });
+  const form = useFormulario(pedidoCompraInputSchema, {
+    defaultValues: preenchido ?? valoresIniciais(pedido),
+  });
 
   return (
     <Modal
       aberto
       onAbertoChange={(aberto) => aberto || onFechar()}
       titulo={pedido ? 'Editar Pedido de Compra' : 'Novo Pedido de Compra'}
+      descricao={descricao}
       tamanho="xl"
       rodape={
         <FormAcoes
@@ -253,7 +269,7 @@ export function ModalPedido({ pedido, onFechar }: Readonly<ModalPedidoProps>) {
         acoes={null}
         onSubmit={async (valores) => {
           await (pedido ? editar : criar).mutateAsync(valores);
-          onFechar();
+          (onSalvo ?? onFechar)();
         }}
       >
         <FormField

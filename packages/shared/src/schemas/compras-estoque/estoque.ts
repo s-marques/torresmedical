@@ -415,7 +415,8 @@ export const sugestaoCompraSchema = z.object({
   /** Custo da última compra recebida ou, sem compra, o preço de custo do produto. */
   custoUnitario: decimal.nullable(),
   custoTotal: decimal.nullable(),
-  /** Fornecedor da última compra recebida. */
+  /** Fornecedor da última compra recebida (usado para gerar o pedido de compra, issue #203). */
+  fornecedorId: z.uuid().nullable(),
   fornecedorNome: z.string().nullable(),
 });
 export type SugestaoCompra = z.infer<typeof sugestaoCompraSchema>;
