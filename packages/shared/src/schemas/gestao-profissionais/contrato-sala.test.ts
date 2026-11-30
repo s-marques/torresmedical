@@ -8,14 +8,17 @@ import {
   descreverValorContrato,
   exportContratosSalaQuerySchema,
   listContratosSalaQuerySchema,
+  updateContratoSalaSchema,
   valorTotalMensal,
 } from './contrato-sala';
 
 const SALA = '00000000-0000-4000-8000-0000000000a1';
 const LOCATARIO = '00000000-0000-4000-8000-0000000000a2';
+const SKU = '00000000-0000-4000-8000-0000000000a3';
 const ID = '00000000-0000-4000-8000-0000000000e1';
 const BASE = {
   salaId: SALA,
+  skuId: SKU,
   locatarioId: LOCATARIO,
   valorUnitario: 1500,
   dataInicio: '2026-10-01',
@@ -27,6 +30,26 @@ function mensagens(entrada: unknown) {
     ? []
     : resultado.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
 }
+
+describe('SKU do contrato (issue #169)', () => {
+  const SEM_SKU = Object.fromEntries(Object.entries(BASE).filter(([chave]) => chave !== 'skuId'));
+
+  it('o contrato novo exige o SKU', () => {
+    expect(mensagens(SEM_SKU)).toEqual(['skuId: SKU é obrigatório.']);
+    expect(mensagens({ ...SEM_SKU, skuId: '' })).toEqual(['skuId: SKU é obrigatório.']);
+    expect(mensagens({ ...SEM_SKU, skuId: null })).toEqual(['skuId: SKU é obrigatório.']);
+  });
+
+  it('SKU que não é um identificador é recusado', () => {
+    expect(mensagens({ ...BASE, skuId: 'abc' })).toEqual(['skuId: SKU inválido']);
+  });
+
+  it('a edição aceita contrato antigo sem SKU (vazio vira nulo)', () => {
+    expect(updateContratoSalaSchema.parse(SEM_SKU).skuId).toBeNull();
+    expect(updateContratoSalaSchema.parse({ ...SEM_SKU, skuId: '' }).skuId).toBeNull();
+    expect(updateContratoSalaSchema.parse(BASE).skuId).toBe(SKU);
+  });
+});
 
 describe('contratoSalaInputSchema', () => {
   it('aplica os padrões do modal Novo Contrato e normaliza vazios para null', () => {

@@ -27,6 +27,9 @@ describe('Contratos de salas (e2e)', () => {
   let profissionalId: string;
   let pacienteId: string;
   let formaId: string;
+  let skuMes: string;
+  let skuPeriodo: string;
+  let skuHora: string;
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -39,6 +42,22 @@ describe('Contratos de salas (e2e)', () => {
     salaId = (await prisma.sala.create({ data: { nome: 'Sala 7', numero: '07' } })).id;
     profissionalId = (await prisma.profissional.create({ data: { nome: 'Dra. Ana Teste' } })).id;
     pacienteId = (await prisma.paciente.create({ data: { nome: 'Bruno Cliente Teste' } })).id;
+    const skus = await prisma.skuCoworking.createManyAndReturn({
+      data: [
+        { codigo: 'LOC-MES', nome: 'SKU LOC-MES', categoria: 'LOCACAO_MENSAL', unidade: 'MES' },
+        {
+          codigo: 'LOC-PER',
+          nome: 'SKU LOC-PER',
+          categoria: 'LOCACAO_PERIODO',
+          unidade: 'PERIODO',
+        },
+        { codigo: 'LOC-HORA', nome: 'SKU LOC-HORA', categoria: 'LOCACAO_HORA', unidade: 'HORA' },
+      ],
+    });
+    const idDo = (codigo: string) => skus.find((sku) => sku.codigo === codigo)?.id ?? '';
+    skuMes = idDo('LOC-MES');
+    skuPeriodo = idDo('LOC-PER');
+    skuHora = idDo('LOC-HORA');
     formaId = (
       await prisma.formaPagamento.create({
         data: { nome: 'PIX', finalidade: 'RECEBER', tipo: 'PIX' },
@@ -55,6 +74,7 @@ describe('Contratos de salas (e2e)', () => {
   const mensal = (extra: Record<string, unknown> = {}) => ({
     modalidade: 'MENSAL',
     salaId,
+    skuId: skuMes,
     locatarioTipo: 'PROFISSIONAL',
     locatarioId: profissionalId,
     valorUnitario: 1500,
@@ -156,6 +176,9 @@ describe('Contratos de salas (e2e)', () => {
       expect(contratoSalaSchema.parse(res.body)).toMatchObject({
         status: 'ATIVO',
         modalidade: 'MENSAL',
+        skuId: skuMes,
+        skuCodigo: 'LOC-MES',
+        skuNome: 'SKU LOC-MES',
         locatarioTipo: 'PROFISSIONAL',
         locatarioId: profissionalId,
         especialidade: 'Nutrição',
@@ -177,7 +200,13 @@ describe('Contratos de salas (e2e)', () => {
         entity: ENTITY,
         entityId: res.body.id,
         before: null,
-        after: { id: res.body.id, salaId, modalidade: 'MENSAL', locatarioId: profissionalId },
+        after: {
+          id: res.body.id,
+          salaId,
+          skuId: skuMes,
+          modalidade: 'MENSAL',
+          locatarioId: profissionalId,
+        },
         userId: usuario.id,
       });
     });
@@ -188,6 +217,7 @@ describe('Contratos de salas (e2e)', () => {
         .send(
           mensal({
             modalidade: 'TURNO',
+            skuId: skuPeriodo,
             locatarioTipo: 'CLIENTE',
             locatarioId: pacienteId,
             valorUnitario: 870,
@@ -214,9 +244,50 @@ describe('Contratos de salas (e2e)', () => {
 
       const hora = await http()
         .post(BASE)
-        .send(mensal({ modalidade: 'HORA', valorUnitario: 87.5, quantidadeMensal: 4 }))
+        .send(
+          mensal({ modalidade: 'HORA', skuId: skuHora, valorUnitario: 87.5, quantidadeMensal: 4 }),
+        )
         .expect(201);
       expect(hora.body.valorTotalMensal).toBe(350);
+    });
+
+    describe('SKU do catálogo (issue #169)', () => {
+      it('400 "SKU é obrigatório." sem o SKU, sem auditar', async () => {
+        for (const skuId of [undefined, '', null]) {
+          const res = await http().post(BASE).send(mensal({ skuId })).expect(400);
+          expect(res.body.details).toEqual([
+            expect.objectContaining({ field: 'skuId', message: 'SKU é obrigatório.' }),
+          ]);
+        }
+        await expectNoAudit(prisma, { entity: ENTITY });
+      });
+
+      it('400 para SKU inexistente, inativo e de outra unidade', async () => {
+        const inativo = await prisma.skuCoworking.create({
+          data: {
+            codigo: 'INATIVO',
+            nome: 'Inativo',
+            categoria: 'LOCACAO_MENSAL',
+            unidade: 'MES',
+            ativo: false,
+          },
+        });
+        const casos = [
+          { skuId: INEXISTENTE, mensagem: 'SKU inválido' },
+          { skuId: inativo.id, mensagem: 'O SKU está inativo' },
+          {
+            skuId: skuHora,
+            mensagem: 'A unidade do SKU (Hora) não atende a modalidade do contrato',
+          },
+        ];
+        for (const { skuId, mensagem } of casos) {
+          const res = await http().post(BASE).send(mensal({ skuId })).expect(400);
+          expect(res.body.details).toEqual([
+            expect.objectContaining({ field: 'skuId', message: mensagem }),
+          ]);
+        }
+        await expectNoAudit(prisma, { entity: ENTITY });
+      });
     });
 
     it('Mensal ignora a quantidade enviada', async () => {
@@ -267,6 +338,7 @@ describe('Contratos de salas (e2e)', () => {
         .send(
           mensal({
             modalidade: 'TURNO',
+            skuId: skuPeriodo,
             dataFim: '2026-09-01',
             dias: [
               { diaSemana: 2, inicio: '14:00', fim: '12:00' },
@@ -348,6 +420,7 @@ describe('Contratos de salas (e2e)', () => {
         .send(
           mensal({
             modalidade: 'HORA',
+            skuId: skuHora,
             valorUnitario: 80,
             quantidadeMensal: 10,
             dias: [{ diaSemana: 4, inicio: '14:00', fim: '18:00' }],
@@ -369,6 +442,35 @@ describe('Contratos de salas (e2e)', () => {
         after: { modalidade: 'HORA' },
         userId: usuario.id,
       });
+    });
+
+    it('contrato anterior ao catálogo (sem SKU) continua editável; o SKU gravado não se perde', async () => {
+      const antigo = await criarNoBanco();
+      const res = await http()
+        .patch(`${BASE}/${antigo.id}`)
+        .send(mensal({ skuId: undefined, valorUnitario: 1600 }))
+        .expect(200);
+      expect(res.body).toMatchObject({ skuId: null, valorUnitario: 1600 });
+
+      const comSku = await criarNoBanco({ skuId: skuMes });
+      const sem = await http()
+        .patch(`${BASE}/${comSku.id}`)
+        .send(mensal({ skuId: '', valorUnitario: 1700 }))
+        .expect(200);
+      expect(sem.body).toMatchObject({ skuId: skuMes, skuCodigo: 'LOC-MES' });
+    });
+
+    it('troca o SKU na edição e valida a unidade pela modalidade', async () => {
+      const contrato = await criarNoBanco({ skuId: skuMes });
+      await http()
+        .patch(`${BASE}/${contrato.id}`)
+        .send(mensal({ skuId: skuHora }))
+        .expect(400);
+      const ok = await http()
+        .patch(`${BASE}/${contrato.id}`)
+        .send(mensal({ modalidade: 'HORA', skuId: skuHora, quantidadeMensal: 4 }))
+        .expect(200);
+      expect(ok.body).toMatchObject({ skuId: skuHora, skuCodigo: 'LOC-HORA' });
     });
 
     it('400, 404 e 403, sem auditar', async () => {

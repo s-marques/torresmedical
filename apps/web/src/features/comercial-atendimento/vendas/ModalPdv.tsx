@@ -5,8 +5,15 @@ import {
   type CriarVendaFormulario,
   type VendaOrigem,
 } from '@torres/shared';
-import { ClipboardListIcon, SearchIcon, ShoppingCartIcon, Trash2Icon } from 'lucide-react';
+import {
+  ClipboardListIcon,
+  CoinsIcon,
+  SearchIcon,
+  ShoppingCartIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
@@ -32,21 +39,38 @@ const VALORES_INICIAIS: CriarVendaFormulario = {
 
 const numeroOuNull = (texto: string) => (texto === '' ? null : Number(texto));
 
+function listaRotulo(tipo: VendaOrigem, rotuloSku: string): string {
+  if (tipo === 'protocolo') return 'Protocolos';
+  return tipo === 'sku' ? rotuloSku : 'Produtos e serviços';
+}
+
+function vazioRotulo(tipo: VendaOrigem, vazioSku: string): string {
+  if (tipo === 'protocolo') return 'Nenhum protocolo encontrado';
+  return tipo === 'sku' ? vazioSku : 'Nenhum produto ou serviço encontrado';
+}
+
 interface BuscaItensProps {
   onAdicionar: (origem: VendaOrigem, item: CatalogoVendaItem) => void;
 }
 
-/** Campo "Buscar produto ou serviço…" e botão "Protocolo", com a lista de resultados. */
+/**
+ * Campo "Buscar produto ou serviço…" e os botões "Protocolo" e "SKU Coworking" (issue #169), com a
+ * lista de resultados.
+ */
 function BuscaItens({ onAdicionar }: Readonly<BuscaItensProps>) {
+  const { t } = useTranslation();
   const [tipo, setTipo] = useState<VendaOrigem>('produto');
   const [busca, setBusca] = useState('');
   const termo = useDebounce(busca.trim(), ATRASO_BUSCA_MS);
   const protocolos = tipo === 'protocolo';
-  // Produtos só listam depois de digitar; protocolos listam ao abrir o botão.
-  const mostrar = protocolos || termo !== '';
+  const skus = tipo === 'sku';
+  // Produtos só listam depois de digitar; protocolos e SKUs listam ao abrir o botão.
+  const mostrar = protocolos || skus || termo !== '';
   const catalogo = useCatalogoVenda(tipo, termo, mostrar);
   const itens = mostrar ? (catalogo.data?.data ?? []) : [];
-  const rotulo = protocolos ? 'Buscar protocolo…' : 'Buscar produto ou serviço…';
+  let rotulo = 'Buscar produto ou serviço…';
+  if (protocolos) rotulo = 'Buscar protocolo…';
+  if (skus) rotulo = t('skus.pdv.buscar');
 
   return (
     <div className="grid gap-2">
@@ -74,17 +98,24 @@ function BuscaItens({ onAdicionar }: Readonly<BuscaItensProps>) {
           <ClipboardListIcon aria-hidden />
           Protocolo
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          aria-pressed={skus}
+          onClick={() => setTipo(skus ? 'produto' : 'sku')}
+        >
+          <CoinsIcon aria-hidden />
+          {t('skus.pdv.botao')}
+        </Button>
       </div>
       {mostrar && (
         <ul
-          aria-label={protocolos ? 'Protocolos' : 'Produtos e serviços'}
+          aria-label={listaRotulo(tipo, t('skus.pdv.botao'))}
           className="max-h-48 divide-y overflow-y-auto rounded-lg border text-sm"
         >
           {itens.length === 0 && (
             <li className="px-3 py-4 text-center text-muted-foreground">
-              {catalogo.isPending
-                ? 'Carregando…'
-                : `Nenhum ${protocolos ? 'protocolo' : 'produto ou serviço'} encontrado`}
+              {catalogo.isPending ? 'Carregando…' : vazioRotulo(tipo, t('skus.pdv.vazio'))}
             </li>
           )}
           {itens.map((item) => (

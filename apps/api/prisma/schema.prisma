@@ -2009,6 +2009,8 @@ model ContratoSala {
   /// Número do contrato exibido ao usuário e buscado no ⌘K (issue #159).
   numero             Int                        @unique @default(autoincrement())
   salaId             String                     @map("sala_id") @db.Uuid
+  /// SKU do catálogo do coworking (issue #169). Nulo nos contratos anteriores ao catálogo.
+  skuId              String?                    @map("sku_id") @db.Uuid
   modalidade         ContratoSalaModalidade
   locatarioTipo      ContratoSalaLocatarioTipo  @map("locatario_tipo")
   profissionalId     String?                    @map("profissional_id") @db.Uuid
@@ -2050,6 +2052,7 @@ model ContratoSala {
 
   sala         Sala                     @relation(fields: [salaId], references: [id])
   profissional Profissional?            @relation(fields: [profissionalId], references: [id])
+  sku          SkuCoworking?            @relation(fields: [skuId], references: [id], onDelete: Restrict)
   dias         ContratoSalaDia[]
   horas        ContratoSalaHora[]
   cobrancas    ContratoSalaCobranca[]
@@ -2058,6 +2061,7 @@ model ContratoSala {
   onboardings  ProfissionalOnboarding[]
 
   @@index([salaId])
+  @@index([skuId])
   @@index([profissionalId])
   @@index([pacienteId])
   @@index([status])
@@ -2362,6 +2366,7 @@ enum VendaStatus {
 enum VendaItemOrigem {
   PRODUTO
   PROTOCOLO
+  SKU
 
   @@map("venda_item_origem")
 }
@@ -4568,4 +4573,64 @@ model MensagemAssistente {
 
   @@index([conversaId, createdAt])
   @@map("mensagens_assistente")
+}
+
+enum SkuCoworkingCategoria {
+  LOCACAO_MENSAL
+  LOCACAO_PERIODO
+  LOCACAO_HORA
+  MIDIA_INDOOR
+  EVENTOS
+  OUTRAS
+
+  @@map("sku_coworking_categoria")
+}
+
+enum SkuCoworkingUnidade {
+  MES
+  PERIODO
+  HORA
+  EVENTO
+  INSERCAO
+
+  @@map("sku_coworking_unidade")
+}
+
+/// Dono: compras-estoque. Catálogo de SKUs do coworking (issue #169): o que o Torres vende
+/// (locação mensal, por período, por hora, mídia indoor, eventos), separado de Produtos/Serviços
+/// por não ter estoque. O preço fica em `SkuCoworkingPreco`, com vigência. Exclusão lógica:
+/// contratos e vendas guardam histórico.
+model SkuCoworking {
+  id        String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  codigo    String                @unique
+  nome      String
+  categoria SkuCoworkingCategoria
+  unidade   SkuCoworkingUnidade
+  descricao String?
+  ativo     Boolean               @default(true)
+  createdAt DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime?             @map("deleted_at") @db.Timestamptz(3)
+
+  precos    SkuCoworkingPreco[]
+  contratos ContratoSala[]
+
+  @@index([categoria])
+  @@index([ativo])
+  @@map("skus_coworking")
+}
+
+/// Dono: compras-estoque. Preço do SKU a partir de `vigenciaInicio` (inclusive) até o início do
+/// preço seguinte: o histórico nunca se sobrepõe. Um preço por SKU e data de início.
+model SkuCoworkingPreco {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  skuId          String   @map("sku_id") @db.Uuid
+  valor          Decimal  @db.Decimal(12, 2)
+  vigenciaInicio DateTime @map("vigencia_inicio") @db.Date
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sku SkuCoworking @relation(fields: [skuId], references: [id], onDelete: Cascade)
+
+  @@unique([skuId, vigenciaInicio])
+  @@map("skus_coworking_precos")
 }

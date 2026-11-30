@@ -549,6 +549,30 @@ O exemplo é o `EX-01` em `/gestao/relatorios` (`modules/configuracoes-gestao/re
   - As células são formatadas pelo `tipo` da coluna (`text`, `number`, `currency`, `date`,
     `datetime`, `boolean`), como na exportação.
 
+## Relatórios Assistenciais (`/assistencial/relatorios`)
+
+Tela Relatórios do Consultório / Assistencial (issue #43), na `ReportPage`. O provedor é
+`RelatoriosAssistencial` (`modules/consultorio-assistencial/relatorios`); pacotes, agendamentos e
+pacientes vêm do `DadosRelatorioAssistencialService` (comercial-atendimento).
+
+| Código | Relatório                      | Origem            | Cálculo                                                                                                            |
+| ------ | ------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| ASS-01 | Saldo de Pacotes               | inventário        | pacotes criados no período; saldo = sessões − usadas; filtros profissional e situação                              |
+| ASS-02 | Aplicações por Protocolo       | inventário        | checklists de soroterapia iniciados no período, por protocolo; duração média só das finalizadas                    |
+| ASS-04 | Tempo Médio de Consulta        | inventário        | atendimentos finalizados no período (`finalizadoEm − iniciadoEm`), por profissional                                |
+| ASS-05 | No-show e Faltas               | requisito (R §11) | agendados, compareceram, faltaram, cancelaram e reagendar; agrupa por geral, profissional, dia, origem ou paciente |
+| ASS-06 | Tempos de Espera e Atendimento | requisito (R §12) | por profissional: espera (chegada → entrada), atraso (horário → entrada, mínimo 0) e duração (entrada → fim)       |
+| ASS-07 | Pacientes Sem Retorno          | requisito (R §8)  | último atendimento no período e há mais de N dias (30/60/90/180), como o COM-02                                    |
+| ASS-08 | Pacientes Novos                | requisito (R §8)  | pacientes cadastrados no período, com origem e canal                                                               |
+
+- **ASS-03 (Intercorrências) não existe:** o sistema não tem cadastro de intercorrências nem regra
+  documentada. Fica para outra issue, depois de o cliente definir o registro.
+- **Numeração e definições a confirmar com o cliente:** os códigos ASS-05 a ASS-08 e a taxa de falta
+  (faltaram ÷ (agendados − cancelados)) são inferências. "Compareceram" = Check-in, Aguardando, Em
+  atendimento ou Atendido.
+- **Escopo (#153):** usuário restrito vê só os profissionais vinculados e seus pacientes; filtrar por
+  profissional de fora dá 403. Pacientes novos sem atendimento ainda não aparecem para o restrito.
+
 ## Auditoria: consulta da trilha (`/gestao/auditoria`)
 
 Tela geral do `audit_log` (issue #155, R §15 e §41): quem, o quê, quando, e o antes e depois. Tela

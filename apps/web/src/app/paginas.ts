@@ -64,6 +64,9 @@ export const PAGINAS: Partial<Record<TelaId, ComponentType>> = {
   'comercial-atendimento.whatsapp': lazy(
     () => import('@/features/comercial-atendimento/whatsapp/WhatsappPage'),
   ),
+  'consultorio-assistencial.relatorios': lazy(
+    () => import('@/features/consultorio-assistencial/relatorios/RelatoriosAssistencialPage'),
+  ),
   'consultorio-assistencial.atendimento-medico': lazy(
     () => import('@/features/consultorio-assistencial/atendimento-medico/AtendimentoMedicoPage'),
   ),
@@ -102,6 +105,9 @@ export const PAGINAS: Partial<Record<TelaId, ComponentType>> = {
   ),
   'compras-estoque.categorias': lazy(
     () => import('@/features/compras-estoque/categorias/CategoriasPage'),
+  ),
+  'compras-estoque.skus-coworking': lazy(
+    () => import('@/features/compras-estoque/skus-coworking/SkusCoworkingPage'),
   ),
   'compras-estoque.entrada-compras': lazy(
     () => import('@/features/compras-estoque/compras/ComprasPage'),

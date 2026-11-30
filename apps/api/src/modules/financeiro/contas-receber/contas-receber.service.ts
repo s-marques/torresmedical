@@ -557,6 +557,39 @@ export class ContasReceberService {
   }
 
   /**
+   * Contas a receber geradas por contratos de sala nas competências `AAAA-MM` de `de` a `ate`,
+   * somadas por contrato (quantas e quanto). Fora as canceladas e as renegociadas (a renegociação
+   * gera as contas novas), para a receita por SKU (issue #169).
+   */
+  async somarPorContrato(
+    de: string,
+    ate: string,
+  ): Promise<Array<{ contratoSalaId: string; contas: number; valor: number }>> {
+    const grupos = await this.txHost.tx.contaReceber.groupBy({
+      by: ['contratoSalaId'],
+      where: {
+        contratoSalaId: { not: null },
+        competencia: { gte: de, lte: ate },
+        status: { notIn: ['CANCELADO', 'RENEGOCIADO'] },
+        ...NAO_EXCLUIDAS,
+      },
+      _count: { _all: true },
+      _sum: { valor: true },
+    });
+    return grupos.flatMap((g) =>
+      g.contratoSalaId
+        ? [
+            {
+              contratoSalaId: g.contratoSalaId,
+              contas: g._count._all,
+              valor: g._sum.valor?.toNumber() ?? 0,
+            },
+          ]
+        : [],
+    );
+  }
+
+  /**
    * Cria uma conta a receber fora do fluxo da tela (ex.: cobrança de contrato de sala, Gestão
    * Profissionais), com auditoria própria já que não passa pelo `AuditInterceptor` do controller.
    */

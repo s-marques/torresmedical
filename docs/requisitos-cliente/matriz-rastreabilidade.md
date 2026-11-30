@@ -244,7 +244,7 @@ Vieram do inventário do DrIntelli e os documentos não falam deles. Ficam no bo
 | [#166] | [Financeiro] Inadimplência: painel e régua de cobrança (3 dias antes, no vencimento, 3 e 7 dias depois) | Fase 2 — Gestão | Backlog |
 | [#167] | [Financeiro] Relatório de provisão de recebimentos (faturamento futuro dos contratos) | Fase 1 — Operação essencial | Backlog |
 | [#168] | [Gestão Profissionais] Contratos de sala: reajuste (periodicidade, percentual, histórico) e aviso de 30 dias | Fase 1 — Operação essencial | Backlog |
-| [#169] | [Compras / Estoque] Catálogo do coworking (SKU): locação mensal, período, hora, mídia indoor e eventos | Fase 2 — Gestão | Backlog |
+| [#169] | [Compras / Estoque] Catálogo do coworking (SKU): locação mensal, período, hora, mídia indoor e eventos | Fase 2 — Gestão | Em revisão |
 | [#170] | [Painel] Visão "Hoje" da gestão e da operação, com alertas | Fase 1 — Operação essencial | Backlog |
 | [#171] | [Configurações / Gestão] Relatório mensal de apresentação da gestão (indicadores do prédio) | Fase 2 — Gestão | Em revisão |
 | [#172] | [Comercial / Atendimento] Metas comerciais: projetadas × realizadas por período | Fase 2 — Gestão | Em revisão |

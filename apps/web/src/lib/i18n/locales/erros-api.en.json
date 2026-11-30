@@ -74,5 +74,9 @@
   "META_COMERCIAL_PERIODO_INVALIDO": "Invalid period for the chosen type",
   "ASSISTENTE_INDISPONIVEL": "The assistant is unavailable right now. Try again later",
   "ASSISTENTE_LIMITE_EXCEDIDO": "Too many questions in a row. Wait a moment and try again",
-  "REAJUSTE_INVALIDO": "The adjustment is not valid for this contract"
+  "REAJUSTE_INVALIDO": "The adjustment is not valid for this contract",
+  "SKU_CODIGO_DUPLICADO": "There is already a SKU with this code",
+  "SKU_UNIDADE_EM_USO": "The unit cannot be changed: room contracts use this SKU",
+  "SKU_EM_USO": "Cannot delete: room contracts use this SKU. Deactivate it instead",
+  "SKU_PRECO_DUPLICADO": "There is already a price for this SKU starting on this date"
 }
