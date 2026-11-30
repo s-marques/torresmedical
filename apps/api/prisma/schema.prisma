@@ -1232,6 +1232,86 @@ model ColetaResiduo {
   @@map("coletas_residuo")
 }
 
+/// Dono: regulatorio-qualidade. Tipo da nota (chips NFSe/NFe/NFCe da tela Fiscal, issue #66).
+enum NotaFiscalTipo {
+  NFSE
+  NFE
+  NFCE
+
+  @@map("nota_fiscal_tipo")
+}
+
+/// Dono: regulatorio-qualidade. Status da nota (chips Autorizada/Pendente/Cancelada).
+enum NotaFiscalStatus {
+  AUTORIZADA
+  PENDENTE
+  CANCELADA
+
+  @@map("nota_fiscal_status")
+}
+
+/// Dono: regulatorio-qualidade. Nota fiscal listada na aba Notas Fiscais da tela Fiscal (`/fiscal`,
+/// issue #66). A emissão (NFSe e NFe/NFCe) é de outra issue: por ora a tela só lista e exporta.
+model NotaFiscal {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tipo        NotaFiscalTipo
+  numero      Int?
+  serie       String?
+  /// Nome do cliente no momento da emissão (coluna Cliente do grid).
+  clienteNome String?          @map("cliente_nome")
+  valorTotal  Decimal          @default(0) @map("valor_total") @db.Decimal(12, 2)
+  status      NotaFiscalStatus @default(PENDENTE)
+  dataEmissao DateTime?        @map("data_emissao") @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([dataEmissao])
+  @@index([tipo, status])
+  @@map("notas_fiscais")
+}
+
+/// Dono: regulatorio-qualidade. Ambiente da aba Configuração da tela Fiscal.
+enum AmbienteFiscal {
+  HOMOLOGACAO
+  PRODUCAO
+
+  @@map("ambiente_fiscal")
+}
+
+/// Dono: regulatorio-qualidade. Regime Tributário (códigos CRT da NF-e).
+enum RegimeTributario {
+  SIMPLES_NACIONAL
+  SIMPLES_EXCESSO
+  REGIME_NORMAL
+
+  @@map("regime_tributario")
+}
+
+/// Dono: regulatorio-qualidade. Configuração fiscal da empresa (aba Configuração da tela Fiscal,
+/// issue #66): uma linha por empresa. `empresaId` sem FK (a empresa é de configuracoes-gestao).
+/// `cscToken` é segredo: nunca sai pela API e é removido da auditoria.
+model ConfiguracaoFiscal {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId           String           @unique @map("empresa_id") @db.Uuid
+  ambiente            AmbienteFiscal   @default(HOMOLOGACAO)
+  regimeTributario    RegimeTributario @default(SIMPLES_NACIONAL) @map("regime_tributario")
+  inscricaoEstadual   String?          @map("inscricao_estadual")
+  inscricaoMunicipal  String?          @map("inscricao_municipal")
+  codigoMunicipioIbge String?          @map("codigo_municipio_ibge")
+  cnaePrincipal       String?          @map("cnae_principal")
+  serieNfe            Int              @default(1) @map("serie_nfe")
+  proximoNumeroNfe    Int              @default(1) @map("proximo_numero_nfe")
+  serieNfse           Int              @default(1) @map("serie_nfse")
+  proximoNumeroNfse   Int              @default(1) @map("proximo_numero_nfse")
+  cscId               String?          @map("csc_id")
+  cscToken            String?          @map("csc_token")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("configuracoes_fiscais")
+}
+
 /// Dono: regulatorio-qualidade. Tipo do combo "Tipo" do modal "Novo Treinamento".
 model TipoTreinamento {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

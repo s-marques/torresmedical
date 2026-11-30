@@ -316,6 +316,42 @@ describe('DataGrid', () => {
     expect(router.state.location.search).toBe('?search=centro');
   });
 
+  it('segundo grupo de chips (filtro "chips") filtra pelo próprio parâmetro, sem tocar o status', async () => {
+    const { user } = renderizar({
+      status: undefined,
+      querySchema: undefined,
+      filtros: [
+        {
+          tipo: 'chips',
+          parametro: 'tipo',
+          rotulo: 'Filtrar por tipo',
+          rotuloTodos: 'Todas',
+          opcoes: [
+            { valor: 'NFE', rotulo: 'NFe' },
+            { valor: 'NFCE', rotulo: 'NFCe' },
+          ],
+        },
+      ],
+    });
+    await screen.findByText('Unidade 1');
+    const chips = screen.getByRole('group', { name: 'Filtrar por tipo' });
+    expect(within(chips).getByRole('button', { name: 'Todas' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await user.click(within(chips).getByRole('button', { name: 'NFCe' }));
+    await waitFor(() => expect(ultimo().tipo).toBe('NFCE'));
+    expect(ultimo()).not.toHaveProperty('status');
+    expect(within(chips).getByRole('button', { name: 'NFCe' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await user.click(within(chips).getByRole('button', { name: 'Todas' }));
+    await waitFor(() => expect(ultimo()).not.toHaveProperty('tipo'));
+  });
+
   it('filtra pelos chips de status, selects e período', async () => {
     const { user } = renderizar({
       filtros: [

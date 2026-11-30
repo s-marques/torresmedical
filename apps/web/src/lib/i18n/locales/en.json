@@ -830,6 +830,68 @@
       "confirmar": "Delete"
     }
   },
+  "fiscal": {
+    "titulo": "Tax Documents",
+    "descricao": "Issuing and management of tax invoices.",
+    "abas": {
+      "notas": "Invoices",
+      "configuracao": "Settings"
+    },
+    "buscar": "Search invoices...",
+    "vazio": "No invoices found.",
+    "todas": "All",
+    "filtroTipo": "Filter by type",
+    "colunas": {
+      "tipo": "Type",
+      "numero": "Number",
+      "serie": "Series",
+      "cliente": "Customer",
+      "valor": "Amount",
+      "status": "Status",
+      "dataEmissao": "Issue Date"
+    },
+    "tipos": {
+      "NFSE": "NFSe (service)",
+      "NFE": "NFe (goods)",
+      "NFCE": "NFCe (retail)"
+    },
+    "status": {
+      "AUTORIZADA": "Authorized",
+      "PENDENTE": "Pending",
+      "CANCELADA": "Canceled"
+    },
+    "configuracao": {
+      "titulo": "Tax Settings",
+      "salvar": "Save Settings",
+      "sucesso": "Tax settings saved.",
+      "erroCarregar": "Could not load the tax settings.",
+      "tokenDefinido": "Set",
+      "tokenAjuda": "Already set. Leave blank to keep the current one.",
+      "campos": {
+        "ambiente": "Environment",
+        "regimeTributario": "Tax Regime",
+        "inscricaoEstadual": "State Registration",
+        "inscricaoMunicipal": "Municipal Registration",
+        "codigoMunicipioIbge": "Municipality Code (IBGE)",
+        "cnaePrincipal": "Main CNAE",
+        "serieNfe": "NFe Series",
+        "proximoNumeroNfe": "Next NFe Number",
+        "serieNfse": "NFSe Series",
+        "proximoNumeroNfse": "Next NFSe Number",
+        "cscId": "CSC ID (NFCe)",
+        "cscToken": "CSC Token (NFCe)"
+      },
+      "ambientes": {
+        "HOMOLOGACAO": "Sandbox",
+        "PRODUCAO": "Production"
+      },
+      "regimes": {
+        "SIMPLES_NACIONAL": "1 - Simples Nacional",
+        "SIMPLES_EXCESSO": "2 - Simples Nacional, sublimit exceeded",
+        "REGIME_NORMAL": "3 - Regular Regime"
+      }
+    }
+  },
   "encaminhamentos": {
     "titulo": "Referrals",
     "descricao": "Patients referred between professionals of the Torres ecosystem.",

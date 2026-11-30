@@ -9,6 +9,8 @@ import { ColetasResiduoController } from './coletas-residuo/coletas-residuo.cont
 import { ColetasResiduoService } from './coletas-residuo/coletas-residuo.service';
 import { ComissoesController } from './comissoes/comissoes.controller';
 import { ComissoesService } from './comissoes/comissoes.service';
+import { FiscalController } from './fiscal/fiscal.controller';
+import { FiscalService } from './fiscal/fiscal.service';
 import { FuncionariosController } from './funcionarios/funcionarios.controller';
 import { FuncionariosService } from './funcionarios/funcionarios.service';
 import { NaoConformidadesController } from './nao-conformidades/nao-conformidades.controller';
@@ -29,6 +31,7 @@ import { TreinamentosService } from './treinamentos/treinamentos.service';
     NaoConformidadesController,
     TreinamentosController,
     ColetasResiduoController,
+    FiscalController,
   ],
   providers: [
     FuncionariosService,
@@ -38,6 +41,7 @@ import { TreinamentosService } from './treinamentos/treinamentos.service';
     NaoConformidadesService,
     TreinamentosService,
     ColetasResiduoService,
+    FiscalService,
   ],
   exports: [FuncionariosService, CargosService],
 })

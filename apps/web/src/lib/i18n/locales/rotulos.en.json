@@ -55,5 +55,15 @@
   "Valor": "Value",
   "Código": "Code",
   "Início da vigência": "Valid from",
-  "SKU": "SKU"
+  "SKU": "SKU",
+  "Ambiente": "Environment",
+  "Regime Tributário": "Tax Regime",
+  "Inscrição Estadual": "State Registration",
+  "Inscrição Municipal": "Municipal Registration",
+  "Série NFe": "NFe Series",
+  "Próximo Número NFe": "Next NFe Number",
+  "Série NFSe": "NFSe Series",
+  "Próximo Número NFSe": "Next NFSe Number",
+  "CSC ID": "CSC ID",
+  "CSC Token": "CSC Token"
 }
