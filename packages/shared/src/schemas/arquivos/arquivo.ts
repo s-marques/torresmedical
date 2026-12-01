@@ -86,6 +86,12 @@ export const ARQUIVO_USOS = {
     formatos: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'mp3', 'ogg', 'mp4'],
     maxBytes: 16 * MB,
   },
+  'whatsapp-midia': {
+    descricao: 'Mídia de mensagem do WhatsApp (histórico migrado e recebido)',
+    formatos: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'docx', 'mp3', 'ogg', 'mp4', 'zip'],
+    maxBytes: 100 * MB,
+    privado: true,
+  },
   'contrato-sala': {
     descricao: 'PDF do contrato de aluguel de sala',
     formatos: ['pdf'],

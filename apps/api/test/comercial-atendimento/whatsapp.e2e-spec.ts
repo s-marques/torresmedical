@@ -251,6 +251,9 @@ describe('WhatsApp (e2e)', () => {
       await comoOutro().get(`${CONVERSAS}/${conversaGerencia.id}`).expect(404);
       await comoOutro().get(`${CONVERSAS}/${conversaGerencia.id}/mensagens`).expect(404);
       await comoOutro().post(`${CONVERSAS}/${conversaGerencia.id}/assumir`).expect(404);
+      await comoOutro()
+        .get(`${CONVERSAS}/${conversaGerencia.id}/mensagens/${INEXISTENTE}/midia`)
+        .expect(404);
 
       const lookup = await comoOutro().get('/api/lookups/canais-whatsapp').expect(200);
       expect(lookup.body.data.map((c: { id: string }) => c.id)).toEqual([recepcao.id]);
@@ -480,6 +483,9 @@ describe('WhatsApp (e2e)', () => {
         anuncioOrigem?: string;
         anuncioTitulo?: string;
         anuncioUrl?: string;
+        transferidaDeId?: string;
+        transferidaEm?: Date;
+        observacaoBot?: string;
       } = {},
     ) {
       const { pacienteId, ...conversa } = extra;
@@ -541,14 +547,44 @@ describe('WhatsApp (e2e)', () => {
         expect(res.body.tags.map((t: { nome: string }) => t.nome)).toEqual(['Alfa', 'Beta']);
       });
 
+      it('traz foto do contato, observação do bot e a última transferência (legado)', async () => {
+        const de = await criarUsuarioTeste(app, {
+          permissoes: PERMISSOES,
+          empresaId: usuario.empresaId,
+        });
+        const conversa = await novaConversa('EM_ATENDIMENTO', {
+          atendenteId: usuario.id,
+          transferidaDeId: de.id,
+          transferidaEm: new Date('2026-09-10T14:00:00Z'),
+          observacaoBot: 'Cliente quer remarcar a consulta',
+        });
+        await prisma.contatoWhatsapp.update({
+          where: { id: conversa.contatoId },
+          data: { fotoUrl: 'https://example.com/foto.jpg' },
+        });
+
+        const res = await http().get(`${CONVERSAS}/${conversa.id}`).expect(200);
+
+        expect(conversaWhatsappDetalheSchema.parse(res.body)).toMatchObject({
+          contato: { fotoUrl: 'https://example.com/foto.jpg' },
+          observacaoBot: 'Cliente quer remarcar a consulta',
+          transferencia: {
+            de: (await prisma.usuario.findUniqueOrThrow({ where: { id: de.id } })).nome,
+            em: '2026-09-10T14:00:00.000Z',
+          },
+        });
+      });
+
       it('sem paciente, atendente nem anúncio: campos nulos e sem tags', async () => {
         const conversa = await novaConversa('AGUARDANDO');
 
         const res = await http().get(`${CONVERSAS}/${conversa.id}`).expect(200);
 
         expect(res.body).toMatchObject({
-          contato: { email: null, observacoes: null, pacienteId: null },
+          contato: { email: null, observacoes: null, pacienteId: null, fotoUrl: null },
           atendente: null,
+          transferencia: null,
+          observacaoBot: null,
           anuncio: null,
           tags: [],
         });
@@ -618,6 +654,104 @@ describe('WhatsApp (e2e)', () => {
         expect(segunda.body.data).toHaveLength(1);
       });
 
+      it('mensagens do legado: mídia, mídia indisponível, tipos novos, sistema, edição, exclusão e id externo', async () => {
+        const conversa = await novaConversa('FINALIZADA');
+        const arquivo = await prisma.arquivo.create({
+          data: {
+            uso: 'whatsapp-midia',
+            nomeOriginal: 'foto.jpg',
+            contentType: 'image/jpeg',
+            tamanho: 10,
+            chave: 'whatsapp-midia/2026/05/foto',
+          },
+        });
+        const base = { conversaId: conversa.id, direcao: 'RECEBIDA' as const, conteudo: '' };
+        const hora = (minuto: number) => new Date(Date.UTC(2026, 4, 20, 12, minuto));
+        await prisma.mensagemWhatsapp.createMany({
+          data: [
+            { ...base, tipo: 'IMAGEM', arquivoId: arquivo.id, idExterno: 'wamid.1', enviadaEm: hora(0) },
+            { ...base, tipo: 'AUDIO', midiaIndisponivel: true, enviadaEm: hora(1) },
+            { ...base, tipo: 'LOCALIZACAO', conteudo: 'lat:-15.60,lng:-56.04', enviadaEm: hora(2) },
+            {
+              ...base,
+              direcao: 'ENVIADA',
+              autor: 'SISTEMA',
+              conteudo: '[SISTEMA] Chat transferido para Ana por Bia',
+              enviadaEm: hora(3),
+            },
+            {
+              ...base,
+              conteudo: '[Mensagem apagada]',
+              apagadaEm: hora(4),
+              conteudoOriginal: 'texto antes de apagar',
+              enviadaEm: hora(4),
+            },
+            {
+              ...base,
+              conteudo: 'texto corrigido',
+              editadaEm: hora(5),
+              edicoes: [{ texto: 'texto corigido', editadaEm: hora(5).toISOString() }],
+              enviadaEm: hora(5),
+            },
+            { ...base, tipo: 'REVOGADA', enviadaEm: hora(6) },
+          ],
+        });
+
+        const res = await http().get(`${CONVERSAS}/${conversa.id}/mensagens`).expect(200);
+
+        const { data } = mensagemWhatsappPageSchema.parse(res.body);
+        expect(data.map((m) => m.tipo)).toEqual([
+          'REVOGADA',
+          'TEXTO',
+          'TEXTO',
+          'TEXTO',
+          'LOCALIZACAO',
+          'AUDIO',
+          'IMAGEM',
+        ]);
+        expect(data[6]).toMatchObject({
+          idExterno: 'wamid.1',
+          midia: { nome: 'foto.jpg', contentType: 'image/jpeg' },
+          midiaIndisponivel: false,
+        });
+        expect(data[5]).toMatchObject({ midia: null, midiaIndisponivel: true });
+        expect(data[3]).toMatchObject({ autor: 'SISTEMA', conteudo: expect.stringContaining('[SISTEMA]') });
+        expect(data[2]).toMatchObject({
+          apagadaEm: '2026-05-20T12:04:00.000Z',
+          conteudoOriginal: 'texto antes de apagar',
+        });
+        expect(data[1]).toMatchObject({ editadaEm: '2026-05-20T12:05:00.000Z' });
+        expect(data[0]?.apagadaEm).toBeNull();
+      });
+
+      it('citação de mensagem de mídia traz o tipo; id externo repetido não impede gravar', async () => {
+        const conversa = await novaConversa('EM_ATENDIMENTO');
+        const imagem = await prisma.mensagemWhatsapp.create({
+          data: {
+            conversaId: conversa.id,
+            direcao: 'RECEBIDA',
+            tipo: 'IMAGEM',
+            conteudo: '',
+            idExterno: 'wamid.repetido',
+            enviadaEm: new Date('2026-10-15T08:00:00Z'),
+          },
+        });
+        await prisma.mensagemWhatsapp.create({
+          data: {
+            conversaId: conversa.id,
+            direcao: 'RECEBIDA',
+            conteudo: 'Segue a foto que pediu',
+            respondeAId: imagem.id,
+            idExterno: 'wamid.repetido',
+            enviadaEm: new Date('2026-10-15T08:01:00Z'),
+          },
+        });
+
+        const res = await http().get(`${CONVERSAS}/${conversa.id}/mensagens`).expect(200);
+
+        expect(res.body.data[0].citacao).toMatchObject({ tipo: 'IMAGEM', conteudo: '' });
+      });
+
       it('404 para conversa inexistente; só traz as mensagens da própria conversa', async () => {
         const conversa = await novaConversa('AGUARDANDO');
         const outra = await novaConversa('AGUARDANDO');
@@ -633,6 +767,65 @@ describe('WhatsApp (e2e)', () => {
         const res = await http().get(`${CONVERSAS}/${conversa.id}/mensagens`).expect(200);
         expect(res.body.data).toEqual([]);
         await http().get(`${CONVERSAS}/${INEXISTENTE}/mensagens`).expect(404);
+      });
+    });
+
+    describe('GET /:id/mensagens/:mensagemId/midia', () => {
+      async function mensagemComMidia(conversaId: string, comArquivo = true) {
+        const arquivo = comArquivo
+          ? await prisma.arquivo.create({
+              data: {
+                uso: 'whatsapp-midia',
+                nomeOriginal: 'foto.jpg',
+                contentType: 'image/jpeg',
+                tamanho: 10,
+                chave: `whatsapp-midia/2026/05/${contador}-${Date.now()}`,
+              },
+            })
+          : null;
+        return prisma.mensagemWhatsapp.create({
+          data: {
+            conversaId,
+            direcao: 'RECEBIDA',
+            tipo: 'IMAGEM',
+            conteudo: '',
+            arquivoId: arquivo?.id,
+            enviadaEm: new Date('2026-05-20T12:00:00Z'),
+          },
+        });
+      }
+
+      it('200: link temporário da mídia da mensagem', async () => {
+        const conversa = await novaConversa('EM_ATENDIMENTO');
+        const mensagem = await mensagemComMidia(conversa.id);
+
+        const res = await http()
+          .get(`${CONVERSAS}/${conversa.id}/mensagens/${mensagem.id}/midia`)
+          .expect(200);
+
+        expect(res.body.url).toContain(`/api/arquivos/${mensagem.arquivoId}/conteudo?`);
+        expect(res.body.expiraEm).toEqual(expect.any(String));
+      });
+
+      it('404 sem arquivo, de outra conversa ou inexistente; 400 para id inválido', async () => {
+        const conversa = await novaConversa('EM_ATENDIMENTO');
+        const outra = await novaConversa('EM_ATENDIMENTO');
+        const semArquivo = await mensagemComMidia(conversa.id, false);
+        const deOutra = await mensagemComMidia(outra.id);
+        const base = `${CONVERSAS}/${conversa.id}/mensagens`;
+
+        await http().get(`${base}/${semArquivo.id}/midia`).expect(404);
+        await http().get(`${base}/${deOutra.id}/midia`).expect(404);
+        await http().get(`${base}/${INEXISTENTE}/midia`).expect(404);
+        await http().get(`${CONVERSAS}/${INEXISTENTE}/mensagens/${deOutra.id}/midia`).expect(404);
+        await http().get(`${base}/abc/midia`).expect(400);
+      });
+
+      it('o arquivo não sai pelos endpoints genéricos de /api/arquivos (uso privado)', async () => {
+        const conversa = await novaConversa('EM_ATENDIMENTO');
+        const mensagem = await mensagemComMidia(conversa.id);
+
+        await http().get(`/api/arquivos/${mensagem.arquivoId}/link`).expect(403);
       });
     });
 
@@ -789,7 +982,14 @@ describe('WhatsApp (e2e)', () => {
           .send({ usuarioId: destino.id })
           .expect(200);
 
-        expect(res.body).toMatchObject({ status: 'EM_ATENDIMENTO', atendente: { id: destino.id } });
+        expect(res.body).toMatchObject({
+          status: 'EM_ATENDIMENTO',
+          atendente: { id: destino.id },
+          transferencia: { de: await nomeDoUsuario(), em: expect.any(String) },
+        });
+        expect(
+          await prisma.conversaWhatsapp.findUniqueOrThrow({ where: { id: conversa.id } }),
+        ).toMatchObject({ transferidaDeId: usuario.id, transferidaEm: expect.any(Date) });
         await expectAudit(prisma, {
           action: 'UPDATE',
           entity: 'ConversaWhatsapp',
@@ -853,7 +1053,13 @@ describe('WhatsApp (e2e)', () => {
         const url = `${CONVERSAS}/${conversa.id}/tags/${tag.id}`;
 
         const aplicada = await http().put(url).expect(200);
-        expect(aplicada.body.tags).toEqual([{ id: tag.id, nome: 'Retorno', cor: '#3b82f6' }]);
+        expect(aplicada.body.tags).toEqual([
+          { id: tag.id, nome: 'Retorno', cor: '#3b82f6', aplicadaPor: await nomeDoUsuario() },
+        ]);
+        expect(
+          (await prisma.conversaTag.findFirstOrThrow({ where: { conversaId: conversa.id } }))
+            .aplicadaPorId,
+        ).toBe(usuario.id);
         await expectAudit(prisma, {
           action: 'UPDATE',
           entity: 'ConversaWhatsapp',
@@ -908,6 +1114,12 @@ describe('WhatsApp (e2e)', () => {
       {
         metodo: 'get',
         caminho: `${CONVERSAS}/${INEXISTENTE}/mensagens`,
+        permissao: 'ver',
+        entity: 'MensagemWhatsapp',
+      },
+      {
+        metodo: 'get',
+        caminho: `${CONVERSAS}/${INEXISTENTE}/mensagens/${INEXISTENTE}/midia`,
         permissao: 'ver',
         entity: 'MensagemWhatsapp',
       },

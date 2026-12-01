@@ -108,6 +108,17 @@ export class ArquivosService {
     return arquivo;
   }
 
+  /** Metadados de vários arquivos de uma vez (listas). Ids sem arquivo ficam fora do mapa. */
+  async metadadosPorIds(ids: readonly string[]): Promise<Map<string, ArquivoDto>> {
+    const unicos = [...new Set(ids)];
+    if (unicos.length === 0) return new Map();
+    const arquivos = await this.txHost.tx.arquivo.findMany({
+      where: { id: { in: unicos }, deletedAt: null },
+      omit: SEM_CHAVE,
+    });
+    return new Map(arquivos.map((arquivo) => [arquivo.id, arquivo]));
+  }
+
   /** URL relativa e temporária para `<img src>`/`<a href>`, que não enviam o header de autenticação. */
   async link(id: string, agora = Date.now()): Promise<ArquivoLink> {
     await this.findById(id);

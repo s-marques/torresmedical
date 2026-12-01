@@ -129,6 +129,7 @@ export const MENSAGEM_WHATSAPP_AUTOR = [
   'ASSISTENTE_VIRTUAL',
   'CELULAR',
   'CAMPANHA',
+  'SISTEMA',
 ] as const;
 export type MensagemWhatsappAutor = (typeof MENSAGEM_WHATSAPP_AUTOR)[number];
 
@@ -139,6 +140,7 @@ export const MENSAGEM_WHATSAPP_ROTULO_AUTOR: Readonly<
   ASSISTENTE_VIRTUAL: 'Assistente Virtual',
   CELULAR: 'Enviado pelo celular',
   CAMPANHA: 'Campanha',
+  SISTEMA: 'Sistema',
 };
 
 /** Pendente (na fila), enviada (✓), entregue (✓✓), lida (✓✓ azul) ou "Não enviada". */
@@ -151,7 +153,21 @@ export const MENSAGEM_WHATSAPP_STATUS = [
 ] as const;
 export type MensagemWhatsappStatus = (typeof MENSAGEM_WHATSAPP_STATUS)[number];
 
-export const MENSAGEM_WHATSAPP_TIPO = ['TEXTO', 'AUDIO', 'IMAGEM', 'DOCUMENTO', 'VIDEO'] as const;
+export const MENSAGEM_WHATSAPP_TIPO = [
+  'TEXTO',
+  'AUDIO',
+  'IMAGEM',
+  'DOCUMENTO',
+  'VIDEO',
+  'INTERATIVA',
+  'RESPOSTA_BOTAO',
+  'RESPOSTA_LISTA',
+  'CONTATO',
+  'FIGURINHA',
+  'LOCALIZACAO',
+  'REACAO',
+  'REVOGADA',
+] as const;
 export type MensagemWhatsappTipo = (typeof MENSAGEM_WHATSAPP_TIPO)[number];
 
 export const MENSAGEM_WHATSAPP_ROTULO_TIPO: Readonly<Record<MensagemWhatsappTipo, string>> = {
@@ -160,7 +176,44 @@ export const MENSAGEM_WHATSAPP_ROTULO_TIPO: Readonly<Record<MensagemWhatsappTipo
   IMAGEM: 'Imagem',
   DOCUMENTO: 'Documento',
   VIDEO: 'Vídeo',
+  INTERATIVA: 'Mensagem interativa',
+  RESPOSTA_BOTAO: 'Resposta de botão',
+  RESPOSTA_LISTA: 'Resposta de lista',
+  CONTATO: 'Contato',
+  FIGURINHA: 'Figurinha',
+  LOCALIZACAO: 'Localização',
+  REACAO: 'Reação',
+  REVOGADA: 'Mensagem apagada',
 };
+
+/** Tipos que carregam um arquivo de mídia (`midia` na mensagem). */
+export const MENSAGEM_WHATSAPP_TIPOS_COM_MIDIA = [
+  'AUDIO',
+  'IMAGEM',
+  'DOCUMENTO',
+  'VIDEO',
+  'FIGURINHA',
+] as const satisfies readonly MensagemWhatsappTipo[];
+
+/** Texto gravado em `conteudo` quando o remetente apaga a mensagem. */
+export const MENSAGEM_WHATSAPP_APAGADA = '[Mensagem apagada]';
+
+/** `lat:-15.60,lng:-56.04` → coordenadas, ou `null` se o texto não estiver nesse formato. */
+export function lerLocalizacaoWhatsapp(conteudo: string): { lat: number; lng: number } | null {
+  const achado = /^lat:(-?\d+(?:\.\d+)?),lng:(-?\d+(?:\.\d+)?)$/.exec(conteudo.trim());
+  if (!achado) return null;
+  const lat = Number(achado[1]);
+  const lng = Number(achado[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
+/** "📇 Contato: Nome\n📱 5565…" → nome e número; o que não casar fica em `nome`. */
+export function lerContatoWhatsapp(conteudo: string): { nome: string; telefone: string | null } {
+  const linhas = conteudo.split('\n').map((linha) => linha.trim());
+  const nome = linhas[0]?.replace(/^📇\s*Contato:\s*/u, '') ?? '';
+  const telefone = linhas.find((linha) => linha.startsWith('📱'))?.replace(/^📱\s*/u, '') ?? null;
+  return { nome: nome || conteudo, telefone: telefone || null };
+}
 
 export const MENSAGEM_WHATSAPP_MAX = 4096;
 
@@ -205,11 +258,22 @@ export const mensagemWhatsappSchema = z.object({
   conteudo: z.string(),
   duracaoSegundos: z.number().int().nullable(),
   enviadaEm: z.iso.datetime(),
+  /** Id da mensagem no provedor (status, citações e deduplicação da integração). */
+  idExterno: z.string().nullable(),
+  /** Mídia da mensagem: abre por `GET …/mensagens/:id/midia`. `null` sem arquivo. */
+  midia: z.object({ nome: z.string(), contentType: z.string() }).nullable(),
+  /** Havia mídia, mas o arquivo não veio na migração: o balão mostra "Mídia indisponível". */
+  midiaIndisponivel: z.boolean(),
+  editadaEm: z.iso.datetime().nullable(),
+  /** Texto de antes da exclusão. Só preenchido quando a mensagem foi apagada. */
+  apagadaEm: z.iso.datetime().nullable(),
+  conteudoOriginal: z.string().nullable(),
   /** Mensagem respondida (balão com "Cliente: …"). */
   citacao: z
     .object({
       autor: z.enum(MENSAGEM_WHATSAPP_AUTOR),
       autorNome: z.string().nullable(),
+      tipo: z.enum(MENSAGEM_WHATSAPP_TIPO),
       conteudo: z.string(),
     })
     .nullable(),
@@ -222,7 +286,13 @@ export const mensagemWhatsappPageSchema = paginatedResponseSchema(mensagemWhatsa
 export type MensagemWhatsappPage = z.infer<typeof mensagemWhatsappPageSchema>;
 
 /** Tag aplicada à conversa (chip do painel direito). */
-export const tagDaConversaSchema = z.object({ id: z.uuid(), nome: z.string(), cor: z.string() });
+export const tagDaConversaSchema = z.object({
+  id: z.uuid(),
+  nome: z.string(),
+  cor: z.string(),
+  /** Quem aplicou a tag; `null` nas tags da migração sem autor. */
+  aplicadaPor: z.string().nullable(),
+});
 
 export type TagDaConversa = z.infer<typeof tagDaConversaSchema>;
 
@@ -241,9 +311,14 @@ export const conversaWhatsappDetalheSchema = z.object({
     email: z.string().nullable(),
     observacoes: z.string().nullable(),
     pacienteId: z.uuid().nullable(),
+    fotoUrl: z.string().nullable(),
   }),
   canal: z.object({ id: z.uuid(), nome: z.string() }),
   atendente: z.object({ id: z.uuid(), nome: z.string() }).nullable(),
+  /** Última transferência: de quem e quando. */
+  transferencia: z.object({ de: z.string().nullable(), em: z.iso.datetime() }).nullable(),
+  /** Resumo que o assistente virtual deixou para o atendente. */
+  observacaoBot: z.string().nullable(),
   /** "Veio de anúncio · Facebook": preenchido pela integração com o provedor. */
   anuncio: z
     .object({ origem: z.string(), titulo: z.string().nullable(), url: z.string().nullable() })

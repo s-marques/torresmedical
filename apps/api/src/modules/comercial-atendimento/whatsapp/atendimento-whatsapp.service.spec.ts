@@ -3,6 +3,7 @@ import type { RequestContextService } from '../../../common/context/request-cont
 import { BusinessException } from '../../../common/errors/api.exception';
 import type { EventPublisher } from '../../../common/messaging/event-publisher';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { ArquivosService } from '../../../common/storage/arquivos.service';
 import type { CanaisWhatsappService } from '../../configuracoes-gestao/canais-whatsapp/canais-whatsapp.service';
 import type { UsuariosLookupService } from '../../configuracoes-gestao/usuarios/usuarios.service';
 import type { PacientesService } from '../pacientes/pacientes.service';
@@ -27,11 +28,20 @@ function conversa(parcial: Record<string, unknown> = {}) {
     naoLidas: 0,
     ultimaMensagemEm: null,
     atendenteId: USUARIO_ID,
+    transferidaDeId: null,
+    transferidaEm: null,
+    observacaoBot: null,
     anuncioOrigem: null,
     anuncioTitulo: null,
     anuncioUrl: null,
     createdAt: DATA,
-    contato: { id: 'k1', nome: 'Contato', telefone: '5565900000001', pacienteId: null },
+    contato: {
+      id: 'k1',
+      nome: 'Contato',
+      telefone: '5565900000001',
+      pacienteId: null,
+      fotoUrl: null,
+    },
     canal: { id: 'n1', nome: 'Recepção' },
     tags: [],
     ...parcial,
@@ -44,6 +54,9 @@ function setup(conversaAtual: ReturnType<typeof conversa> | null = conversa()) {
     update: jest.fn().mockResolvedValue(undefined),
   };
   const mensagemWhatsapp = {
+    findFirst: jest.fn().mockResolvedValue(null),
+    findMany: jest.fn().mockResolvedValue([]),
+    count: jest.fn().mockResolvedValue(0),
     create: jest
       .fn()
       .mockImplementation(({ data }) =>
@@ -66,6 +79,10 @@ function setup(conversaAtual: ReturnType<typeof conversa> | null = conversa()) {
   const events = { publish: jest.fn().mockResolvedValue(undefined) };
   const contexto = { getUserId: jest.fn().mockReturnValue(USUARIO_ID) };
   const canais = { filtroAcesso: jest.fn().mockReturnValue(FILTRO_ACESSO) };
+  const arquivos = {
+    link: jest.fn().mockResolvedValue({ url: '/api/arquivos/x/conteudo', expiraEm: DATA }),
+    metadadosPorIds: jest.fn().mockResolvedValue(new Map()),
+  };
   const service = new AtendimentoWhatsappService(
     txHost,
     pacientes as unknown as PacientesService,
@@ -74,6 +91,7 @@ function setup(conversaAtual: ReturnType<typeof conversa> | null = conversa()) {
     events as unknown as EventPublisher,
     contexto as unknown as RequestContextService,
     canais as unknown as CanaisWhatsappService,
+    arquivos as unknown as ArquivosService,
   );
   return {
     service,
@@ -84,6 +102,7 @@ function setup(conversaAtual: ReturnType<typeof conversa> | null = conversa()) {
     usuarios,
     tags,
     events,
+    arquivos,
   };
 }
 
@@ -238,7 +257,11 @@ describe('AtendimentoWhatsappService', () => {
       expect(usuarios.selecionarPorId).toHaveBeenCalledWith(OUTRO_USUARIO_ID);
       expect(conversaWhatsapp.update).toHaveBeenCalledWith({
         where: { id: ID },
-        data: { atendenteId: OUTRO_USUARIO_ID },
+        data: {
+          atendenteId: OUTRO_USUARIO_ID,
+          transferidaDeId: USUARIO_ID,
+          transferidaEm: expect.any(Date),
+        },
       });
       const mesmo = setup();
       mesmo.usuarios.selecionarPorId.mockResolvedValue({ id: USUARIO_ID, nome: 'Atendente Teste' });
@@ -254,6 +277,127 @@ describe('AtendimentoWhatsappService', () => {
     });
   });
 
+  describe('histórico do legado', () => {
+    it('detalhe traz foto, observação do bot, transferência e quem aplicou a tag', async () => {
+      const { service, usuarios } = setup(
+        conversa({
+          contato: {
+            id: 'k1',
+            nome: 'Contato',
+            telefone: '5565900000001',
+            pacienteId: null,
+            fotoUrl: 'https://example.com/foto.jpg',
+          },
+          transferidaDeId: OUTRO_USUARIO_ID,
+          transferidaEm: DATA,
+          observacaoBot: 'Quer remarcar',
+          tags: [
+            {
+              aplicadaPorId: OUTRO_USUARIO_ID,
+              tag: { id: 't1', nome: 'Alfa', cor: '#111111', deletedAt: null },
+            },
+            { aplicadaPorId: null, tag: { id: 't2', nome: 'Beta', cor: '#000000', deletedAt: null } },
+          ],
+        }),
+      );
+      usuarios.nomesPorIds.mockResolvedValue(
+        new Map([
+          [USUARIO_ID, 'Atendente Teste'],
+          [OUTRO_USUARIO_ID, 'Outro'],
+        ]),
+      );
+
+      const detalhe = await service.detalhe(ID);
+
+      expect(detalhe.contato.fotoUrl).toBe('https://example.com/foto.jpg');
+      expect(detalhe.observacaoBot).toBe('Quer remarcar');
+      expect(detalhe.transferencia).toEqual({ de: 'Outro', em: DATA });
+      expect(detalhe.tags.map((t) => t.aplicadaPor)).toEqual(['Outro', null]);
+    });
+
+    it('detalhe sem transferência devolve null', async () => {
+      const { service } = setup();
+      expect((await service.detalhe(ID)).transferencia).toBeNull();
+    });
+
+    it('mensagens traz mídia, id externo, edição, exclusão e o tipo da citação', async () => {
+      const { service, mensagemWhatsapp, arquivos } = setup();
+      const base = {
+        autor: 'CLIENTE',
+        autorUsuarioId: null,
+        status: 'ENTREGUE',
+        tipo: 'IMAGEM',
+        conteudo: '',
+        duracaoSegundos: null,
+        enviadaEm: DATA,
+        idExterno: 'wamid.1',
+        arquivoId: 'ar1',
+        midiaIndisponivel: false,
+        editadaEm: null,
+        apagadaEm: null,
+        conteudoOriginal: null,
+        respondeA: null,
+      };
+      mensagemWhatsapp.findMany.mockResolvedValue([
+        base,
+        {
+          ...base,
+          id: 'm2',
+          tipo: 'TEXTO',
+          arquivoId: null,
+          idExterno: null,
+          conteudo: '[Mensagem apagada]',
+          apagadaEm: DATA,
+          conteudoOriginal: 'texto antigo',
+          editadaEm: DATA,
+          respondeA: {
+            autor: 'ASSISTENTE_VIRTUAL',
+            autorUsuarioId: null,
+            tipo: 'INTERATIVA',
+            conteudo: 'Menu',
+          },
+        },
+        { ...base, id: 'm3', arquivoId: null, midiaIndisponivel: true },
+      ]);
+      arquivos.metadadosPorIds.mockResolvedValue(
+        new Map([['ar1', { id: 'ar1', nomeOriginal: 'foto.jpg', contentType: 'image/jpeg' }]]),
+      );
+
+      const pagina = await service.mensagens(ID, { page: 1, pageSize: 10, sort: { field: 'enviadaEm', direction: 'desc' } } as never);
+
+      expect(arquivos.metadadosPorIds).toHaveBeenCalledWith(['ar1']);
+      const [comMidia, apagada, indisponivel] = pagina.data;
+      expect(comMidia).toMatchObject({
+        idExterno: 'wamid.1',
+        midia: { nome: 'foto.jpg', contentType: 'image/jpeg' },
+        midiaIndisponivel: false,
+      });
+      expect(apagada).toMatchObject({
+        midia: null,
+        apagadaEm: DATA,
+        conteudoOriginal: 'texto antigo',
+        editadaEm: DATA,
+        citacao: { autor: 'ASSISTENTE_VIRTUAL', tipo: 'INTERATIVA', conteudo: 'Menu' },
+      });
+      expect(indisponivel).toMatchObject({ midia: null, midiaIndisponivel: true });
+    });
+
+    it('linkMidia: gera o link da mídia da própria conversa e 404 sem arquivo', async () => {
+      const { service, mensagemWhatsapp, arquivos } = setup();
+      mensagemWhatsapp.findFirst.mockResolvedValueOnce({ arquivoId: 'ar1' });
+
+      await service.linkMidia(ID, 'm1');
+
+      expect(mensagemWhatsapp.findFirst).toHaveBeenCalledWith({
+        where: { id: 'm1', conversaId: ID, arquivoId: { not: null } },
+        select: { arquivoId: true },
+      });
+      expect(arquivos.link).toHaveBeenCalledWith('ar1');
+      expect((await erroDe(service.linkMidia(ID, 'm2'))).getStatus()).toBe(404);
+      expect(arquivos.link).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('tags', () => {
     it('aplicar ignora duplicata e valida a tag; remover apaga só o par', async () => {
       const { service, conversaTag, tags } = setup();
@@ -263,7 +407,7 @@ describe('AtendimentoWhatsappService', () => {
 
       expect(tags.findById).toHaveBeenCalledWith(TAG_ID);
       expect(conversaTag.createMany).toHaveBeenCalledWith({
-        data: [{ conversaId: ID, tagId: TAG_ID }],
+        data: [{ conversaId: ID, tagId: TAG_ID, aplicadaPorId: USUARIO_ID }],
         skipDuplicates: true,
       });
       expect(conversaTag.deleteMany).toHaveBeenCalledWith({
