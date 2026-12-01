@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { searchSchema } from '../common/list-query';
-import { erroObrigatorio, textoObrigatorio } from '../common/obrigatorio';
+import { erroObrigatorio, mensagemObrigatoria, textoObrigatorio } from '../common/obrigatorio';
 
 /**
  * Conta bancária do Financeiro. Cadastrada na aba "Contas Bancárias" da tela Conciliação (#46) e
@@ -40,7 +40,7 @@ function textoOpcional(rotulo: string, max: number) {
 }
 
 /** `POST /api/financeiro/contas-bancarias` (modal "Nova Conta"). */
-export const contaBancariaInputSchema = z.strictObject({
+const contaBancariaCamposSchema = z.strictObject({
   nome: textoObrigatorio('Nome', { max: CONTA_BANCARIA_NOME_MAX }),
   tipo: contaBancariaTipoSchema,
   banco: textoOpcional('Banco', CONTA_BANCARIA_BANCO_MAX),
@@ -58,10 +58,31 @@ export const contaBancariaInputSchema = z.strictObject({
     .nullish()
     .or(z.literal(''))
     .transform((valor) => valor || null),
+  /**
+   * Saldo inicial conferido (#310). Marcado, o saldo inicial e a data ficam travados na edição
+   * e a data passa a ser obrigatória (é ela que marca o corte do saldo).
+   */
+  saldoInicialConfirmado: z
+    .boolean({ error: 'Saldo inicial confirmado inválido' })
+    .nullish()
+    .transform((valor) => valor ?? false),
+});
+
+export const contaBancariaInputSchema = contaBancariaCamposSchema.superRefine((conta, ctx) => {
+  if (conta.saldoInicialConfirmado && !conta.dataSaldoInicial) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['dataSaldoInicial'],
+      message: mensagemObrigatoria('Data do saldo inicial', 'f'),
+    });
+  }
 });
 export type ContaBancariaFormulario = z.input<typeof contaBancariaInputSchema>;
 export type CreateContaBancariaInput = z.output<typeof contaBancariaInputSchema>;
 export const createContaBancariaSchema = contaBancariaInputSchema;
+/** `PATCH /api/financeiro/contas-bancarias/:id` (modal "Editar Conta"): substitui os campos. */
+export const updateContaBancariaSchema = contaBancariaInputSchema;
+export type UpdateContaBancariaInput = z.output<typeof updateContaBancariaSchema>;
 
 export const contaBancariaSchema = z.object({
   id: z.uuid(),
@@ -73,6 +94,7 @@ export const contaBancariaSchema = z.object({
   /** Texto decimal (ex.: `"150.00"`), exato como no banco. */
   saldoInicial: z.string(),
   dataSaldoInicial: z.iso.date().nullable(),
+  saldoInicialConfirmado: z.boolean(),
   /** Saldo inicial + recebimentos − pagamentos lançados na conta (desde a data do saldo inicial). */
   saldo: z.string(),
   ativo: z.boolean(),

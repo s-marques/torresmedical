@@ -13,6 +13,7 @@ const CONTA = {
   conta: '12345-6',
   saldoInicial: new Prisma.Decimal('1000'),
   dataSaldoInicial: null as Date | null,
+  saldoInicialConfirmado: false,
   ativo: true,
   createdAt: new Date('2026-10-01T12:00:00.000Z'),
   updatedAt: new Date('2026-10-01T12:00:00.000Z'),
@@ -104,10 +105,85 @@ describe('ContasBancariasService', () => {
       conta: null,
       saldoInicial: 0,
       dataSaldoInicial: '2026-09-01',
+      saldoInicialConfirmado: false,
     });
     expect(contaBancaria.create.mock.calls[0][0].data.dataSaldoInicial).toEqual(
       new Date('2026-09-01'),
     );
+  });
+
+  describe('update (#310)', () => {
+    const ENTRADA = {
+      nome: 'Conta Teste',
+      tipo: 'CORRENTE' as const,
+      banco: null,
+      agencia: null,
+      conta: null,
+      saldoInicial: 1000,
+      dataSaldoInicial: '2026-09-01' as string | null,
+      saldoInicialConfirmado: true,
+    };
+    const CONFIRMADA = {
+      ...CONTA,
+      saldoInicialConfirmado: true,
+      dataSaldoInicial: new Date('2026-09-01T00:00:00.000Z'),
+    };
+
+    it('confirma o saldo inicial e converte a data', async () => {
+      const { service, contaBancaria } = setup();
+      await service.update(ID, ENTRADA);
+      expect(contaBancaria.update).toHaveBeenCalledWith({
+        where: { id: ID },
+        data: { ...ENTRADA, dataSaldoInicial: new Date('2026-09-01') },
+      });
+    });
+
+    it('404 se a conta não existe ou foi excluída', async () => {
+      const { service, contaBancaria } = setup();
+      contaBancaria.findFirst.mockResolvedValue(null);
+      await expect(service.update(ID, ENTRADA)).rejects.toMatchObject({ status: 404 });
+      expect(contaBancaria.update).not.toHaveBeenCalled();
+    });
+
+    it('confirmada: recusa mudar o saldo inicial (409) e a data', async () => {
+      const { service, contaBancaria } = setup();
+      contaBancaria.findFirst.mockResolvedValue(CONFIRMADA);
+      await expect(service.update(ID, { ...ENTRADA, saldoInicial: 1500 })).rejects.toMatchObject({
+        status: 409,
+        code: 'CONTA_BANCARIA_SALDO_CONFIRMADO',
+      });
+      await expect(
+        service.update(ID, { ...ENTRADA, dataSaldoInicial: '2026-10-01' }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(contaBancaria.update).not.toHaveBeenCalled();
+    });
+
+    it('confirmada: aceita alterar os demais campos com o saldo e a data iguais', async () => {
+      const { service, contaBancaria } = setup();
+      contaBancaria.findFirst.mockResolvedValue(CONFIRMADA);
+      await service.update(ID, { ...ENTRADA, nome: 'Outro nome', saldoInicial: 1000 });
+      expect(contaBancaria.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('confirmada: desmarcar a confirmação libera mudar o saldo inicial', async () => {
+      const { service, contaBancaria } = setup();
+      contaBancaria.findFirst.mockResolvedValue(CONFIRMADA);
+      await service.update(ID, {
+        ...ENTRADA,
+        saldoInicial: 1500,
+        saldoInicialConfirmado: false,
+      });
+      expect(contaBancaria.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('não confirmada: muda o saldo inicial e a data à vontade', async () => {
+      const { service, contaBancaria } = setup();
+      await service.update(ID, { ...ENTRADA, saldoInicial: 2000, dataSaldoInicial: null });
+      expect(contaBancaria.update.mock.calls[0][0].data).toMatchObject({
+        saldoInicial: 2000,
+        dataSaldoInicial: null,
+      });
+    });
   });
 
   it('remove marca deletedAt e devolve o estado anterior; 404 se não existe', async () => {

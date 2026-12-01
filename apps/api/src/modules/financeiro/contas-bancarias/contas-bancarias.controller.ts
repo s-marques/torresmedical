@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   contaBancariaListaSchema,
@@ -8,6 +8,8 @@ import {
   type ContaBancaria,
   type CreateContaBancariaInput,
   type ListContasBancariasQuery,
+  type UpdateContaBancariaInput,
+  updateContaBancariaSchema,
 } from '@torres/shared';
 import { Audit } from '../../../common/audit/audit.decorator';
 import { RequirePermission } from '../../../common/auth/auth.decorators';
@@ -61,6 +63,20 @@ export class ContasBancariasController {
     @Body(new ZodValidationPipe(createContaBancariaSchema)) body: CreateContaBancariaInput,
   ): Promise<ContaBancaria> {
     return this.contasBancarias.create(body);
+  }
+
+  @Patch(':id')
+  @RequirePermission('financeiro.conciliacao.editar')
+  @Audit({ entity: ENTITY })
+  @ApiOperation({ summary: 'Altera (Editar Conta), inclusive a confirmação do saldo inicial' })
+  @ApiZodBody(updateContaBancariaSchema)
+  @ApiZodResponse(200, contaBancariaSchema)
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  update(
+    @IdParam() id: string,
+    @Body(new ZodValidationPipe(updateContaBancariaSchema)) body: UpdateContaBancariaInput,
+  ): Promise<ContaBancaria> {
+    return this.contasBancarias.update(id, body);
   }
 
   @Delete(':id')

@@ -27,6 +27,7 @@ describe('contaBancariaInputSchema', () => {
       conta: null,
       saldoInicial: 0,
       dataSaldoInicial: null,
+      saldoInicialConfirmado: false,
     });
   });
 
@@ -58,5 +59,28 @@ describe('descricaoContaBancaria', () => {
       'CC 1097776',
     );
     expect(descricaoContaBancaria({ banco: null, agencia: null, conta: null })).toBe('');
+  });
+
+  it('confirmar o saldo inicial exige a data do saldo inicial', () => {
+    const base = { nome: 'X', tipo: 'CORRENTE' as const, saldoInicialConfirmado: true };
+    const sem = contaBancariaInputSchema.safeParse(base);
+    expect(sem.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([
+      ['dataSaldoInicial', 'Data do saldo inicial é obrigatória.'],
+    ]);
+    expect(
+      contaBancariaInputSchema.parse({ ...base, dataSaldoInicial: '2026-06-01' }),
+    ).toMatchObject({ saldoInicialConfirmado: true, dataSaldoInicial: '2026-06-01' });
+  });
+
+  it('saldo inicial confirmado ausente ou nulo vira false; valor que não é booleano é recusado', () => {
+    const base = { nome: 'X', tipo: 'CORRENTE' as const };
+    expect(contaBancariaInputSchema.parse(base).saldoInicialConfirmado).toBe(false);
+    expect(
+      contaBancariaInputSchema.parse({ ...base, saldoInicialConfirmado: null })
+        .saldoInicialConfirmado,
+    ).toBe(false);
+    expect(
+      contaBancariaInputSchema.safeParse({ ...base, saldoInicialConfirmado: 'sim' }).success,
+    ).toBe(false);
   });
 });

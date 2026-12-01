@@ -3,7 +3,7 @@ import {
   descricaoContaBancaria,
   type ContaBancaria,
 } from '@torres/shared';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -17,12 +17,13 @@ import {
   useContasBancarias,
   useExcluirContaBancaria,
 } from '../contas-bancarias/use-contas-bancarias';
-import { ModalNovaContaBancaria } from './ModalNovaContaBancaria';
+import { ModalContaBancaria } from './ModalContaBancaria';
 
 function CardConta({
   conta,
+  onEditar,
   onExcluir,
-}: Readonly<{ conta: ContaBancaria; onExcluir: () => void }>) {
+}: Readonly<{ conta: ContaBancaria; onEditar: () => void; onExcluir: () => void }>) {
   const saldo = Number(conta.saldo);
   const descricao = descricaoContaBancaria(conta);
   return (
@@ -33,7 +34,14 @@ function CardConta({
             {conta.nome}
           </p>
           {descricao && <p className="text-xs text-muted-foreground uppercase">{descricao}</p>}
-          <StatusBadge className="w-fit">{CONTA_BANCARIA_ROTULO_TIPO[conta.tipo]}</StatusBadge>
+          <div className="flex flex-wrap gap-1">
+            <StatusBadge className="w-fit">{CONTA_BANCARIA_ROTULO_TIPO[conta.tipo]}</StatusBadge>
+            {conta.saldoInicialConfirmado && (
+              <StatusBadge tom="sucesso" className="w-fit">
+                Saldo inicial confirmado
+              </StatusBadge>
+            )}
+          </div>
         </div>
         <div className="flex items-start gap-2">
           <div className="grid justify-items-end">
@@ -47,6 +55,17 @@ function CardConta({
               {formatarMoeda(saldo)}
             </span>
           </div>
+          <SePermitido permissao="financeiro.conciliacao.editar">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label={`Editar ${conta.nome}`}
+              onClick={onEditar}
+            >
+              <PencilIcon aria-hidden />
+            </Button>
+          </SePermitido>
           <SePermitido permissao="financeiro.conciliacao.excluir">
             <Button
               type="button"
@@ -68,7 +87,8 @@ function CardConta({
 export function AbaContasBancarias() {
   const contas = useContasBancarias();
   const excluir = useExcluirContaBancaria();
-  const [novaAberta, setNovaAberta] = useState(false);
+  // `null` fechado; `'nova'` cadastro; uma conta, edição.
+  const [modal, setModal] = useState<ContaBancaria | 'nova' | null>(null);
   const [aExcluir, setAExcluir] = useState<ContaBancaria | null>(null);
   const lista = contas.data?.data ?? [];
 
@@ -82,7 +102,7 @@ export function AbaContasBancarias() {
           <Button
             type="button"
             className="bg-emerald-600 text-white hover:bg-emerald-700"
-            onClick={() => setNovaAberta(true)}
+            onClick={() => setModal('nova')}
           >
             <PlusIcon aria-hidden />
             Nova Conta
@@ -93,7 +113,12 @@ export function AbaContasBancarias() {
       {lista.length > 0 ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {lista.map((conta) => (
-            <CardConta key={conta.id} conta={conta} onExcluir={() => setAExcluir(conta)} />
+            <CardConta
+              key={conta.id}
+              conta={conta}
+              onEditar={() => setModal(conta)}
+              onExcluir={() => setAExcluir(conta)}
+            />
           ))}
         </div>
       ) : (
@@ -102,7 +127,13 @@ export function AbaContasBancarias() {
         />
       )}
 
-      {novaAberta && <ModalNovaContaBancaria onFechar={() => setNovaAberta(false)} />}
+      {modal !== null && (
+        <ModalContaBancaria
+          key={modal === 'nova' ? 'nova' : modal.id}
+          conta={modal === 'nova' ? undefined : modal}
+          onFechar={() => setModal(null)}
+        />
+      )}
       <ConfirmDialog
         aberto={aExcluir !== null}
         onAbertoChange={(aberto) => aberto || setAExcluir(null)}

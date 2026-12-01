@@ -2808,6 +2808,8 @@ model ContaBancaria {
   saldoInicial     Decimal           @default(0) @map("saldo_inicial") @db.Decimal(14, 2)
   /// Pagamentos e recebimentos a partir desta data somam no saldo. Nula: todos.
   dataSaldoInicial DateTime?         @map("data_saldo_inicial") @db.Date
+  /// Saldo inicial conferido (issue #310): trava o saldo inicial e a data para edição.
+  saldoInicialConfirmado Boolean     @default(false) @map("saldo_inicial_confirmado")
   ativo            Boolean           @default(true)
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
