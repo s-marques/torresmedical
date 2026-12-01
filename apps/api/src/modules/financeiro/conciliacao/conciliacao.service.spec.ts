@@ -1,5 +1,5 @@
 import type { TransactionHost } from '@nestjs-cls/transactional';
-import { Prisma } from '../../../generated/prisma/client';
+import { Prisma, type ContaReceberStatus } from '../../../generated/prisma/client';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ConciliacaoService, lancamentoDePagar, lancamentoDeReceber } from './conciliacao.service';
 
@@ -47,11 +47,16 @@ const RECEBER = {
   profissionalId: null,
   profissionalSacadoId: null,
   contratoSalaId: null,
+  agendamentoId: null,
+  estornadoEm: null,
+  motivoEstorno: null,
+  usuarioBaixaId: null,
+  comprovanteUrl: null,
   renegociadoDeId: null,
   competencia: null,
   paciente: { nome: 'Cliente Teste' },
   profissionalSacado: null as { nome: string } | null,
-  status: 'RECEBIDO' as 'RECEBIDO' | 'PENDENTE' | 'CANCELADO' | 'PARCIAL' | 'RENEGOCIADO',
+  status: 'RECEBIDO' as ContaReceberStatus,
   contaBancariaId: null,
   dataRecebimento: new Date('2026-10-03T00:00:00.000Z') as Date | null,
 };
@@ -110,6 +115,12 @@ describe('ConciliacaoService', () => {
       expect(
         lancamentoDeReceber({ ...RECEBER, status: 'CANCELADO', dataRecebimento: null }),
       ).toMatchObject({ data: '2026-10-10' });
+    });
+
+    it('A Receber estornado conta como cancelado (só existe na receita de profissional)', () => {
+      expect(lancamentoDeReceber({ ...RECEBER, status: 'ESTORNADO' })).toMatchObject({
+        status: 'CANCELADO',
+      });
     });
 
     it('A Receber parcial aparece como pendente; sacado profissional vira o nome da pessoa', () => {

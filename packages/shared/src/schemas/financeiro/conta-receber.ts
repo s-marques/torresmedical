@@ -17,8 +17,9 @@ import {
 
 /**
  * Status gravado (issue #165, requisitos R §17): Pendente (exibido como "A vencer" ou "Vencido"),
- * Recebido (exibido como "Pago"), Parcial, Renegociado e Cancelado. Parcial e Renegociado só
- * nascem das ações "Baixar" e "Renegociar".
+ * Recebido (exibido como "Pago"), Parcial, Renegociado, Cancelado e Estornado. Parcial e
+ * Renegociado só nascem das ações "Baixar" e "Renegociar"; Estornado, da receita de profissional
+ * migrada do legado (issue #313).
  */
 export const CONTA_RECEBER_STATUS = [
   'PENDENTE',
@@ -26,6 +27,7 @@ export const CONTA_RECEBER_STATUS = [
   'CANCELADO',
   'PARCIAL',
   'RENEGOCIADO',
+  'ESTORNADO',
 ] as const;
 export const contaReceberStatusSchema = z.enum(CONTA_RECEBER_STATUS, { error: 'Status inválido' });
 export type ContaReceberStatus = (typeof CONTA_RECEBER_STATUS)[number];
@@ -43,6 +45,7 @@ export const CONTA_RECEBER_ROTULO_STATUS: Readonly<Record<ContaReceberStatus, st
   CANCELADO: 'Cancelado',
   PARCIAL: 'Parcial',
   RENEGOCIADO: 'Renegociado',
+  ESTORNADO: 'Estornado',
 };
 
 /** Status exibido: gravado, com "A vencer" e "Vencido" calculados sobre Pendente. */
@@ -57,6 +60,7 @@ export const CONTA_RECEBER_FILTRO_STATUS = [
   'PARCIAL',
   'RENEGOCIADO',
   'CANCELADO',
+  'ESTORNADO',
 ] as const satisfies readonly ContaReceberStatusExibicao[];
 export const contaReceberFiltroStatusSchema = z.enum(CONTA_RECEBER_FILTRO_STATUS, {
   error: 'Status inválido',
@@ -72,6 +76,7 @@ export const CONTA_RECEBER_ROTULO_STATUS_EXIBICAO: Readonly<
   PARCIAL: 'Parcial',
   RENEGOCIADO: 'Renegociado',
   CANCELADO: 'Cancelado',
+  ESTORNADO: 'Estornado',
 };
 
 export const CONTA_RECEBER_ROTULO_FILTRO_STATUS: Readonly<

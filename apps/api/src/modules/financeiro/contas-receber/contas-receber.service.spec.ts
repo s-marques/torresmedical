@@ -28,6 +28,13 @@ const CONTA = {
   profissionalSacado: null as { nome: string } | null,
   contratoSalaId: null as string | null,
   contratoSala: null as { numero: number } | null,
+  agendamentoId: null as string | null,
+  agendamento: null as { numero: number } | null,
+  estornadoEm: null as Date | null,
+  motivoEstorno: null as string | null,
+  usuarioBaixaId: null as string | null,
+  usuarioBaixa: null as { nome: string } | null,
+  comprovanteUrl: null as string | null,
   renegociadoDeId: null as string | null,
   renegociadoDe: null as { numero: number } | null,
   renegociacoes: [] as { numero: number }[],
@@ -575,6 +582,33 @@ describe('ContasReceberService: Receita Profissionais', () => {
       formaPagamento: '',
       status: 'Recebido',
     });
+  });
+
+  it('toReceita devolve agendamento, usuário da baixa, comprovante e estorno', () => {
+    const estornadoEm = new Date('2026-09-29T12:00:00.000Z');
+    const receita = toReceita({
+      ...RECEITA,
+      status: 'ESTORNADO',
+      agendamentoId: ID,
+      agendamento: { numero: 82 },
+      usuarioBaixaId: PACIENTE_ID,
+      usuarioBaixa: { nome: 'Usuária Teste' },
+      comprovanteUrl: '/uploads/comprovantes/a.pdf',
+      estornadoEm,
+      motivoEstorno: 'Estornado por cancelamento',
+    });
+    expect(receita).toMatchObject({
+      status: 'ESTORNADO',
+      agendamentoNumero: 82,
+      usuarioBaixaNome: 'Usuária Teste',
+      comprovanteUrl: '/uploads/comprovantes/a.pdf',
+      estornadoEm: '2026-09-29T12:00:00.000Z',
+      motivoEstorno: 'Estornado por cancelamento',
+    });
+    const valores = Object.fromEntries(
+      RECEITA_PROFISSIONAL_EXPORT_DEFINITIONS.map((c) => [c.key, c.value(receita)]),
+    );
+    expect(valores).toMatchObject({ status: 'Estornado' });
   });
 
   it('buscarReceita responde 404 para conta que não é de profissional', async () => {

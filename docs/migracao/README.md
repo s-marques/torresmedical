@@ -63,3 +63,22 @@ colunas `date`; as 23 colunas `timestamptz` já são instantes (`new Date(valor)
 
 Leia os `timestamp`/`date` do legado como texto (ou `Date` em UTC): o `Date` criado no fuso do processo
 já embute um deslocamento.
+
+## Receita de profissionais (`receber_profissionais`, issue #313)
+
+Destino: `ContaReceber` com `profissionalId` (aparece em Receita Profissionais), uma linha por
+recebimento. Campos novos usados pela carga da #178:
+
+| Legado | Novo |
+|---|---|
+| `agendamento_id` | `agendamentoId` (de-para de `agendamentos`) |
+| `status` `recebido` / `estornado` | `RECEBIDO` / `ESTORNADO` (`estornadoEm` e `motivoEstorno` vêm de `observacoes` e da data do estorno) |
+| `usuario_pagamento_id` | `usuarioBaixaId` |
+| `comprovante_url` | `comprovanteUrl` (1 linha, caminho `/uploads/comprovantes/...`; só vira link se for `http(s)` ou começar com `/`) |
+| `data_emissao`, `data_vencimento`, `data_recebimento` | `dataEmissao`, `dataVencimento`, `dataRecebimento` |
+| `valor`, `valor_recebido` | `valor` (são iguais nos 78) |
+| `forma_pagamento` (texto) | `formaPagamentoId`: `Voucher` (script [`20261201200000_forma_pagamento_voucher.sql`](20261201200000_forma_pagamento_voucher.sql)); `PERMUTA` e `Permuta` viram a forma de sistema PERMUTA; `Transferência Bancária` vira Transferência |
+
+O estorno do legado não gera crédito do paciente no novo sistema (decisão do dev na #313): só o
+registro do estorno. Os 3 estornos têm motivos distintos na observação (exclusão do atendimento e
+cancelamento do agendamento).

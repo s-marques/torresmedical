@@ -97,9 +97,9 @@ describe('statusExibicaoContaReceber', () => {
     );
   });
 
-  it('os seis status do documento do cliente têm chip e rótulo (R §17)', () => {
+  it('os seis status do documento do cliente e o Estornado (#313) têm chip e rótulo (R §17)', () => {
     expect(CONTA_RECEBER_FILTRO_STATUS.map((s) => CONTA_RECEBER_ROTULO_STATUS_EXIBICAO[s])).toEqual(
-      ['A vencer', 'Vencido', 'Pago', 'Parcial', 'Renegociado', 'Cancelado'],
+      ['A vencer', 'Vencido', 'Pago', 'Parcial', 'Renegociado', 'Cancelado', 'Estornado'],
     );
   });
 });

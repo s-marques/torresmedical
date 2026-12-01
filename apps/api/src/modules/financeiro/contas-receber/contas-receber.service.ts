@@ -62,6 +62,8 @@ const INCLUDE = {
   profissional: { select: { nome: true } },
   profissionalSacado: { select: { nome: true } },
   contratoSala: { select: { numero: true } },
+  agendamento: { select: { numero: true } },
+  usuarioBaixa: { select: { nome: true } },
   renegociadoDe: { select: { numero: true } },
   renegociacoes: {
     where: { deletedAt: null },
@@ -174,6 +176,13 @@ export function toReceita(conta: ContaReceberComRelacoes): ReceitaProfissional {
     ...toContaReceber(conta),
     profissionalId: conta.profissionalId ?? '',
     profissionalNome: conta.profissional?.nome ?? '',
+    agendamentoId: conta.agendamentoId,
+    agendamentoNumero: conta.agendamento?.numero ?? null,
+    estornadoEm: conta.estornadoEm?.toISOString() ?? null,
+    motivoEstorno: conta.motivoEstorno,
+    usuarioBaixaId: conta.usuarioBaixaId,
+    usuarioBaixaNome: conta.usuarioBaixa?.nome ?? null,
+    comprovanteUrl: conta.comprovanteUrl,
   };
 }
 

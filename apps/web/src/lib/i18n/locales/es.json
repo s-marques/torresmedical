@@ -535,11 +535,18 @@
     "periodo": "Vencimiento",
     "contaBancaria": "Cuenta Bancaria",
     "dataRecebimento": "Fecha de Recepción",
+    "agendamento": "Cita",
+    "estornadoEm": "Extornado el",
+    "motivoEstorno": "Motivo del extorno",
+    "usuarioBaixa": "Cobro registrado por",
+    "comprovante": "Comprobante",
+    "verComprovante": "Ver comprobante",
     "status": {
       "pendente": "Pendiente",
       "recebido": "Recibido",
       "cancelado": "Cancelado",
-      "vencido": "Vencido"
+      "vencido": "Vencido",
+      "estornado": "Extornado"
     },
     "acoes": {
       "detalhar": "Ver detalle",
