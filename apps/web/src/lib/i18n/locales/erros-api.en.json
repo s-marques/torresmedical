@@ -79,5 +79,6 @@
   "SKU_CODIGO_DUPLICADO": "There is already a SKU with this code",
   "SKU_UNIDADE_EM_USO": "The unit cannot be changed: room contracts use this SKU",
   "SKU_EM_USO": "Cannot delete: room contracts use this SKU. Deactivate it instead",
-  "SKU_PRECO_DUPLICADO": "There is already a price for this SKU starting on this date"
+  "SKU_PRECO_DUPLICADO": "There is already a price for this SKU starting on this date",
+  "CONTA_BANCARIA_SALDO_CONFIRMADO": "The initial balance is confirmed. Uncheck the confirmation to change the initial balance or the date"
 }

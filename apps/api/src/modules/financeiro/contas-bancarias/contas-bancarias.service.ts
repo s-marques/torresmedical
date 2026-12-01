@@ -4,6 +4,7 @@ import type {
   ContaBancaria,
   CreateContaBancariaInput,
   ListContasBancariasQuery,
+  UpdateContaBancariaInput,
 } from '@torres/shared';
 import { Prisma } from '../../../generated/prisma/client';
 import { BusinessException } from '../../../common/errors/api.exception';
@@ -30,6 +31,7 @@ export function toContaBancaria(conta: ContaBancariaRow, saldo: Prisma.Decimal):
     conta: conta.conta,
     saldoInicial: conta.saldoInicial.toString(),
     dataSaldoInicial: conta.dataSaldoInicial ? dia(conta.dataSaldoInicial) : null,
+    saldoInicialConfirmado: conta.saldoInicialConfirmado,
     saldo: saldo.toString(),
     ativo: conta.ativo,
   };
@@ -75,6 +77,35 @@ export class ContasBancariasService {
         ...input,
         dataSaldoInicial: input.dataSaldoInicial ? new Date(input.dataSaldoInicial) : null,
       },
+    });
+    return toContaBancaria(conta, await this.saldo(conta));
+  }
+
+  /**
+   * Modal "Editar Conta" (#310). Com o saldo inicial confirmado, o saldo inicial e a data ficam
+   * travados: para mudá-los, a confirmação precisa ser desmarcada (na mesma chamada ou antes).
+   */
+  async update(id: string, input: UpdateContaBancariaInput): Promise<ContaBancaria> {
+    const atual = await this.txHost.tx.contaBancaria.findFirst({ where: { id, ...NAO_EXCLUIDAS } });
+    if (!atual) {
+      throw new BusinessException(ErrorCode.NOT_FOUND, 'Conta bancária não encontrada', {
+        status: 404,
+      });
+    }
+    const dataNova = input.dataSaldoInicial ?? null;
+    const dataAtual = atual.dataSaldoInicial ? dia(atual.dataSaldoInicial) : null;
+    const mudouSaldo =
+      !atual.saldoInicial.equals(new Prisma.Decimal(input.saldoInicial)) || dataNova !== dataAtual;
+    if (atual.saldoInicialConfirmado && input.saldoInicialConfirmado && mudouSaldo) {
+      throw new BusinessException(
+        'CONTA_BANCARIA_SALDO_CONFIRMADO',
+        'O saldo inicial está confirmado. Desmarque a confirmação para alterar o saldo inicial ou a data.',
+        { status: 409 },
+      );
+    }
+    const conta = await this.txHost.tx.contaBancaria.update({
+      where: { id },
+      data: { ...input, dataSaldoInicial: dataNova ? new Date(dataNova) : null },
     });
     return toContaBancaria(conta, await this.saldo(conta));
   }
