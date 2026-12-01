@@ -2234,7 +2234,14 @@
       "documento": "Documento anexo",
       "verDocumento": "Abrir",
       "baixaDivergencia": "Divergência",
-      "baixaJustificativa": "Justificativa"
+      "baixaJustificativa": "Justificativa",
+      "emissao": "Emissão",
+      "parcela": "Parcela",
+      "compra": "Compra",
+      "parcelasDoGrupo": "Parcelas do mesmo parcelamento",
+      "parcelaVencimento": "Vencimento",
+      "parcelaValor": "Valor",
+      "parcelaStatus": "Status"
     },
     "divergencias": {
       "descricao": "Baixas com valor pago diferente do saldo do título.",
@@ -2295,6 +2302,16 @@
       "aprovadaPor": "Aprovada por",
       "recusadaPor": "Recusada por",
       "porEm": "{{nome}} em {{data}}"
+    },
+    "colunas": {
+      "parcela": "Parcela",
+      "emissao": "Emissão"
+    },
+    "campos": {
+      "dataEmissao": "Data de emissão",
+      "dataEmissaoAjuda": "Vazia: a data de hoje.",
+      "numeroParcela": "Nº da parcela",
+      "numeroParcelaAjuda": "Posição no parcelamento (ex.: 3 de 12). Vazio: sem parcelamento informado."
     }
   },
   "modelosProntuario": {

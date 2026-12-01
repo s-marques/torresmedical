@@ -332,6 +332,138 @@ describe('Contas a Pagar (e2e)', () => {
     });
   });
 
+  describe('parcela, emissão e compra vinculada (#308)', () => {
+    const GRUPO = '00000000-0000-4000-8000-0000000000b1';
+
+    async function criarCompra() {
+      const fornecedor = await criarFornecedor('Fornecedor da Compra');
+      return prisma.compra.create({
+        data: {
+          fornecedorId: fornecedor.id,
+          dataEntrada: new Date('2026-11-01'),
+          valorTotal: '90',
+        },
+      });
+    }
+
+    it('201: grava parcela, emissão e compra; devolve o número da compra e audita CREATE', async () => {
+      const compra = await criarCompra();
+      const res = await http()
+        .post(BASE)
+        .send({
+          descricao: 'Material',
+          valor: 90,
+          dataVencimento: '2026-12-10',
+          totalParcelas: 3,
+          numeroParcela: 2,
+          dataEmissao: '2026-11-01',
+          compraId: compra.id,
+        })
+        .expect(201);
+      expect(contaPagarSchema.parse(res.body)).toMatchObject({
+        numeroParcela: 2,
+        totalParcelas: 3,
+        dataEmissao: '2026-11-01',
+        compraId: compra.id,
+        compraNumero: compra.numero,
+        grupoParcelaId: null,
+      });
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: ENTITY,
+        entityId: res.body.id,
+        before: null,
+        after: { numeroParcela: 2, compraId: compra.id },
+        userId: usuario.id,
+      });
+    });
+
+    it('sem emissão grava hoje; PATCH sem emissão mantém a gravada e audita before/after', async () => {
+      const criada = await http()
+        .post(BASE)
+        .send({ descricao: 'Água', valor: 50, dataVencimento: '2026-12-10' })
+        .expect(201);
+      expect(criada.body.dataEmissao).toBe(new Date().toISOString().slice(0, 10));
+      const conta = await criarNoBanco('Energia', {});
+      await prisma.contaPagar.update({
+        where: { id: conta.id },
+        data: { dataEmissao: new Date('2026-05-20') },
+      });
+      const res = await http()
+        .patch(`${BASE}/${conta.id}`)
+        .send({ descricao: 'Energia', valor: 100, dataVencimento: '2026-12-10', numeroParcela: 1 })
+        .expect(200);
+      expect(res.body.dataEmissao).toBe('2026-05-20');
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: conta.id,
+        before: { numeroParcela: null },
+        after: { numeroParcela: 1 },
+        userId: usuario.id,
+      });
+    });
+
+    it('404 com compra inexistente; 400 com parcela acima do total ou emissão absurda, sem auditar', async () => {
+      const base = { descricao: 'X', valor: 10, dataVencimento: '2026-12-10' };
+      await http()
+        .post(BASE)
+        .send({ ...base, compraId: INEXISTENTE })
+        .expect(404);
+      const parcela = await http()
+        .post(BASE)
+        .send({ ...base, totalParcelas: 2, numeroParcela: 3 })
+        .expect(400);
+      expect(parcela.body.details).toEqual([expect.objectContaining({ field: 'numeroParcela' })]);
+      const emissao = await http()
+        .post(BASE)
+        .send({ ...base, dataEmissao: '0026-10-15' })
+        .expect(400);
+      expect(emissao.body.details).toEqual([expect.objectContaining({ field: 'dataEmissao' })]);
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+
+    it('lista filtra pelo grupo de parcelas, ordena por emissão e exporta Emissão e Parcela', async () => {
+      const compra = await criarCompra();
+      const comGrupo = (descricao: string, numeroParcela: number, emissao: string) =>
+        prisma.contaPagar.create({
+          data: {
+            descricao,
+            valor: '30.00',
+            dataVencimento: new Date('2026-12-10'),
+            aprovacao: 'APROVADA',
+            totalParcelas: 2,
+            numeroParcela,
+            grupoParcelaId: GRUPO,
+            dataEmissao: new Date(emissao),
+            compraId: compra.id,
+          },
+        });
+      await comGrupo('Parcela 2', 2, '2026-10-02');
+      await comGrupo('Parcela 1', 1, '2026-10-01');
+      await criarNoBanco('Avulsa');
+      const res = await http()
+        .get(BASE)
+        .query({ grupoParcelaId: GRUPO, sort: 'dataEmissao:asc' })
+        .expect(200);
+      const pagina = contaPagarPageSchema.parse(res.body);
+      expect(pagina.data.map((c) => c.descricao)).toEqual(['Parcela 1', 'Parcela 2']);
+      expect(pagina.data[0]).toMatchObject({ grupoParcelaId: GRUPO, compraNumero: compra.numero });
+      await http().get(BASE).query({ grupoParcelaId: 'x' }).expect(400);
+
+      const xlsx = await http()
+        .get(`${BASE}/export`)
+        .query({ format: 'xlsx', grupoParcelaId: GRUPO })
+        .buffer(true)
+        .parse(binario)
+        .expect(200);
+      const wb = new Workbook();
+      await wb.xlsx.load(xlsx.body);
+      const cabecalho = wb.worksheets[0]!.getRow(1).values as unknown[];
+      expect(cabecalho).toEqual(expect.arrayContaining(['Emissão', 'Parcela']));
+    });
+  });
+
   describe('alerta de duplicidade (#163)', () => {
     const titulo = (fornecedorId: string) => ({
       descricao: 'Energia',

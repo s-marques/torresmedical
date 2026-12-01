@@ -33,6 +33,10 @@ function valoresIniciais(conta?: ContaPagar): ContaPagarFormulario {
     beneficiarioId: conta?.beneficiarioId ?? null,
     status: conta?.status ?? 'PENDENTE',
     competencia: conta?.competencia ?? '',
+    dataEmissao: conta?.dataEmissao ?? '',
+    numeroParcela: conta?.numeroParcela ?? null,
+    // Sem seletor no modal: o vínculo com a compra é preservado ao editar.
+    compraId: conta?.compraId ?? null,
     centroCustoId: conta?.centroCustoId ?? null,
     documentoArquivoId: conta?.documentoArquivoId ?? null,
   };

@@ -1,5 +1,6 @@
 import {
   CONTA_PAGAR_ROTULO_STATUS_EXIBICAO,
+  rotuloParcelaContaPagar,
   statusExibicaoContaPagar,
   type ContaPagar,
 } from '@torres/shared';
@@ -11,9 +12,10 @@ import { useLinkArquivo } from '@/hooks/use-link-arquivo';
 import { formatarData, formatarDataHora } from '@/lib/formatar';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import { DetalheContaFinanceira, ItemDetalhe } from '../contas-financeiras/DetalheContaFinanceira';
+import { ParcelasDoGrupo } from '../contas-financeiras/ParcelasDoGrupo';
 import { formatarCompetencia } from './regras-conta-pagar';
 import { SituacaoAprovacao } from './SituacaoAprovacao';
-import { useBaixasContaPagar } from './use-contas-pagar';
+import { useBaixasContaPagar, useParcelasDoGrupoContaPagar } from './use-contas-pagar';
 
 export interface DetalheContaPagarProps {
   conta: ContaPagar;
@@ -73,6 +75,15 @@ export function DetalheContaPagar({
               </ItemDetalhe>
             </>
           )}
+          <ItemDetalhe rotulo={t('contasPagar.detalhe.emissao')}>
+            {formatarData(conta.dataEmissao)}
+          </ItemDetalhe>
+          <ItemDetalhe rotulo={t('contasPagar.detalhe.parcela')}>
+            {rotuloParcelaContaPagar(conta) || null}
+          </ItemDetalhe>
+          <ItemDetalhe rotulo={t('contasPagar.detalhe.compra')}>
+            {conta.compraNumero === null ? null : `#${conta.compraNumero}`}
+          </ItemDetalhe>
           <ItemDetalhe rotulo={t('contasPagar.detalhe.competencia')}>
             {formatarCompetencia(conta.competencia)}
           </ItemDetalhe>
@@ -163,6 +174,23 @@ export function DetalheContaPagar({
           </div>
         </div>
       )}
+      <ParcelasDoGrupoDaConta conta={conta} />
     </DetalheContaFinanceira>
+  );
+}
+
+/** Lista as parcelas geradas juntas com o título (some quando ele não tem grupo ou é o único). */
+function ParcelasDoGrupoDaConta({ conta }: Readonly<{ conta: ContaPagar }>) {
+  const grupo = useParcelasDoGrupoContaPagar(conta.grupoParcelaId);
+  return (
+    <ParcelasDoGrupo
+      prefixoI18n="contasPagar"
+      contaId={conta.id}
+      parcelas={grupo.data?.data ?? []}
+      rotuloParcela={rotuloParcelaContaPagar}
+      rotuloStatus={(parcela) =>
+        CONTA_PAGAR_ROTULO_STATUS_EXIBICAO[statusExibicaoContaPagar(parcela)]
+      }
+    />
   );
 }

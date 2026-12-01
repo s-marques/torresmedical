@@ -5,6 +5,7 @@ import type { UsuariosService } from '../../configuracoes-gestao/usuarios/usuari
 import { Prisma } from '../../../generated/prisma/client';
 import type { ExportService } from '../../../common/export/export.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { ComprasService } from '../../compras-estoque/compras/compras.service';
 import type { FornecedoresService } from '../../compras-estoque/fornecedores/fornecedores.service';
 import type { FuncionariosService } from '../../regulatorio-qualidade/funcionarios/funcionarios.service';
 import type { CentrosCustoService } from '../centros-custo/centros-custo.service';
@@ -15,6 +16,7 @@ const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const FORNECEDOR_ID = '1c9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const LANCADOR_ID = '3e9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const APROVADOR_ID = '4f9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+const COMPRA_ID = '5a9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const CENTRO_ID = '2d9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const CONTA = {
   id: ID,
@@ -33,6 +35,10 @@ const CONTA = {
   competencia: null,
   centroCustoId: null,
   documentoArquivoId: null,
+  numeroParcela: null,
+  grupoParcelaId: null,
+  dataEmissao: new Date('2026-10-01T00:00:00.000Z'),
+  compraId: null,
   aprovacao: 'APROVADA' as 'LANCADA' | 'APROVADA' | 'RECUSADA',
   lancadoPorId: LANCADOR_ID as string | null,
   aprovadoPorId: null as string | null,
@@ -94,6 +100,10 @@ function setup() {
     registrarContratoCancelado: jest.fn(),
     registrarNegocioPerdido: jest.fn(),
   };
+  const compras = {
+    findById: jest.fn().mockResolvedValue({ id: COMPRA_ID, numero: 77 }),
+    numerosPorIds: jest.fn().mockResolvedValue(new Map([[COMPRA_ID, 77]])),
+  };
   const service = new ContasPagarService(
     txHost,
     exportService as unknown as ExportService,
@@ -104,6 +114,7 @@ function setup() {
     usuarios as unknown as UsuariosService,
     contexto as unknown as RequestContextService,
     cancelamentos as unknown as CancelamentosService,
+    compras as unknown as ComprasService,
   );
   return {
     usuarios,
@@ -117,6 +128,7 @@ function setup() {
     centrosCusto,
     duplicidade,
     cancelamentos,
+    compras,
   };
 }
 
@@ -157,6 +169,9 @@ describe('ContasPagarService', () => {
       competencia: null,
       centroCustoId: null,
       documentoArquivoId: null,
+      numeroParcela: null,
+      dataEmissao: null,
+      compraId: null,
     });
     expect(fornecedores.findById).toHaveBeenCalledWith(FORNECEDOR_ID);
     expect(contaPagar.create.mock.calls[0][0].data).toMatchObject({
@@ -184,6 +199,9 @@ describe('ContasPagarService', () => {
       competencia: null,
       centroCustoId: null,
       documentoArquivoId: null,
+      numeroParcela: null,
+      dataEmissao: null,
+      compraId: null,
     });
     expect(funcionarios.findById).toHaveBeenCalledWith('x');
     expect(contaPagar.create.mock.calls[0][0].data).toMatchObject({
@@ -366,6 +384,9 @@ const NOVA_CONTA = {
   competencia: null,
   centroCustoId: null,
   documentoArquivoId: null,
+  numeroParcela: null,
+  dataEmissao: null,
+  compraId: null,
 };
 
 describe('ContasPagarService: divergência na baixa (#163)', () => {
@@ -698,5 +719,86 @@ describe('ContasPagarService: aprovação antes da baixa (#164)', () => {
       aprovacao: 'LANCADA',
     } as never);
     expect(contaPagar.findMany.mock.calls[0][0].where).toMatchObject({ aprovacao: 'LANCADA' });
+  });
+});
+
+describe('ContasPagarService: parcela, emissão e compra vinculada (#308)', () => {
+  it('create sem emissão grava a data de hoje', async () => {
+    const { service, contaPagar } = setup();
+    await service.create(NOVA_CONTA);
+    const { dataEmissao } = contaPagar.create.mock.calls[0][0].data;
+    expect(dataEmissao.toISOString().slice(0, 10)).toBe(new Date().toISOString().slice(0, 10));
+  });
+
+  it('create grava emissão, parcela e valida a compra pelo service de compras', async () => {
+    const { service, contaPagar, compras } = setup();
+    contaPagar.create.mockResolvedValue({
+      ...CONTA,
+      numeroParcela: 2,
+      totalParcelas: 3,
+      compraId: COMPRA_ID,
+    });
+    const res = await service.create({
+      ...NOVA_CONTA,
+      totalParcelas: 3,
+      numeroParcela: 2,
+      dataEmissao: '2026-09-15',
+      compraId: COMPRA_ID,
+    });
+    expect(compras.findById).toHaveBeenCalledWith(COMPRA_ID);
+    const data = contaPagar.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ numeroParcela: 2, compraId: COMPRA_ID });
+    expect(data.dataEmissao.toISOString().slice(0, 10)).toBe('2026-09-15');
+    expect(res).toMatchObject({ numeroParcela: 2, compraId: COMPRA_ID, compraNumero: 77 });
+  });
+
+  it('create recusa compra inexistente e não grava', async () => {
+    const { service, contaPagar, compras } = setup();
+    compras.findById.mockRejectedValue(new Error('404'));
+    await expect(service.create({ ...NOVA_CONTA, compraId: COMPRA_ID })).rejects.toThrow('404');
+    expect(contaPagar.create).not.toHaveBeenCalled();
+  });
+
+  it('update sem emissão mantém a gravada e não revalida a compra já vinculada', async () => {
+    const { service, contaPagar, compras } = setup();
+    contaPagar.findFirst.mockResolvedValue({ ...CONTA, compraId: COMPRA_ID });
+    await service.update(ID, { ...NOVA_CONTA, compraId: COMPRA_ID });
+    expect(compras.findById).not.toHaveBeenCalled();
+    expect(contaPagar.update.mock.calls[0][0].data).not.toHaveProperty('dataEmissao');
+  });
+
+  it('update com emissão nova grava a data informada', async () => {
+    const { service, contaPagar } = setup();
+    await service.update(ID, { ...NOVA_CONTA, dataEmissao: '2026-08-01' });
+    const { dataEmissao } = contaPagar.update.mock.calls[0][0].data;
+    expect(dataEmissao.toISOString().slice(0, 10)).toBe('2026-08-01');
+  });
+
+  it('list resolve o número das compras numa consulta só e filtra pelo grupo de parcelas', async () => {
+    const { service, contaPagar, compras } = setup();
+    const GRUPO = '6b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+    contaPagar.findMany.mockResolvedValue([
+      { ...CONTA, compraId: COMPRA_ID, grupoParcelaId: GRUPO },
+      { ...CONTA, id: LANCADOR_ID, compraId: COMPRA_ID, grupoParcelaId: GRUPO },
+    ]);
+    const res = await service.list({
+      page: 1,
+      pageSize: 10,
+      sort: { field: 'dataEmissao', direction: 'asc' },
+      search: undefined,
+      grupoParcelaId: GRUPO,
+    });
+    expect(compras.numerosPorIds).toHaveBeenCalledTimes(1);
+    expect(res.data.map((c) => c.compraNumero)).toEqual([77, 77]);
+    expect(contaPagar.findMany.mock.calls[0][0].where).toMatchObject({ grupoParcelaId: GRUPO });
+    expect(contaPagar.findMany.mock.calls[0][0].orderBy[0]).toEqual({ dataEmissao: 'asc' });
+  });
+
+  it('exportação traz Emissão e Parcela (x/y) antes do Status', () => {
+    const chaves = CONTA_PAGAR_EXPORT_DEFINITIONS.map((c) => c.key);
+    expect(chaves.slice(-3)).toEqual(['dataEmissao', 'parcela', 'status']);
+    const parcela = CONTA_PAGAR_EXPORT_DEFINITIONS.find((c) => c.key === 'parcela');
+    const conta = { numeroParcela: 3, totalParcelas: 12 } as never;
+    expect(parcela?.value(conta)).toBe('3/12');
   });
 });

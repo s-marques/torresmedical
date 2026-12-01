@@ -49,6 +49,18 @@ export function CamposAjusteContaPagar({
 
   return (
     <>
+      <FormField
+        name="dataEmissao"
+        label={t('contasPagar.campos.dataEmissao')}
+        tipo="data"
+        descricao={t('contasPagar.campos.dataEmissaoAjuda')}
+      />
+      <FormField
+        name="numeroParcela"
+        label={t('contasPagar.campos.numeroParcela')}
+        tipo="numero"
+        descricao={t('contasPagar.campos.numeroParcelaAjuda')}
+      />
       <Controller
         control={control}
         name="competencia"

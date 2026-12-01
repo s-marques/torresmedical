@@ -2921,6 +2921,14 @@ model ContaPagar {
   planoContaId       String?                    @map("plano_conta_id") @db.Uuid
   documento          String?
   totalParcelas      Int                        @default(1) @map("total_parcelas")
+  /// Posição da parcela no parcelamento (3 em "3/12"). Nulo: título sem parcelamento informado.
+  numeroParcela      Int?                       @map("numero_parcela")
+  /// Liga as parcelas geradas juntas. Títulos migrados do legado trazem o grupo de lá.
+  grupoParcelaId     String?                    @map("grupo_parcela_id") @db.Uuid
+  /// Data de emissão do título (editável; difere do cadastro em lançamentos retroativos).
+  dataEmissao        DateTime                   @default(dbgenerated("CURRENT_DATE")) @map("data_emissao") @db.Date
+  /// Compra (compras-estoque) que originou o título (sem FK).
+  compraId           String?                    @map("compra_id") @db.Uuid
   status             ContaPagarStatus           @default(PENDENTE)
   aprovacao          ContaPagarAprovacao        @default(LANCADA)
   /// Usuário que lançou (sem FK). Não pode aprovar nem recusar a própria conta.
@@ -2950,6 +2958,8 @@ model ContaPagar {
   @@index([formaPagamentoId])
   @@index([planoContaId])
   @@index([centroCustoId])
+  @@index([grupoParcelaId])
+  @@index([compraId])
   @@index([status])
   @@index([aprovacao])
   @@index([dataVencimento])

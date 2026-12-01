@@ -11,6 +11,7 @@ import { SePermitido } from '@/components/shared/SePermitido';
 import { formatarData, formatarDataHora } from '@/lib/formatar';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import { DetalheContaFinanceira, ItemDetalhe } from '../contas-financeiras/DetalheContaFinanceira';
+import { ParcelasDoGrupo } from '../contas-financeiras/ParcelasDoGrupo';
 import { HistoricoCobrancasTitulo } from '../inadimplencia/HistoricoCobrancasTitulo';
 import { formatarCompetencia } from '../contas-pagar/regras-conta-pagar';
 import { contaComBaixaCancelavel, contaComSaldoEmAberto } from './regras-conta-receber';
@@ -161,7 +162,7 @@ export function DetalheContaReceber({
           </div>
         </div>
       )}
-      <ParcelasDoGrupo conta={conta} />
+      <ParcelasDoGrupoDaConta conta={conta} />
       {conta.profissionalSacadoId && (
         <SePermitido permissao="financeiro.inadimplencia.ver">
           <HistoricoCobrancasTitulo contaReceberId={conta.id} />
@@ -172,45 +173,17 @@ export function DetalheContaReceber({
 }
 
 /** Lista as parcelas geradas juntas com o título (some quando ele não tem grupo ou é o único). */
-function ParcelasDoGrupo({ conta }: Readonly<{ conta: ContaReceber }>) {
-  const { t } = useTranslation();
+function ParcelasDoGrupoDaConta({ conta }: Readonly<{ conta: ContaReceber }>) {
   const grupo = useParcelasDoGrupoContaReceber(conta.grupoParcelaId);
-  const parcelas = grupo.data?.data ?? [];
-  if (parcelas.length < 2) return null;
   return (
-    <div className="mt-4 grid gap-2">
-      <h3 className="text-sm font-medium">{t('contasReceber.detalhe.parcelasDoGrupo')}</h3>
-      <div className="overflow-x-auto rounded-lg border text-sm">
-        <table className="w-full">
-          <thead className="bg-muted/50 text-left">
-            <tr>
-              <th className="px-3 py-2 font-medium">{t('contasReceber.colunas.parcela')}</th>
-              <th className="px-3 py-2 font-medium">
-                {t('contasReceber.detalhe.parcelaVencimento')}
-              </th>
-              <th className="px-3 py-2 font-medium">{t('contasReceber.detalhe.parcelaValor')}</th>
-              <th className="px-3 py-2 font-medium">{t('contasReceber.detalhe.parcelaStatus')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {parcelas.map((parcela) => (
-              <tr
-                key={parcela.id}
-                className={parcela.id === conta.id ? 'border-t bg-muted/30' : 'border-t'}
-              >
-                <td className="px-3 py-2">
-                  {rotuloParcelaContaReceber(parcela) || `#${parcela.numero}`}
-                </td>
-                <td className="px-3 py-2">{formatarData(parcela.dataVencimento)}</td>
-                <td className="px-3 py-2">{formatarMoeda(Number(parcela.valor))}</td>
-                <td className="px-3 py-2">
-                  {CONTA_RECEBER_ROTULO_STATUS_EXIBICAO[statusExibicaoContaReceber(parcela)]}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ParcelasDoGrupo
+      prefixoI18n="contasReceber"
+      contaId={conta.id}
+      parcelas={grupo.data?.data ?? []}
+      rotuloParcela={rotuloParcelaContaReceber}
+      rotuloStatus={(parcela) =>
+        CONTA_RECEBER_ROTULO_STATUS_EXIBICAO[statusExibicaoContaReceber(parcela)]
+      }
+    />
   );
 }
