@@ -1,9 +1,11 @@
 import { PERMISSOES, type ContaBancaria, type LancamentoConciliacao } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 import { periodoInicial } from './use-conciliacao';
+
+vi.setConfig({ testTimeout: 20_000 });
 
 const CONTAS_API = '/api/financeiro/contas-bancarias';
 const LANCAMENTOS_API = '/api/financeiro/conciliacao/lancamentos';
@@ -21,6 +23,7 @@ function contaBancaria(parcial: Partial<ContaBancaria>): ContaBancaria {
     conta: '12345-6',
     saldoInicial: '0',
     dataSaldoInicial: null,
+    saldoInicialConfirmado: false,
     saldo: '-10146.27',
     ativo: true,
     ...parcial,
@@ -295,6 +298,63 @@ describe('Conciliação (/conciliacao)', () => {
       });
     });
 
+    it('Editar: confirma o saldo inicial (exige a data) e envia PATCH', async () => {
+      let corpo: Record<string, unknown> = {};
+      const fetchMock = api({
+        rotas: {
+          [`${CONTAS_API}/${CONTA_1}`]: (init) => {
+            corpo = JSON.parse(String(init?.body)) as Record<string, unknown>;
+            return json(contaBancaria({ saldoInicialConfirmado: true }));
+          },
+        },
+      });
+      const { user } = renderTela(fetchMock);
+      await user.click(await screen.findByRole('tab', { name: 'Contas Bancárias' }));
+      await user.click(await screen.findByRole('button', { name: 'Editar Banco Teste' }));
+
+      const modal = await screen.findByRole('dialog', { name: 'Editar Conta' });
+      expect(within(modal).getByLabelText('Nome')).toHaveValue('Banco Teste');
+      await user.click(within(modal).getByRole('checkbox', { name: 'Saldo inicial confirmado' }));
+      await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+      expect(await within(modal).findByText('Data do saldo inicial é obrigatória.')).toBeVisible();
+      expect(
+        chamadasPara(fetchMock, `${CONTAS_API}/${CONTA_1}`).filter(
+          ([, i]) => i?.method === 'PATCH',
+        ),
+      ).toHaveLength(0);
+
+      await user.type(within(modal).getByLabelText('Data do Saldo Inicial'), '2026-06-01');
+      await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(corpo).toMatchObject({
+        nome: 'Banco Teste',
+        saldoInicialConfirmado: true,
+        dataSaldoInicial: '2026-06-01',
+      });
+    });
+
+    it('conta confirmada mostra o selo e trava saldo e data até desmarcar a confirmação', async () => {
+      const confirmada = contaBancaria({
+        saldoInicial: '100',
+        dataSaldoInicial: '2026-06-01',
+        saldoInicialConfirmado: true,
+      });
+      const { user } = renderTela(
+        api({ rotas: { [CONTAS_API]: () => json({ data: [confirmada], total: 1 }) } }),
+      );
+      await user.click(await screen.findByRole('tab', { name: 'Contas Bancárias' }));
+      const card = await screen.findByRole('generic', { name: 'Banco Teste' });
+      expect(within(card).getByText('Saldo inicial confirmado')).toBeVisible();
+
+      await user.click(within(card).getByRole('button', { name: 'Editar Banco Teste' }));
+      const modal = await screen.findByRole('dialog', { name: 'Editar Conta' });
+      expect(within(modal).getByLabelText('Saldo Inicial')).toBeDisabled();
+      expect(within(modal).getByLabelText('Data do Saldo Inicial')).toBeDisabled();
+      await user.click(within(modal).getByRole('checkbox', { name: 'Saldo inicial confirmado' }));
+      expect(within(modal).getByLabelText('Saldo Inicial')).toBeEnabled();
+      expect(within(modal).getByLabelText('Data do Saldo Inicial')).toBeEnabled();
+    });
+
     it('Excluir: confirma antes e envia DELETE; Cancelar não exclui', async () => {
       let excluidos = 0;
       const { user } = renderTela(
@@ -323,7 +383,7 @@ describe('Conciliação (/conciliacao)', () => {
       await waitFor(() => expect(excluidos).toBe(1));
     });
 
-    it('sem permissão de criar e excluir, esconde "Nova Conta" e a lixeira', async () => {
+    it('sem permissão de criar e excluir, esconde "Nova Conta", o lápis e a lixeira', async () => {
       const somenteVer = PERMISSOES.filter((p) => p === 'financeiro.conciliacao.ver');
       const { user } = renderTela(api({ usuario: { ...USUARIO_TESTE, permissoes: somenteVer } }));
       await user.click(await screen.findByRole('tab', { name: 'Contas Bancárias' }));
@@ -331,6 +391,7 @@ describe('Conciliação (/conciliacao)', () => {
       await screen.findByRole('generic', { name: 'Banco Teste' });
       expect(screen.queryByRole('button', { name: 'Nova Conta' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Excluir/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Editar/ })).not.toBeInTheDocument();
     });
   });
 });

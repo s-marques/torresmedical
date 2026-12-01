@@ -19,6 +19,7 @@ const ENTITY = 'ContaBancaria';
 const PERMISSOES = [
   'financeiro.conciliacao.ver',
   'financeiro.conciliacao.criar',
+  'financeiro.conciliacao.editar',
   'financeiro.conciliacao.excluir',
 ] as const;
 const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
@@ -49,7 +50,12 @@ describe('Conciliação (e2e)', () => {
 
   function criarContaBancaria(
     nome: string,
-    extra: { saldoInicial?: string; deletedAt?: Date } = {},
+    extra: {
+      saldoInicial?: string;
+      dataSaldoInicial?: Date;
+      saldoInicialConfirmado?: boolean;
+      deletedAt?: Date;
+    } = {},
   ) {
     return prisma.contaBancaria.create({ data: { nome, ...extra } });
   }
@@ -179,6 +185,93 @@ describe('Conciliação (e2e)', () => {
     it('POST 403 sem a permissão de criar', async () => {
       const so = await criarUsuarioTeste(app, { permissoes: ['financeiro.conciliacao.ver'] });
       await comUsuario(app, so).post(CONTAS).send({ nome: 'X', tipo: 'CAIXA' }).expect(403);
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+
+    it('PATCH 200 confirma o saldo inicial e audita UPDATE com before/after', async () => {
+      const conta = await criarContaBancaria('Conta Teste', { saldoInicial: '100.00' });
+      const res = await http()
+        .patch(`${CONTAS}/${conta.id}`)
+        .send({
+          nome: 'Conta Teste',
+          tipo: 'CORRENTE',
+          saldoInicial: 100,
+          dataSaldoInicial: '2026-06-01',
+          saldoInicialConfirmado: true,
+        })
+        .expect(200);
+      expect(contaBancariaSchema.parse(res.body)).toMatchObject({
+        saldoInicial: '100',
+        dataSaldoInicial: '2026-06-01',
+        saldoInicialConfirmado: true,
+        saldo: '100',
+      });
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: conta.id,
+        before: { saldoInicialConfirmado: false },
+        after: { saldoInicialConfirmado: true },
+        userId: usuario.id,
+      });
+    });
+
+    it('PATCH 409 com saldo confirmado e saldo inicial alterado; libera ao desmarcar', async () => {
+      const conta = await criarContaBancaria('Conta Teste', {
+        saldoInicial: '100.00',
+        dataSaldoInicial: new Date('2026-06-01'),
+        saldoInicialConfirmado: true,
+      });
+      const corpo = {
+        nome: 'Conta Teste',
+        tipo: 'CORRENTE',
+        saldoInicial: 250,
+        dataSaldoInicial: '2026-06-01',
+        saldoInicialConfirmado: true,
+      };
+      const res = await http().patch(`${CONTAS}/${conta.id}`).send(corpo).expect(409);
+      expect(res.body.code).toBe('CONTA_BANCARIA_SALDO_CONFIRMADO');
+      await expectNoAudit(prisma, { entity: ENTITY });
+      await http()
+        .patch(`${CONTAS}/${conta.id}`)
+        .send({ ...corpo, saldoInicialConfirmado: false })
+        .expect(200);
+      expect(
+        (
+          await prisma.contaBancaria.findUnique({ where: { id: conta.id } })
+        )?.saldoInicial.toString(),
+      ).toBe('250');
+    });
+
+    it('PATCH 400 confirmando sem a data do saldo inicial, sem auditar', async () => {
+      const conta = await criarContaBancaria('Conta Teste');
+      const res = await http()
+        .patch(`${CONTAS}/${conta.id}`)
+        .send({ nome: 'Conta Teste', tipo: 'CORRENTE', saldoInicialConfirmado: true })
+        .expect(400);
+      expect(res.body.details).toEqual([
+        expect.objectContaining({
+          field: 'dataSaldoInicial',
+          message: 'Data do saldo inicial é obrigatória.',
+        }),
+      ]);
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+
+    it('PATCH 404 para conta inexistente ou excluída', async () => {
+      const excluida = await criarContaBancaria('Excluída', { deletedAt: new Date() });
+      const corpo = { nome: 'X', tipo: 'CAIXA' };
+      await http().patch(`${CONTAS}/${INEXISTENTE}`).send(corpo).expect(404);
+      await http().patch(`${CONTAS}/${excluida.id}`).send(corpo).expect(404);
+    });
+
+    it('PATCH 403 sem a permissão de editar', async () => {
+      const conta = await criarContaBancaria('Conta Teste');
+      const so = await criarUsuarioTeste(app, { permissoes: ['financeiro.conciliacao.ver'] });
+      await comUsuario(app, so)
+        .patch(`${CONTAS}/${conta.id}`)
+        .send({ nome: 'X', tipo: 'CAIXA' })
+        .expect(403);
       await expectNoAudit(prisma, { entity: ENTITY });
     });
 

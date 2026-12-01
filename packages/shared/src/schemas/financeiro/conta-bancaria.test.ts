@@ -79,8 +79,8 @@ describe('descricaoContaBancaria', () => {
       contaBancariaInputSchema.parse({ ...base, saldoInicialConfirmado: null })
         .saldoInicialConfirmado,
     ).toBe(false);
-    expect(contaBancariaInputSchema.safeParse({ ...base, saldoInicialConfirmado: 'sim' }).success).toBe(
-      false,
-    );
+    expect(
+      contaBancariaInputSchema.safeParse({ ...base, saldoInicialConfirmado: 'sim' }).success,
+    ).toBe(false);
   });
 });

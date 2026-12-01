@@ -2,6 +2,7 @@ import {
   contaBancariaListaSchema,
   contaBancariaSchema,
   type CreateContaBancariaInput,
+  type UpdateContaBancariaInput,
 } from '@torres/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -51,6 +52,20 @@ export function useCriarContaBancaria() {
     (dados: CreateContaBancariaInput) =>
       apiFetch(URL_CONTAS_BANCARIAS, { method: 'POST', body: dados, schema: contaBancariaSchema }),
     'Conta bancária cadastrada.',
+    true,
+  );
+}
+
+/** Modal "Editar Conta". */
+export function useAtualizarContaBancaria() {
+  return useMutacaoContaBancaria(
+    ({ id, dados }: { id: string; dados: UpdateContaBancariaInput }) =>
+      apiFetch(`${URL_CONTAS_BANCARIAS}/${id}`, {
+        method: 'PATCH',
+        body: dados,
+        schema: contaBancariaSchema,
+      }),
+    'Conta bancária atualizada.',
     true,
   );
 }
