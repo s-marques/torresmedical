@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   compararCodigosConta,
+  naturezaSugerida,
   createPlanoContaSchema,
   listPlanoContasQuerySchema,
   updatePlanoContaSchema,
@@ -24,8 +25,29 @@ describe('createPlanoContaSchema', () => {
       codigo: '6.1',
       tipo: 'despesa',
       nome: 'Teste',
+      natureza: null,
       contaPaiId: null,
     });
+  });
+
+  it('aceita os tipos Custo e Apuração e a natureza, e rejeita natureza inválida', () => {
+    for (const tipo of ['custo', 'apuracao'] as const) {
+      expect(
+        createPlanoContaSchema.parse({ codigo: '5', tipo, nome: 'A', natureza: 'devedora' }),
+      ).toMatchObject({ tipo, natureza: 'devedora' });
+    }
+    expect(
+      createPlanoContaSchema.safeParse({ codigo: '5', tipo: 'custo', nome: 'A', natureza: 'x' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('sugere a natureza pelo tipo, como no legado', () => {
+    expect(naturezaSugerida('receita')).toBe('credora');
+    expect(naturezaSugerida('passivo')).toBe('credora');
+    for (const tipo of ['ativo', 'despesa', 'custo', 'apuracao'] as const) {
+      expect(naturezaSugerida(tipo)).toBe('devedora');
+    }
   });
 
   it('rejeita tipo fora da lista e pai inválido', () => {
@@ -43,6 +65,7 @@ describe('updatePlanoContaSchema', () => {
   it('aceita só o interruptor e rejeita corpo vazio', () => {
     expect(updatePlanoContaSchema.parse({ ativo: false })).toEqual({ ativo: false });
     expect(updatePlanoContaSchema.safeParse({}).success).toBe(false);
+    expect(updatePlanoContaSchema.parse({ natureza: null })).toEqual({ natureza: null });
   });
 });
 

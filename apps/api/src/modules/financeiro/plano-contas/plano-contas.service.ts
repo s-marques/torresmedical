@@ -2,16 +2,19 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   compararCodigosConta,
+  PLANO_CONTA_ROTULO_NATUREZA,
   PLANO_CONTA_ROTULO_TIPO,
   type CreatePlanoContaInput,
   type ExportPlanoContasQuery,
   type ListPlanoContasQuery,
   type PlanoContaExportColumn,
+  type PlanoContaNatureza,
   type PlanoContaTipo,
   type UpdatePlanoContaInput,
 } from '@torres/shared';
 import type {
   PlanoConta,
+  PlanoContaNatureza as PlanoContaNaturezaPrisma,
   PlanoContaTipo as PlanoContaTipoPrisma,
   Prisma,
 } from '../../../generated/prisma/client';
@@ -27,7 +30,18 @@ const TIPO: Readonly<Record<PlanoContaTipo, PlanoContaTipoPrisma>> = {
   despesa: 'DESPESA',
   ativo: 'ATIVO',
   passivo: 'PASSIVO',
+  custo: 'CUSTO',
+  apuracao: 'APURACAO',
 };
+
+const NATUREZA: Readonly<Record<PlanoContaNatureza, PlanoContaNaturezaPrisma>> = {
+  devedora: 'DEVEDORA',
+  credora: 'CREDORA',
+};
+
+function naturezaPrisma(natureza: PlanoContaNatureza | null): PlanoContaNaturezaPrisma | null {
+  return natureza ? NATUREZA[natureza] : null;
+}
 
 const NAO_EXCLUIDAS = { deletedAt: null } as const;
 
@@ -39,6 +53,11 @@ export const PLANO_CONTA_EXPORT_DEFINITIONS: readonly ExportColumn<
   { key: 'codigo', header: 'Código', value: (c) => c.codigo },
   { key: 'nome', header: 'Nome', value: (c) => c.nome, width: 3 },
   { key: 'tipo', header: 'Tipo', value: (c) => PLANO_CONTA_ROTULO_TIPO[c.tipo] },
+  {
+    key: 'natureza',
+    header: 'Natureza',
+    value: (c) => (c.natureza ? PLANO_CONTA_ROTULO_NATUREZA[c.natureza] : ''),
+  },
   { key: 'nivel', header: 'Nível', type: 'number', value: (c) => c.nivel },
   { key: 'ativo', header: 'Ativo', value: (c) => (c.ativo ? 'Sim' : 'Não') },
 ];
@@ -74,6 +93,7 @@ export class PlanoContasService {
         codigo: input.codigo,
         nome: input.nome,
         tipo: TIPO[input.tipo],
+        natureza: naturezaPrisma(input.natureza),
         contaPaiId: pai?.id ?? null,
         nivel: pai ? pai.nivel + 1 : 1,
       },
@@ -83,7 +103,7 @@ export class PlanoContasService {
   /** Também serve ao interruptor Ativar/Desativar da linha (`{ ativo }`): atinge só a própria conta. */
   async update(id: string, input: UpdatePlanoContaInput): Promise<PlanoConta> {
     const atual = await this.findById(id);
-    const { tipo, contaPaiId, ...resto } = input;
+    const { tipo, natureza, contaPaiId, ...resto } = input;
     const mudaPai = contaPaiId !== undefined && contaPaiId !== atual.contaPaiId;
     const pai = mudaPai && contaPaiId ? await this.validarNovoPai(atual, contaPaiId) : null;
     const nivel = mudaPai ? (pai ? pai.nivel + 1 : 1) : atual.nivel;
@@ -93,6 +113,7 @@ export class PlanoContasService {
       data: {
         ...resto,
         tipo: tipo ? TIPO[tipo] : undefined,
+        natureza: natureza === undefined ? undefined : naturezaPrisma(natureza),
         ...(mudaPai ? { contaPaiId: pai?.id ?? null, nivel } : {}),
       },
     });

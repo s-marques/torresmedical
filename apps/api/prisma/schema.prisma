@@ -2618,6 +2618,14 @@ enum PlanoContaTipo {
   DESPESA
   ATIVO
   PASSIVO
+  /// Custos (grupo 5 do legado) e Apuração do resultado (grupo 7): issue #306.
+  CUSTO
+  APURACAO
+}
+
+enum PlanoContaNatureza {
+  DEVEDORA
+  CREDORA
 }
 
 /// Dono: financeiro. Conta contábil em árvore (tela Plano de Contas, `/plano-contas`).
@@ -2640,6 +2648,8 @@ model PlanoConta {
   codigo     String         @unique
   nome       String
   tipo       PlanoContaTipo
+  /// Opcional: o legado tem contas sem natureza.
+  natureza   PlanoContaNatureza?
   /// 1 para raiz; nível do pai + 1 nas demais.
   nivel      Int            @default(1)
   contaPaiId String?        @map("conta_pai_id") @db.Uuid

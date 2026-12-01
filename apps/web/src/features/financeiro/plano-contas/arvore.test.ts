@@ -8,6 +8,7 @@ function conta(id: string, codigo: string, contaPaiId: string | null = null): Pl
     codigo,
     nome: codigo,
     tipo: 'DESPESA',
+    natureza: 'DEVEDORA',
     nivel: codigo.split('.').length,
     contaPaiId,
     ativo: true,
