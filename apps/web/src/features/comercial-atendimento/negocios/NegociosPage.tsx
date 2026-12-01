@@ -84,6 +84,12 @@ const COLUNAS: ColunaGrid<Negocio>[] = [
     celula: (n) => n.origem ?? '-',
   },
   {
+    id: 'indicadoPor',
+    titulo: 'Indicado por',
+    exportavel: true,
+    celula: (n) => n.indicadoPor ?? '-',
+  },
+  {
     id: 'motivoPerda',
     titulo: 'Motivo Perda',
     ordenavel: true,

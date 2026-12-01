@@ -46,6 +46,7 @@ function valoresIniciais(negocio?: Negocio): NegocioTelaFormulario {
     status: negocio?.status ?? 'ABERTO',
     motivoPerdaId: negocio?.motivoPerdaId ?? '',
     observacoes: negocio?.observacoes ?? '',
+    indicadoPor: negocio?.indicadoPor ?? '',
   };
 }
 
@@ -169,6 +170,7 @@ export function ModalNegocioTela({
             />
           )}
         </div>
+        <FormField name="indicadoPor" label="Indicado por" placeholder="Quem indicou" />
         <FormField
           name="observacoes"
           label="Observações"

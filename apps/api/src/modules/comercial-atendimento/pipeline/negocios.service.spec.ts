@@ -29,6 +29,7 @@ function negocio(extra: Partial<Entrada> = {}): Entrada {
     status: 'ABERTO',
     motivoPerdaId: null,
     observacoes: null,
+    indicadoPor: null,
     fechadoEm: null,
     marcoPrimeiroContatoEm: null,
     marcoVisitaEm: null,
@@ -240,5 +241,87 @@ describe('NegociosService (regras)', () => {
     await expect(jaPerdido.service.ganhar(ID)).rejects.toMatchObject({
       response: { code: 'NEGOCIO_FECHADO', message: 'O negócio já foi marcado como perdido.' },
     });
+  });
+
+  it('ganhar grava o marco de contrato só quando estava vazio (paridade com o legado)', async () => {
+    const { service, update } = criar(negocio());
+    await service.ganhar(ID);
+    expect(update.mock.calls[0]?.[0].data).toMatchObject({ marcoContratoEm: expect.any(Date) });
+
+    const jaTinha = criar(negocio({ marcoContratoEm: new Date('2026-01-01') }));
+    await jaTinha.service.ganhar(ID);
+    expect(jaTinha.update.mock.calls[0]?.[0].data).not.toHaveProperty('marcoContratoEm');
+  });
+
+  it('perder não grava o marco de contrato', async () => {
+    const { service, update } = criar(negocio());
+    await service.perder(ID, { motivoPerdaId: 'm' });
+    expect(update.mock.calls[0]?.[0].data).not.toHaveProperty('marcoContratoEm');
+  });
+
+  it('editar pela tela para ganho grava o marco de contrato; reeditar ganho não regrava', async () => {
+    const estagios = { [ESTAGIO]: estagio(ESTAGIO) };
+    const { service, update } = criar(negocio(), estagios);
+    await service.updateDaTela(ID, { titulo: 'A', status: 'GANHO' } as never);
+    expect(update.mock.calls[0]?.[0].data).toMatchObject({ marcoContratoEm: expect.any(Date) });
+
+    const jaTinha = criar(
+      negocio({ status: 'GANHO', marcoContratoEm: new Date('2026-01-01') }),
+      estagios,
+    );
+    await jaTinha.service.updateDaTela(ID, { titulo: 'A', status: 'GANHO' } as never);
+    expect(jaTinha.update.mock.calls[0]?.[0].data).not.toHaveProperty('marcoContratoEm');
+  });
+
+  it('criar grava o primeiro contato mesmo em estágio sem marco e o marco do estágio, se houver', async () => {
+    const create = jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+      ...negocio(),
+      ...data,
+    }));
+    const { service, tx } = criar(negocio(), {
+      [ESTAGIO]: estagio(ESTAGIO, PIPELINE, null),
+      [ESTAGIO_PROPOSTA]: estagio(ESTAGIO_PROPOSTA, PIPELINE, 'PROPOSTA'),
+    });
+    (tx.negocio as Record<string, unknown>).create = create;
+
+    await service.create({ titulo: 'A', estagioId: ESTAGIO } as never);
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({
+      marcoPrimeiroContatoEm: expect.any(Date),
+    });
+    expect(create.mock.calls[0]?.[0].data).not.toHaveProperty('marcoPropostaEm');
+
+    await service.createDaTela({
+      titulo: 'B',
+      estagioId: ESTAGIO_PROPOSTA,
+      status: 'ABERTO',
+    } as never);
+    expect(create.mock.calls[1]?.[0].data).toMatchObject({
+      marcoPrimeiroContatoEm: expect.any(Date),
+      marcoPropostaEm: expect.any(Date),
+    });
+
+    await service.createDaTela({ titulo: 'C', estagioId: ESTAGIO, status: 'GANHO' } as never);
+    expect(create.mock.calls[2]?.[0].data).toMatchObject({
+      marcoContratoEm: expect.any(Date),
+    });
+  });
+
+  it('indicadoPor só é gravado quando informado e vai para o DTO', async () => {
+    const { service, update } = criar(negocio({ indicadoPor: 'Dra. Fulana' }), {
+      [ESTAGIO]: estagio(ESTAGIO),
+    });
+    const dto = await service.update(ID, {
+      titulo: 'A',
+      estagioId: ESTAGIO,
+      indicadoPor: 'Dr. Beltrano',
+    } as never);
+    expect(update.mock.calls[0]?.[0].data).toMatchObject({ indicadoPor: 'Dr. Beltrano' });
+    expect(dto.indicadoPor).toBe('Dr. Beltrano');
+
+    await service.update(ID, { titulo: 'A', estagioId: ESTAGIO } as never);
+    expect(update.mock.calls[1]?.[0].data).not.toHaveProperty('indicadoPor');
+
+    await service.update(ID, { titulo: 'A', estagioId: ESTAGIO, indicadoPor: null } as never);
+    expect(update.mock.calls[2]?.[0].data).toMatchObject({ indicadoPor: null });
   });
 });

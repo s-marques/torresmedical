@@ -3428,6 +3428,8 @@ model Negocio {
   responsavelId          String?             @map("responsavel_id") @db.Uuid
   previsaoFechamento     DateTime?           @map("previsao_fechamento") @db.Date
   origemClienteId        String?             @map("origem_cliente_id") @db.Uuid
+  /// Quem indicou o negócio, em texto livre (legado `negocios.indicado_por`, issue #295).
+  indicadoPor            String?             @map("indicado_por")
   /// Conversa do WhatsApp que gerou o lead (IA de primeiro atendimento, #174).
   conversaWhatsappId     String?             @map("conversa_whatsapp_id") @db.Uuid
   status                 NegocioStatus       @default(ABERTO)

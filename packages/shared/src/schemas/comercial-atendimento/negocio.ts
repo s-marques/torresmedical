@@ -14,6 +14,7 @@ export const NEGOCIO_TITULO_MAX = 200;
 export const NEGOCIO_VALOR_MAX = 999_999_999;
 export const ATIVIDADE_TITULO_MAX = 200;
 export const NEGOCIO_OBSERVACOES_MAX = 2000;
+export const NEGOCIO_INDICADO_POR_MAX = 200;
 
 export const NEGOCIO_STATUS = ['ABERTO', 'GANHO', 'PERDIDO'] as const;
 export type NegocioStatus = (typeof NEGOCIO_STATUS)[number];
@@ -128,6 +129,15 @@ export const negocioInputSchema = z.strictObject({
     })
     .nullish()
     .transform((valor) => (valor === undefined ? undefined : valor || null)),
+  /** Quem indicou o negócio (texto livre, como no legado). Ausente: o valor gravado não muda. */
+  indicadoPor: z
+    .string()
+    .trim()
+    .max(NEGOCIO_INDICADO_POR_MAX, {
+      error: `"Indicado por" deve ter no máximo ${NEGOCIO_INDICADO_POR_MAX} caracteres`,
+    })
+    .nullish()
+    .transform((valor) => (valor === undefined ? undefined : valor || null)),
 });
 export type NegocioInput = z.output<typeof negocioInputSchema>;
 export type NegocioFormulario = z.input<typeof negocioInputSchema>;
@@ -195,6 +205,7 @@ export const NEGOCIO_EXPORT_COLUMNS = [
   'previsaoFechamento',
   'status',
   'origem',
+  'indicadoPor',
   'motivoPerda',
   'responsavel',
 ] as const;
@@ -286,6 +297,7 @@ export const negocioSchema = z.object({
   previsaoFechamento: z.string().nullable(),
   origemClienteId: z.uuid().nullable(),
   origem: z.string().nullable(),
+  indicadoPor: z.string().nullable(),
   status: z.enum(NEGOCIO_STATUS),
   motivoPerdaId: z.uuid().nullable(),
   motivoPerda: z.string().nullable(),

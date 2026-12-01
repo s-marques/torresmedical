@@ -31,6 +31,7 @@ function valoresIniciais(estagioId: string, negocio?: Negocio): NegocioFormulari
     responsavelId: negocio?.responsavelId ?? '',
     previsaoFechamento: negocio?.previsaoFechamento ?? '',
     origemClienteId: negocio?.origemClienteId ?? null,
+    indicadoPor: negocio?.indicadoPor ?? '',
   };
 }
 
@@ -133,6 +134,7 @@ export function ModalNegocio({
             placeholder="Não informado"
           />
         </div>
+        <FormField name="indicadoPor" label="Indicado por" placeholder="Quem indicou" />
       </FormLayout>
     </Modal>
   );

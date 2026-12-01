@@ -41,6 +41,7 @@ export const NEGOCIO_EXPORT_DEFINITIONS: readonly ExportColumn<Negocio, NegocioE
   },
   { key: 'status', header: 'Status', value: (n) => NEGOCIO_STATUS_ROTULO[n.status] },
   { key: 'origem', header: 'Origem', value: (n) => n.origem },
+  { key: 'indicadoPor', header: 'Indicado por', value: (n) => n.indicadoPor, width: 2 },
   { key: 'motivoPerda', header: 'Motivo da perda', value: (n) => n.motivoPerda, width: 2 },
   { key: 'responsavel', header: 'Responsável', value: (n) => n.responsavel, width: 2 },
 ];

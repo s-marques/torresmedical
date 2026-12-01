@@ -67,6 +67,7 @@ function negocio(parcial: Partial<Negocio> = {}): Negocio {
     motivoPerdaId: null,
     motivoPerda: null,
     observacoes: null,
+    indicadoPor: null,
     fechadoEm: null,
     marcos: {},
     proximaAtividade: {
