@@ -107,14 +107,15 @@ const ROTAS_E_PERFIS: readonly (readonly [string, readonly PerfilLegado[]])[] = 
   ['/vendas', [ADM, ASS, COM, CEO]],
 ];
 
+const PERFIS_LEGADO: readonly PerfilLegado[] = [ADM, MED, ASS, COM, CMP, REG, ATE, CEO, MKT];
+
 /** Rotas liberadas por perfil do legado, na ordem alfabética das rotas. */
-export const PAGINAS_PERFIL_LEGADO: Readonly<Record<PerfilLegado, readonly string[]>> =
-  Object.fromEntries(
-    [ADM, MED, ASS, COM, CMP, REG, ATE, CEO, MKT].map((perfil) => [
-      perfil,
-      ROTAS_E_PERFIS.filter(([, perfis]) => perfis.includes(perfil)).map(([rota]) => rota),
-    ]),
-  ) as Record<PerfilLegado, readonly string[]>;
+export const PAGINAS_PERFIL_LEGADO = Object.fromEntries(
+  PERFIS_LEGADO.map((perfil) => [
+    perfil,
+    ROTAS_E_PERFIS.filter(([, perfis]) => perfis.includes(perfil)).map(([rota]) => rota),
+  ]),
+) as unknown as Readonly<Record<PerfilLegado, readonly string[]>>;
 
 export interface EquivalenciaPerfilLegado {
   /** Perfil do novo que o usuário recebe na migração. */
