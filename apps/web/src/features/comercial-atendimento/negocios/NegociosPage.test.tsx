@@ -56,6 +56,7 @@ function negocio(parcial: Partial<Negocio> = {}): Negocio {
     motivoPerdaId: null,
     motivoPerda: null,
     observacoes: 'Ligar na segunda',
+    indicadoPor: 'Dra. Fulana',
     fechadoEm: null,
     marcos: {},
     proximaAtividade: null,
@@ -137,6 +138,7 @@ describe('Negócios (/negocios)', () => {
       'Previsão Fechamento',
       'Status',
       'Origem',
+      'Indicado por',
       'Motivo Perda',
       'Responsável',
       'Ações',
@@ -147,6 +149,7 @@ describe('Negócios (/negocios)', () => {
     expect(linha).toHaveTextContent('31/12/2026');
     expect(linha).toHaveTextContent('Aberto');
     expect(linha).toHaveTextContent('Instagram');
+    expect(linha).toHaveTextContent('Dra. Fulana');
     expect(linha).toHaveTextContent('Bia Responsável');
     expect(screen.getByText('Loja 04').closest('tr')).toHaveTextContent('Perdido');
     expect(screen.getByText('Loja 04').closest('tr')).toHaveTextContent('Preço');
@@ -256,11 +259,17 @@ describe('Negócios (/negocios)', () => {
     await user.click(screen.getByRole('button', { name: 'Novo Negócio' }));
     const modal = await screen.findByRole('dialog', { name: 'Novo Negócio' });
     await user.type(within(modal).getByLabelText(/Título/), 'Novo');
+    await user.type(within(modal).getByLabelText(/Indicado por/), 'Dr. Beltrano');
     await user.type(within(modal).getByLabelText(/Observações/), 'Teste');
     await user.click(within(modal).getByRole('button', { name: 'Criar Negócio' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(corpo).toMatchObject({ titulo: 'Novo', observacoes: 'Teste', status: 'ABERTO' });
+    expect(corpo).toMatchObject({
+      titulo: 'Novo',
+      observacoes: 'Teste',
+      indicadoPor: 'Dr. Beltrano',
+      status: 'ABERTO',
+    });
     expect(
       chamadasPara(fetchMock, API).filter(([, i]) => !i?.method || i.method === 'GET'),
     ).toHaveLength(2);

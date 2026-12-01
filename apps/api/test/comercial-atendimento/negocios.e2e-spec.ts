@@ -385,6 +385,67 @@ describe('Negócios (e2e)', () => {
       expect(reaberto).toMatchObject({ status: 'ABERTO', fechadoEm: null, motivoPerdaId: null });
     });
 
+    it('indicadoPor: grava, lista, busca, mantém quando ausente e limpa com vazio; audita', async () => {
+      const { id, indicadoPor } = await criar({ indicadoPor: '  Dra. Fulana  ' });
+      expect(indicadoPor).toBe('Dra. Fulana');
+
+      const achado = negocioPageSchema.parse(
+        (await http().get(BASE).query({ search: 'fulana' }).expect(200)).body,
+      );
+      expect(achado.data.map((n) => n.indicadoPor)).toEqual(['Dra. Fulana']);
+
+      const mantido = await http()
+        .patch(`${BASE}/${id}`)
+        .send(corpo({ titulo: 'Outro título' }))
+        .expect(200);
+      expect(negocioSchema.parse(mantido.body).indicadoPor).toBe('Dra. Fulana');
+
+      const limpo = await http()
+        .patch(`${BASE}/${id}`)
+        .send(corpo({ indicadoPor: '' }))
+        .expect(200);
+      expect(negocioSchema.parse(limpo.body).indicadoPor).toBeNull();
+      // Duas edições: a última (limpar) tem o valor antigo no before e nulo no after.
+      const edicoes = await prisma.auditLog.findMany({
+        where: { entity: ENTITY, entityId: id, action: 'UPDATE' },
+        orderBy: { occurredAt: 'desc' },
+      });
+      expect(edicoes).toHaveLength(2);
+      expect(edicoes[0]?.before).toMatchObject({ indicadoPor: 'Dra. Fulana' });
+      expect(edicoes[0]?.after).toMatchObject({ indicadoPor: null });
+
+      const longo = await http()
+        .post(BASE)
+        .send(corpo({ indicadoPor: 'x'.repeat(201) }))
+        .expect(400);
+      expect(longo.body.details[0].field).toBe('indicadoPor');
+    });
+
+    it('marcos: criar grava o primeiro contato; virar ganho grava o contrato uma única vez', async () => {
+      const { id } = await criar();
+      const novo = await prisma.negocio.findUniqueOrThrow({ where: { id } });
+      expect(novo.marcoPrimeiroContatoEm).not.toBeNull();
+      expect(novo.marcoContratoEm).toBeNull();
+
+      await http()
+        .patch(`${BASE}/${id}`)
+        .send(corpo({ status: 'GANHO' }))
+        .expect(200);
+      const ganho = await prisma.negocio.findUniqueOrThrow({ where: { id } });
+      expect(ganho.marcoContratoEm).not.toBeNull();
+
+      await http()
+        .patch(`${BASE}/${id}`)
+        .send(corpo({ status: 'ABERTO' }))
+        .expect(200);
+      await http()
+        .patch(`${BASE}/${id}`)
+        .send(corpo({ status: 'GANHO' }))
+        .expect(200);
+      const reganho = await prisma.negocio.findUniqueOrThrow({ where: { id } });
+      expect(reganho.marcoContratoEm).toEqual(ganho.marcoContratoEm);
+    });
+
     it('sem pipeline e estágio mantém o atual; só o pipeline vai para o primeiro estágio dele', async () => {
       const { id } = await criar({ estagioId: proposta });
       const mantido = await http().patch(`${BASE}/${id}`).send({ titulo: 'Novo' }).expect(200);

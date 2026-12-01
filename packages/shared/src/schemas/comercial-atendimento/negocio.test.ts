@@ -185,6 +185,22 @@ describe('negocioTelaInputSchema (tela Negócios)', () => {
   });
 });
 
+describe('indicadoPor', () => {
+  it('apara, aceita vazio como nulo e mantém ausente como indefinido', () => {
+    expect(
+      negocioTelaInputSchema.parse({ titulo: 'A', indicadoPor: '  Dra. X ' }).indicadoPor,
+    ).toBe('Dra. X');
+    expect(negocioTelaInputSchema.parse({ titulo: 'A', indicadoPor: '  ' }).indicadoPor).toBeNull();
+    expect(negocioTelaInputSchema.parse({ titulo: 'A' }).indicadoPor).toBeUndefined();
+  });
+
+  it('limita o tamanho', () => {
+    expect(
+      negocioTelaInputSchema.safeParse({ titulo: 'A', indicadoPor: 'x'.repeat(201) }).success,
+    ).toBe(false);
+  });
+});
+
 describe('listNegociosQuerySchema', () => {
   it('padrão: página 1, 10 por página, ordenado por título', () => {
     expect(listNegociosQuerySchema.parse({})).toMatchObject({

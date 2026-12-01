@@ -19,6 +19,7 @@ function linha(titulo: string, extra: Partial<NegocioCompleto> = {}): NegocioCom
     status: 'ABERTO',
     motivoPerdaId: null,
     observacoes: null,
+    indicadoPor: null,
     fechadoEm: null,
     marcoPrimeiroContatoEm: null,
     marcoVisitaEm: null,

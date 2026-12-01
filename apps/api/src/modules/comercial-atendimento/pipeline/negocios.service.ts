@@ -127,6 +127,7 @@ export function toNegocio(n: NegocioCompleto, nomes: Nomes, agora = new Date()):
     previsaoFechamento: deData(n.previsaoFechamento),
     origemClienteId: n.origemClienteId,
     origem: n.origemCliente?.nome ?? null,
+    indicadoPor: n.indicadoPor,
     status: n.status,
     motivoPerdaId: n.motivoPerdaId,
     motivoPerda: n.motivoPerda?.nome ?? null,
@@ -220,7 +221,7 @@ export class NegociosService {
         ...this.dados(input),
         pipelineId: estagio.pipelineId,
         estagioId: estagio.id,
-        ...this.marcoAoEntrar(estagio, null, agora),
+        ...this.marcoAoCriar(estagio, agora),
       },
       include: INCLUDE,
     });
@@ -238,7 +239,8 @@ export class NegociosService {
         pipelineId: estagio.pipelineId,
         estagioId: estagio.id,
         ...(await this.dadosStatus(input, null, agora)),
-        ...this.marcoAoEntrar(estagio, null, agora),
+        ...this.marcoAoCriar(estagio, agora),
+        ...this.marcoContratoAoGanhar(input.status, null, agora),
       },
       include: INCLUDE,
     });
@@ -260,6 +262,7 @@ export class NegociosService {
         estagioId: estagio.id,
         ...(await this.dadosStatus(input, atual, agora)),
         ...this.marcoAoEntrar(estagio, atual, agora),
+        ...this.marcoContratoAoGanhar(input.status, atual, agora),
       },
       include: INCLUDE,
     });
@@ -357,10 +360,16 @@ export class NegociosService {
 
   /** "Ganho": sai do quadro e entra no total de ganhos. */
   async ganhar(id: string): Promise<Negocio> {
-    await this.buscarAberto(id);
+    const atual = await this.buscarAberto(id);
+    const agora = new Date();
     const ganho = await this.txHost.tx.negocio.update({
       where: { id },
-      data: { status: 'GANHO', fechadoEm: new Date(), motivoPerdaId: null },
+      data: {
+        status: 'GANHO',
+        fechadoEm: agora,
+        motivoPerdaId: null,
+        ...this.marcoContratoAoGanhar('GANHO', atual, agora),
+      },
       include: INCLUDE,
     });
     return this.toDto(ganho);
@@ -433,6 +442,26 @@ export class NegociosService {
     return estagio;
   }
 
+  /**
+   * Paridade com a trigger do legado (`trg_negocios_datas_funil`): todo negócio novo grava o
+   * primeiro contato, e o marco do estágio inicial, se houver, entra junto.
+   */
+  private marcoAoCriar(
+    estagio: EstagioPipeline,
+    agora: Date,
+  ): Partial<Record<(typeof COLUNA_MARCO)[MarcoEstagio], Date>> {
+    return { marcoPrimeiroContatoEm: agora, ...this.marcoAoEntrar(estagio, null, agora) };
+  }
+
+  /** Ao virar ganho, grava o marco de contrato se estiver vazio (trigger do legado). */
+  private marcoContratoAoGanhar(
+    status: NegocioTelaInput['status'],
+    atual: NegocioCompleto | null,
+    agora: Date,
+  ): { marcoContratoEm?: Date } {
+    return status === 'GANHO' && !atual?.marcoContratoEm ? { marcoContratoEm: agora } : {};
+  }
+
   /** Grava a data do marco na primeira entrada num estágio com marco. */
   private marcoAoEntrar(
     estagio: EstagioPipeline,
@@ -454,6 +483,7 @@ export class NegociosService {
       previsaoFechamento: paraData(input.previsaoFechamento),
       origemClienteId: input.origemClienteId,
       ...(input.observacoes === undefined ? {} : { observacoes: input.observacoes }),
+      ...(input.indicadoPor === undefined ? {} : { indicadoPor: input.indicadoPor }),
     };
   }
 
@@ -497,6 +527,7 @@ export class NegociosService {
     return {
       OR: [
         { titulo: { contains: search, mode: 'insensitive' } },
+        { indicadoPor: { contains: search, mode: 'insensitive' } },
         ...(pacientes.length > 0
           ? [{ contatoTipo: 'PACIENTE' as const, contatoId: { in: pacientes } }]
           : []),
