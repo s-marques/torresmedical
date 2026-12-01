@@ -52,6 +52,9 @@ function conta(parcial: Partial<ContaReceber>): ContaReceber {
     planoContaNome: null,
     documento: null,
     totalParcelas: 1,
+    numeroParcela: null,
+    grupoParcelaId: null,
+    dataEmissao: '2026-10-14',
     status: 'PENDENTE',
     contaBancariaId: null,
     contaBancariaNome: null,
@@ -103,6 +106,10 @@ const BAIXAS: ContaReceberBaixa[] = [
     contaReceberId: ID_PARCIAL,
     dataRecebimento: '2026-11-05',
     valorRecebido: '500',
+    juros: '0.00',
+    desconto: '25.00',
+    usuarioId: null,
+    usuarioNome: 'Usuária Teste',
     formaPagamentoId: null,
     formaPagamentoNome: 'PIX',
     contaBancariaId: null,
@@ -249,6 +256,29 @@ describe('Contas a Receber: contrato, profissional, baixa parcial e renegociaç�
     expect(corpo).toMatchObject({ valorRecebido: 400, dataRecebimento: '2026-12-05' });
   });
 
+  it('Baixar: juros e desconto entram no envio e mostram quanto abate do título', async () => {
+    let corpo: Corpo = {};
+    const fetchMock = api({
+      [`${API}/${ID_PARCIAL}/baixar`]: (init) => {
+        corpo = corpoDe(init);
+        return json(conta({ ...PARCIAL, status: 'RECEBIDO', saldo: '0.00' }));
+      },
+    });
+    const { user } = renderTela(fetchMock);
+
+    await abrirMenu(user, 'Aluguel Sala 7');
+    await user.click(await screen.findByRole('menuitem', { name: 'Baixar' }));
+    const modal = await screen.findByRole('dialog', { name: 'Baixar Conta a Receber' });
+    expect(within(modal).getByText('Abate do título: R$ 1.000,00')).toBeVisible();
+
+    await user.type(within(modal).getByLabelText(/Juros/), '4000');
+    expect(await within(modal).findByText('Abate do título: R$ 960,00')).toBeVisible();
+    await user.click(within(modal).getByRole('button', { name: 'Confirmar Baixa' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({ valorRecebido: 1000, juros: 40, desconto: 0 });
+  });
+
   it('Baixar: valor zerado mostra o erro e não envia', async () => {
     const fetchMock = api();
     const { user } = renderTela(fetchMock);
@@ -364,6 +394,22 @@ describe('Contas a Receber: contrato, profissional, baixa parcial e renegociaç�
     expect(await within(modal).findByRole('alert')).toHaveTextContent(
       'Faltam R$ 300,00 para fechar o saldo em aberto.',
     );
+  });
+
+  it('Detalhe: mostra emissão, parcela, juros, desconto e quem registrou a baixa', async () => {
+    const parcela = conta({
+      ...PARCIAL,
+      numeroParcela: 3,
+      totalParcelas: 12,
+      dataEmissao: '2026-06-25',
+    });
+    const { user } = renderTela(api({ [API]: () => pagina([parcela]) }));
+    await user.click(await screen.findByText('Aluguel Sala 7'));
+    const detalhe = await screen.findByRole('dialog');
+    expect(within(detalhe).getByText('25/06/2026')).toBeVisible();
+    expect(within(detalhe).getByText('3/12')).toBeVisible();
+    expect(await within(detalhe).findByText('Usuária Teste')).toBeVisible();
+    expect(within(detalhe).getByText('R$ 25,00')).toBeVisible();
   });
 
   it('Detalhe: mostra profissional, contrato, competência, saldo, renegociação e o histórico de baixas', async () => {

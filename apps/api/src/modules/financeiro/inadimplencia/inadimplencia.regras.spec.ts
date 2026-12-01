@@ -54,12 +54,19 @@ describe('marcos da régua', () => {
 describe('saldo em aberto', () => {
   it('desconta as baixas parciais', () => {
     expect(
-      saldoEmAberto(d('1000.00'), [{ valorRecebido: d('250.50') }, { valorRecebido: d('100') }]),
+      saldoEmAberto(d('1000.00'), [
+        { valorRecebido: d('250.50'), juros: d('0'), desconto: d('0') },
+        { valorRecebido: d('100'), juros: d('0'), desconto: d('0') },
+      ]),
     ).toEqual(d('649.5'));
   });
 
   it('nunca fica negativo', () => {
-    expect(saldoEmAberto(d('100'), [{ valorRecebido: d('130') }]).toString()).toBe('0');
+    expect(
+      saldoEmAberto(d('100'), [
+        { valorRecebido: d('130'), juros: d('0'), desconto: d('0') },
+      ]).toString(),
+    ).toBe('0');
   });
 });
 
@@ -95,5 +102,26 @@ describe('aging', () => {
     const vencidos = [titulo('1', '2026-11-20', '10.10'), titulo('2', '2026-08-01', '20.20')];
     const faixas = Object.values(agruparPorFaixa(vencidos, HOJE));
     expect(faixas.reduce((t, f) => t.add(f.valor), d('0'))).toEqual(somar(vencidos).valor);
+  });
+});
+
+describe('saldo em aberto com juros e desconto (#307)', () => {
+  it('os juros não abatem o título e o desconto o quita', () => {
+    const zero = d('0');
+    expect(
+      saldoEmAberto(d('1160'), [
+        { valorRecebido: d('1200'), juros: d('40'), desconto: zero },
+      ]).toString(),
+    ).toBe('0');
+    expect(
+      saldoEmAberto(d('1000'), [
+        { valorRecebido: d('970'), juros: zero, desconto: d('30') },
+      ]).toString(),
+    ).toBe('0');
+    expect(
+      saldoEmAberto(d('1000'), [
+        { valorRecebido: d('500'), juros: d('10'), desconto: zero },
+      ]).toString(),
+    ).toBe('510');
   });
 });

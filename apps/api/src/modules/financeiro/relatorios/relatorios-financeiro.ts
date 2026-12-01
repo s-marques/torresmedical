@@ -23,6 +23,7 @@ import {
 } from '../../gestao-profissionais/salas/competencia-cobranca';
 import { ContratosSalaService } from '../../gestao-profissionais/salas/contratos-sala.service';
 import { DO_TORRES, NAO_EXCLUIDAS } from '../conta-financeira';
+import { valorQuitado } from '../contas-receber/valor-quitado';
 import { hojeNaClinica } from '../inadimplencia/inadimplencia.service';
 import {
   diasEmAtraso,
@@ -389,7 +390,10 @@ export class RelatoriosFinanceiro implements ProvedorRelatorios {
       include: {
         paciente: { select: { nome: true } },
         profissionalSacado: { select: { nome: true } },
-        baixas: { where: NAO_EXCLUIDAS, select: { valorRecebido: true } },
+        baixas: {
+          where: NAO_EXCLUIDAS,
+          select: { valorRecebido: true, juros: true, desconto: true },
+        },
       },
     });
     return contas
@@ -651,11 +655,15 @@ export class RelatoriosFinanceiro implements ProvedorRelatorios {
       include: {
         paciente: { select: { nome: true } },
         profissionalSacado: { select: { nome: true } },
-        baixas: { where: NAO_EXCLUIDAS, select: { valorRecebido: true } },
+        baixas: {
+          where: NAO_EXCLUIDAS,
+          select: { valorRecebido: true, juros: true, desconto: true },
+        },
       },
     });
     return contas.map((c) => {
       const recebido = c.baixas.reduce((soma, b) => soma + num(b.valorRecebido), 0);
+      const quitado = c.baixas.reduce((soma, b) => soma + num(valorQuitado(b)), 0);
       const encerrada = c.status === 'CANCELADO' || c.status === 'RENEGOCIADO';
       return {
         numero: c.numero,
@@ -664,7 +672,7 @@ export class RelatoriosFinanceiro implements ProvedorRelatorios {
         vencimento: c.dataVencimento,
         valor: num(c.valor),
         recebido: arredondar(recebido),
-        saldo: encerrada ? 0 : arredondar(Math.max(num(c.valor) - recebido, 0)),
+        saldo: encerrada ? 0 : arredondar(Math.max(num(c.valor) - quitado, 0)),
         status: rotuloStatus(c.status),
       };
     });

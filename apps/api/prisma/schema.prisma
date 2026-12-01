@@ -131,6 +131,7 @@ model Usuario {
   mensagensWhatsapp MensagemWhatsapp[]
   canaisWhatsapp    CanalWhatsappUsuario[]
   profissionais     UsuarioProfissional[]
+  baixasReceber     ContaReceberBaixa[]
   preferencias      PreferenciaUsuario?
   conversasAssistente ConversaAssistente[]
 
@@ -2711,6 +2712,12 @@ model ContaReceber {
   competencia      String?            @db.VarChar(7)
   documento        String?
   totalParcelas    Int                @default(1) @map("total_parcelas")
+  /// Posição da parcela no parcelamento (3 em "3/12"). Nulo: título sem parcelamento informado.
+  numeroParcela    Int?               @map("numero_parcela")
+  /// Liga as parcelas geradas juntas (renegociação). Títulos migrados do legado ficam sem grupo.
+  grupoParcelaId   String?            @map("grupo_parcela_id") @db.Uuid
+  /// Data de emissão do título (editável; difere do cadastro em lançamentos retroativos).
+  dataEmissao      DateTime           @default(dbgenerated("CURRENT_DATE")) @map("data_emissao") @db.Date
   status           ContaReceberStatus @default(PENDENTE)
   /// Conta bancária e data do recebimento (status RECEBIDO), usadas pela Conciliação (#46).
   contaBancariaId  String?            @map("conta_bancaria_id") @db.Uuid
@@ -2744,6 +2751,7 @@ model ContaReceber {
   @@index([dataVencimento])
   @@index([contaBancariaId])
   @@index([dataRecebimento])
+  @@index([grupoParcelaId])
   @@map("contas_receber")
 }
 
@@ -2753,14 +2761,20 @@ model ContaReceberBaixa {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   contaReceberId   String    @map("conta_receber_id") @db.Uuid
   dataRecebimento  DateTime  @map("data_recebimento") @db.Date
+  /// Dinheiro que entrou. O que abate o título é `valorRecebido - juros + desconto`.
   valorRecebido    Decimal   @map("valor_recebido") @db.Decimal(12, 2)
+  juros            Decimal   @default(0) @db.Decimal(12, 2)
+  desconto         Decimal   @default(0) @db.Decimal(12, 2)
   formaPagamentoId String?   @map("forma_pagamento_id") @db.Uuid
   contaBancariaId  String?   @map("conta_bancaria_id") @db.Uuid
+  /// Usuário que deu a baixa (nulo nas baixas migradas sem usuário correspondente).
+  usuarioId        String?   @map("usuario_id") @db.Uuid
   documento        String?
   observacoes      String?
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
 
+  usuario        Usuario?        @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   contaReceber   ContaReceber    @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
   formaPagamento FormaPagamento? @relation(fields: [formaPagamentoId], references: [id], onDelete: Restrict)
   contaBancaria  ContaBancaria?  @relation(fields: [contaBancariaId], references: [id], onDelete: Restrict)
@@ -2768,6 +2782,7 @@ model ContaReceberBaixa {
   @@index([contaReceberId])
   @@index([dataRecebimento])
   @@index([contaBancariaId])
+  @@index([usuarioId])
   @@map("contas_receber_baixas")
 }
 

@@ -1,5 +1,6 @@
 import { DIAS_DO_MARCO, faixaDoAtraso, type FaixaAging, type MarcoCobranca } from '@torres/shared';
 import { Prisma } from '../../../generated/prisma/client';
+import { valorQuitado } from '../contas-receber/valor-quitado';
 
 const ZERO = new Prisma.Decimal(0);
 const MS_POR_DIA = 86_400_000;
@@ -29,12 +30,12 @@ export function marcoDoTitulo(vencimento: string, hoje: string): MarcoCobranca |
   return (achado?.[0] as MarcoCobranca | undefined) ?? null;
 }
 
-/** Saldo em aberto: valor menos as baixas, nunca negativo. */
+/** Saldo em aberto: valor menos o que as baixas abatem (sem juros, com desconto), nunca negativo. */
 export function saldoEmAberto(
   valor: Prisma.Decimal,
-  baixas: readonly { valorRecebido: Prisma.Decimal }[],
+  baixas: readonly Parameters<typeof valorQuitado>[0][],
 ): Prisma.Decimal {
-  const recebido = baixas.reduce((total, b) => total.add(b.valorRecebido), ZERO);
+  const recebido = baixas.reduce((total, b) => total.add(valorQuitado(b)), ZERO);
   return Prisma.Decimal.max(valor.sub(recebido), ZERO);
 }
 

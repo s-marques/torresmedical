@@ -1,5 +1,6 @@
 import {
   contaReceberBaixaSchema,
+  contaReceberPageSchema,
   contaReceberSchema,
   type CancelarSemReagendamentoInput,
   type BaixarContaReceberInput,
@@ -103,5 +104,18 @@ export function useBaixasContaReceber(id: string | undefined) {
         signal,
       }),
     enabled: Boolean(id),
+  });
+}
+
+/** Parcelas geradas juntas com a conta (renegociação), em ordem de parcela. */
+export function useParcelasDoGrupoContaReceber(grupoParcelaId: string | null) {
+  return useQuery({
+    queryKey: ['contas-receber', 'grupo', grupoParcelaId],
+    queryFn: ({ signal }) =>
+      apiFetch(
+        `${URL_CONTAS_RECEBER}?grupoParcelaId=${grupoParcelaId}&pageSize=100&sort=dataVencimento:asc`,
+        { schema: contaReceberPageSchema, signal },
+      ),
+    enabled: Boolean(grupoParcelaId),
   });
 }

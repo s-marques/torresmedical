@@ -21,6 +21,7 @@ function valoresIniciais(conta?: ContaReceber): ContaReceberFormulario {
     pacienteId: conta?.pacienteId ?? null,
     profissionalSacadoId: conta?.profissionalSacadoId ?? null,
     competencia: conta?.competencia ?? '',
+    dataEmissao: conta?.dataEmissao ?? '',
     // Parcial é calculado pelas baixas: no modal a conta aparece como A vencer e a API recalcula.
     status:
       conta?.status === 'RECEBIDO' || conta?.status === 'CANCELADO' ? conta.status : 'PENDENTE',
@@ -128,6 +129,12 @@ export function ModalContaReceber({ conta, onFechar }: Readonly<ModalContaRecebe
       aposStatus={
         <>
           <CamposRecebimento />
+          <FormField
+            name="dataEmissao"
+            label={t('contasReceber.campos.dataEmissao')}
+            tipo="data"
+            descricao={t('contasReceber.campos.dataEmissaoAjuda')}
+          />
           <CampoCompetencia />
         </>
       }

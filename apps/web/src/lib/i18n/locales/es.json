@@ -2183,14 +2183,18 @@
   "contasReceber": {
     "colunas": {
       "contrato": "Contrato",
-      "saldo": "Saldo"
+      "saldo": "Saldo",
+      "parcela": "Cuota",
+      "emissao": "Emisión"
     },
     "campos": {
       "competencia": "Competencia",
       "competenciaAjuda": "Vacía: el mes del vencimiento.",
       "profissional": "Profesional (arrendatario)",
       "profissionalPlaceholder": "Buscar profesional...",
-      "sacadoAjuda": "Para cobros de contrato de sala. Use el cliente o el profesional, no los dos."
+      "sacadoAjuda": "Para cobros de contrato de sala. Use el cliente o el profesional, no los dos.",
+      "dataEmissao": "Fecha de emisión",
+      "dataEmissaoAjuda": "Vacía: la fecha de hoy."
     },
     "acoes": {
       "baixar": "Registrar cobro",
@@ -2218,7 +2222,12 @@
       "contaBancaria": "Cuenta Bancaria",
       "selecione": "Seleccione",
       "documento": "Documento / Nº Comprobante",
-      "observacoes": "Observaciones"
+      "observacoes": "Observaciones",
+      "juros": "Intereses",
+      "desconto": "Descuento",
+      "abate": "Abona el título: {{valor}}",
+      "jurosAjuda": "Cobrados de más, no abonan el título.",
+      "descontoAjuda": "Concedido: el título se salda con este valor menos."
     },
     "renegociar": {
       "titulo": "Renegociar Cuenta por Cobrar",
@@ -2247,7 +2256,16 @@
       "baixaValor": "Valor Cobrado",
       "baixaForma": "Forma de Pago",
       "baixaConta": "Cuenta Bancaria",
-      "baixaRegistrada": "Registrado el"
+      "baixaRegistrada": "Registrado el",
+      "parcela": "Cuota",
+      "emissao": "Emisión",
+      "parcelasDoGrupo": "Cuotas del mismo plan",
+      "baixaJuros": "Intereses",
+      "baixaDesconto": "Descuento",
+      "baixaUsuario": "Registrada por",
+      "parcelaVencimento": "Vencimiento",
+      "parcelaValor": "Valor",
+      "parcelaStatus": "Estado"
     }
   },
   "contasPagar": {

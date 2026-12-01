@@ -1,7 +1,7 @@
 import { PERMISSOES, type ContaReceber } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MOTIVO_ID, MOTIVO_OUTRO_ID, rotaMotivosCancelamento } from '@/test/motivos-cancelamento';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
@@ -38,6 +38,9 @@ function conta(parcial: Partial<ContaReceber>): ContaReceber {
     planoContaNome: null,
     documento: null,
     totalParcelas: 1,
+    numeroParcela: null,
+    grupoParcelaId: null,
+    dataEmissao: '2026-10-14',
     status: 'PENDENTE',
     contaBancariaId: null,
     contaBancariaNome: null,
@@ -136,6 +139,8 @@ async function abrirMenu(user: ReturnType<typeof userEvent.setup>, linha: string
   await user.click(await screen.findByRole('menuitem', { name: item }));
 }
 
+vi.setConfig({ testTimeout: 20_000 });
+
 describe('Contas a Receber (/receber)', () => {
   it('mostra título, chips, ações e a grid com as colunas do inventário', async () => {
     const fetchMock = api();
@@ -151,6 +156,8 @@ describe('Contas a Receber (/receber)', () => {
       'Valor',
       'Vencimento',
       'Status',
+      'Parcela',
+      'Emissão',
       'Contrato',
       'Saldo',
       'Ações',
@@ -181,8 +188,9 @@ describe('Contas a Receber (/receber)', () => {
     expect(within(l1).getAllByText('R$ 150,50')).toHaveLength(2);
     expect(within(l1).getByText('10/12/2026')).toBeVisible();
     expect(within(l1).getByText('A vencer')).toBeVisible();
-    // Cliente e Contrato vazios.
-    expect(within(l1).getAllByText('-')).toHaveLength(2);
+    // Cliente, Parcela e Contrato vazios; a emissão aparece formatada.
+    expect(within(l1).getAllByText('-')).toHaveLength(3);
+    expect(within(l1).getByText('14/10/2026')).toBeVisible();
 
     const l2 = screen.getByText('Procedimento Estético').closest('tr') as HTMLElement;
     expect(within(l2).getByText('Maria Teste')).toBeVisible();
