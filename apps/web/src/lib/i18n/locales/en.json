@@ -1869,6 +1869,17 @@
         "canalObrigatorio": "Tell where the consent was given.",
         "edicao": "To record or revoke a consent, open the patient details."
       }
+    },
+    "responsavel": {
+      "titulo": "Legal guardian",
+      "nome": "Guardian name",
+      "parentesco": "Relationship",
+      "parentescoDica": "E.g., Mother, Father, Guardian",
+      "celular": "Guardian mobile phone"
+    },
+    "avisoDocumento": {
+      "cpf": "This CPF fails the check-digit validation. Confirm it with the patient; the record can still be saved.",
+      "cnpj": "This CNPJ fails the check-digit validation. Confirm the number; the record can still be saved."
     }
   },
   "pacienteDuplicidade": {

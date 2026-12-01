@@ -1869,6 +1869,17 @@
         "canalObrigatorio": "Indique dónde se dio el consentimiento.",
         "edicao": "Para registrar o revocar un consentimiento, abra el detalle del paciente."
       }
+    },
+    "responsavel": {
+      "titulo": "Responsable legal",
+      "nome": "Nombre del responsable",
+      "parentesco": "Parentesco",
+      "parentescoDica": "Ej.: Madre, Padre, Tutor",
+      "celular": "Celular del responsable"
+    },
+    "avisoDocumento": {
+      "cpf": "Este CPF no pasa la validación del dígito verificador. Confírmelo con el paciente; el registro puede guardarse así.",
+      "cnpj": "Este CNPJ no pasa la validación del dígito verificador. Confirme el número; el registro puede guardarse así."
     }
   },
   "pacienteDuplicidade": {

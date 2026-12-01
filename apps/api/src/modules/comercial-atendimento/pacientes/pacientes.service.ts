@@ -2,6 +2,8 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   PACIENTE_TIPO_ROTULOS,
+  cnpjValido,
+  cpfValido,
   type CreatePacienteInput,
   type ExportPacientesQuery,
   type ListPacientesQuery,
@@ -16,7 +18,7 @@ import {
 import type { Paciente, Prisma } from '../../../generated/prisma/client';
 import { EscopoDadosService } from '../../../common/auth/escopo-dados.service';
 import { isUuid } from '../../../common/auth/tokens';
-import { BusinessException } from '../../../common/errors/api.exception';
+import { BusinessException, ValidationException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { ExportService, selectColumns } from '../../../common/export/export.service';
 import type { ExportColumn, ExportFile } from '../../../common/export/export.types';
@@ -215,6 +217,7 @@ export class PacientesService extends EntidadeLookupService<
   async update(id: string, input: UpdatePacienteInput): Promise<PacienteDto> {
     const atual = await this.findById(id);
     await this.vinculados.garantir(id);
+    this.validarDocumentoAlterado(input, atual);
     await this.validar(input, id);
     if (input.profissionalVinculoId !== atual.profissionalVinculoId) {
       this.garantirVinculoNoEscopo(input.profissionalVinculoId);
@@ -484,6 +487,23 @@ export class PacientesService extends EntidadeLookupService<
         ? new Date(`${input.dataNascimento}T00:00:00.000Z`)
         : null,
     };
+  }
+
+  /**
+   * O `PATCH` não confere o dígito verificador no schema: o cadastro migrado do legado pode ter
+   * CPF inválido e precisa continuar editável (#292). Só um documento novo (ou o mesmo documento
+   * num tipo diferente) passa pela conferência de cadastro.
+   */
+  private validarDocumentoAlterado(
+    input: UpdatePacienteInput,
+    atual: Pick<Paciente, 'documento' | 'tipo'>,
+  ): void {
+    if (!input.documento) return;
+    if (input.documento === atual.documento && input.tipo === atual.tipo) return;
+    const pf = input.tipo === 'PF';
+    if (pf ? cpfValido(input.documento) : cnpjValido(input.documento)) return;
+    const mensagem = pf ? 'CPF inválido' : 'CNPJ inválido';
+    throw new ValidationException([{ field: 'documento', message: mensagem }]);
   }
 
   /** Regras que dependem do banco: documento único e origem existente e ativa. */

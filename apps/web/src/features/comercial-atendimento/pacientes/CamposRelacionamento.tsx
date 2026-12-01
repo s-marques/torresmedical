@@ -47,7 +47,7 @@ export function CamposRelacionamento() {
       <FormField
         name="whatsapp"
         label={t('pacientes.relacionamento.whatsapp')}
-        tipo="telefone"
+        tipo="telefone-ddi"
         descricao={t('pacientes.relacionamento.whatsappDica')}
         className="sm:col-span-2"
       />

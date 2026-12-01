@@ -1,4 +1,10 @@
-import { PACIENTE_SEXO_ROTULOS, PACIENTE_TIPO_ROTULOS, type PacienteResumo } from '@torres/shared';
+import {
+  PACIENTE_SEXO_ROTULOS,
+  PACIENTE_TIPO_ROTULOS,
+  cnpjValido,
+  cpfValido,
+  type PacienteResumo,
+} from '@torres/shared';
 import { HistoryIcon, PencilIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -70,6 +76,11 @@ export function DetalhePaciente({
         <Item rotulo="Email">{p.email}</Item>
         <Item rotulo={pf ? 'CPF' : 'CNPJ'}>
           {p.documento && formatarMascara(pf ? 'cpf' : 'cnpj', p.documento)}
+          {p.documento && !(pf ? cpfValido(p.documento) : cnpjValido(p.documento)) && (
+            <span className="block text-xs font-normal text-amber-700 dark:text-amber-400">
+              {t(pf ? 'pacientes.avisoDocumento.cpf' : 'pacientes.avisoDocumento.cnpj')}
+            </span>
+          )}
         </Item>
         {pf ? <Item rotulo="RG">{p.rg}</Item> : <Item rotulo="Razão Social">{p.razaoSocial}</Item>}
         <Item rotulo="Telefone">{p.telefone && formatarMascara('telefone', p.telefone)}</Item>
@@ -81,6 +92,15 @@ export function DetalhePaciente({
           <Item rotulo="Sexo">{p.sexo && PACIENTE_SEXO_ROTULOS[p.sexo]}</Item>
         ) : (
           <Item rotulo="Representante Legal">{p.representanteNome}</Item>
+        )}
+        {pf && p.menorIdade && (
+          <>
+            <Item rotulo={t('pacientes.responsavel.nome')}>{p.responsavelNome}</Item>
+            <Item rotulo={t('pacientes.responsavel.parentesco')}>{p.responsavelParentesco}</Item>
+            <Item rotulo={t('pacientes.responsavel.celular')}>
+              {p.responsavelCelular && formatarMascara('telefone-ddi', p.responsavelCelular)}
+            </Item>
+          </>
         )}
         <Item rotulo="Profissão">{p.profissao}</Item>
         <Item rotulo="Origem">{p.origemNome}</Item>

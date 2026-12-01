@@ -439,6 +439,68 @@ describe('PacientesService', () => {
     });
   });
 
+  describe('documento do cadastro migrado (issue #292)', () => {
+    const agora = new Date('2026-10-20T12:00:00Z');
+    const migrado = {
+      ...PACIENTE,
+      tipo: 'PF',
+      documento: '11111111111',
+      createdAt: agora,
+      updatedAt: agora,
+      origemCliente: null,
+    };
+
+    /** O fake devolve o próprio registro em toda busca: a de documento duplicado precisa vir vazia. */
+    function setupMigrado() {
+      const contexto = setup([migrado as never]);
+      contexto.delegate.findFirst
+        .mockResolvedValueOnce(migrado)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(migrado);
+      return contexto;
+    }
+
+    it('update: mantém o CPF inválido já gravado sem conferir o dígito verificador', async () => {
+      const { service, delegate } = setupMigrado();
+
+      await service.update(PACIENTE.id, {
+        nome: 'Ana Teste',
+        tipo: 'PF',
+        documento: '11111111111',
+      } as never);
+
+      expect(delegate.update).toHaveBeenCalled();
+    });
+
+    it('update: documento novo e inválido é recusado com 400 no campo documento', async () => {
+      const { service, delegate } = setup([migrado as never]);
+
+      await expect(
+        service.update(PACIENTE.id, { nome: 'Ana', tipo: 'PF', documento: '12345678900' } as never),
+      ).rejects.toMatchObject({
+        status: 400,
+        details: [{ field: 'documento', message: 'CPF inválido' }],
+      });
+      expect(delegate.update).not.toHaveBeenCalled();
+    });
+
+    it('update: o mesmo documento num tipo diferente é conferido como CNPJ', async () => {
+      const { service } = setup([migrado as never]);
+
+      await expect(
+        service.update(PACIENTE.id, { nome: 'Ana', tipo: 'PJ', documento: '11111111111' } as never),
+      ).rejects.toMatchObject({ details: [{ field: 'documento', message: 'CNPJ inválido' }] });
+    });
+
+    it('update: sem documento não confere nada', async () => {
+      const { service, delegate } = setup([migrado as never]);
+
+      await service.update(PACIENTE.id, { nome: 'Ana', tipo: 'PF', documento: null } as never);
+
+      expect(delegate.update).toHaveBeenCalled();
+    });
+  });
+
   describe('escopo de dados (issue #153)', () => {
     const consulta = {
       page: 1,

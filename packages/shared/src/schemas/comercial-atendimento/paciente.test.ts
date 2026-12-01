@@ -5,6 +5,8 @@ import {
   createPacienteSchema,
   exportPacientesQuerySchema,
   listPacientesQuerySchema,
+  pacienteEdicaoSchema,
+  updatePacienteSchema,
 } from './paciente';
 
 describe('cpfValido / cnpjValido', () => {
@@ -236,6 +238,85 @@ describe('createPacienteSchema', () => {
     });
     expect(erro({ tipo: 'PJ', documento: '52998224725' })?.message).toBe('CNPJ inválido');
     expect(erro({ tipo: 'PJ', documento: '11222333000181' })).toBeUndefined();
+  });
+
+  describe('responsável legal do menor e telefone com DDI (#292)', () => {
+    const parse = (dados: object) => createPacienteSchema.safeParse({ nome: 'Ana', ...dados });
+
+    it('guarda o responsável só dos dígitos quando é menor de idade', () => {
+      const { data } = parse({
+        menorIdade: true,
+        responsavelNome: ' Maria ',
+        responsavelParentesco: 'Mãe',
+        responsavelCelular: '(65) 99999-0001',
+      });
+
+      expect(data).toMatchObject({
+        responsavelNome: 'Maria',
+        responsavelParentesco: 'Mãe',
+        responsavelCelular: '65999990001',
+      });
+    });
+
+    it('zera o responsável quando não é menor de idade e em pessoa jurídica', () => {
+      const dados = {
+        responsavelNome: 'Maria',
+        responsavelParentesco: 'Mãe',
+        responsavelCelular: '65999990001',
+      };
+      const vazio = {
+        responsavelNome: null,
+        responsavelParentesco: null,
+        responsavelCelular: null,
+      };
+
+      expect(parse(dados).data).toMatchObject(vazio);
+      expect(parse({ ...dados, tipo: 'PJ', menorIdade: true }).data).toMatchObject(vazio);
+    });
+
+    it('limita o parentesco e valida o celular do responsável', () => {
+      expect(parse({ menorIdade: true, responsavelParentesco: 'x'.repeat(51) }).success).toBe(
+        false,
+      );
+      expect(parse({ menorIdade: true, responsavelCelular: '123' }).error?.issues[0]).toMatchObject(
+        {
+          path: ['responsavelCelular'],
+          message: 'Celular do responsável inválido',
+        },
+      );
+    });
+
+    it('aceita telefone com DDI (12 a 15 dígitos) e recusa os outros tamanhos', () => {
+      const celular = (valor: string) => parse({ celular: valor });
+
+      expect(celular('+351 912 345 678').data?.celular).toBe('351912345678');
+      expect(celular('123456789012345').success).toBe(true);
+      expect(celular('1234567890123456').success).toBe(false);
+      expect(celular('123456789').success).toBe(false);
+      expect(parse({ telefone: '1141234567', whatsapp: '+5511912345678' }).success).toBe(true);
+    });
+
+    it('edição: documento igual ao gravado passa sem conferir; documento novo é conferido', () => {
+      const schema = pacienteEdicaoSchema('11111111111');
+
+      expect(schema.safeParse({ nome: 'Ana', documento: '111.111.111-11' }).success).toBe(true);
+      expect(
+        schema.safeParse({ nome: 'Ana', documento: '12345678900' }).error?.issues[0],
+      ).toMatchObject({
+        path: ['documento'],
+        message: 'CPF inválido',
+      });
+      expect(schema.safeParse({ nome: 'Ana', documento: '52998224725' }).success).toBe(true);
+    });
+
+    it('PATCH da API não confere o documento (o service confere quando muda)', () => {
+      expect(
+        updatePacienteSchema.safeParse({ nome: 'Ana', documento: '11111111111' }).success,
+      ).toBe(true);
+      expect(
+        createPacienteSchema.safeParse({ nome: 'Ana', documento: '11111111111' }).success,
+      ).toBe(false);
+    });
   });
 
   it('descarta os campos do outro tipo de pessoa', () => {

@@ -6,7 +6,10 @@ import {
   PACIENTE_STATUS_ROTULOS,
   PACIENTE_TIPO_ROTULOS,
   PACIENTE_TIPOS,
+  cnpjValido,
+  cpfValido,
   createPacienteSchema,
+  pacienteEdicaoSchema,
   type Paciente,
   type PacienteInput,
   type PacientePossivelDuplicado,
@@ -79,6 +82,9 @@ function valoresIniciais(paciente?: Paciente): PacienteInput {
     inscricaoEstadual: paciente?.inscricaoEstadual ?? '',
     representanteNome: paciente?.representanteNome ?? '',
     representanteCelular: paciente?.representanteCelular ?? '',
+    responsavelNome: paciente?.responsavelNome ?? '',
+    responsavelParentesco: paciente?.responsavelParentesco ?? '',
+    responsavelCelular: paciente?.responsavelCelular ?? '',
     cep: paciente?.cep ?? '',
     logradouro: paciente?.logradouro ?? '',
     numero: paciente?.numero ?? '',
@@ -132,7 +138,9 @@ export function ModalPaciente({
   const conferida = useRef<string | null>(null);
   const criar = useCriarPaciente();
   const editar = useEditarPaciente(paciente?.id ?? '');
-  const form = useFormulario(createPacienteSchema, { defaultValues: valoresIniciais(paciente) });
+  // Edição: o documento já gravado não é conferido de novo (cadastro migrado do legado, #292).
+  const schema = paciente ? pacienteEdicaoSchema(paciente.documento) : createPacienteSchema;
+  const form = useFormulario(schema, { defaultValues: valoresIniciais(paciente) });
   const { t } = useTranslation();
   // Cadastro novo: os consentimentos são escolhidos aqui (explícitos, com canal). Na edição ficam
   // no detalhe do paciente, para o histórico não ser sobrescrito.
@@ -140,6 +148,13 @@ export function ModalPaciente({
   const [mostrarErros, setMostrarErros] = useState(false);
   const tipo = useWatch({ control: form.control, name: 'tipo' }) ?? 'PF';
   const pf = tipo === 'PF';
+  const menorIdade = useWatch({ control: form.control, name: 'menorIdade' }) ?? false;
+  const documentoDigitado = useWatch({ control: form.control, name: 'documento' }) ?? '';
+  const avisoDocumento =
+    paciente?.documento &&
+    documentoDigitado === paciente.documento &&
+    paciente.tipo === tipo &&
+    !(pf ? cpfValido(paciente.documento) : cnpjValido(paciente.documento));
 
   /** Falha na consulta não trava o cadastro: a API confere de novo ao gravar. */
   async function conferir(dados: DadosIdentificacao): Promise<PacientePossivelDuplicado[]> {
@@ -265,11 +280,38 @@ export function ModalPaciente({
             tipo={pf ? 'cpf' : 'cnpj'}
             key={tipo}
           />
+          {avisoDocumento && (
+            <p role="alert" className="text-sm text-amber-700 sm:col-span-2 dark:text-amber-400">
+              {t(pf ? 'pacientes.avisoDocumento.cpf' : 'pacientes.avisoDocumento.cnpj')}
+            </p>
+          )}
 
           {pf ? (
             <>
               <FormField name="rg" label="RG" />
               <FormField name="menorIdade" label="Menor de idade" tipo="checkbox" />
+              {menorIdade && (
+                <fieldset className="grid gap-4 rounded-md border bg-muted/40 p-4 sm:col-span-2 sm:grid-cols-2">
+                  <legend className="px-1 text-sm font-medium text-primary">
+                    {t('pacientes.responsavel.titulo')}
+                  </legend>
+                  <FormField
+                    name="responsavelNome"
+                    label={t('pacientes.responsavel.nome')}
+                    className="sm:col-span-2"
+                  />
+                  <FormField
+                    name="responsavelParentesco"
+                    label={t('pacientes.responsavel.parentesco')}
+                    placeholder={t('pacientes.responsavel.parentescoDica')}
+                  />
+                  <FormField
+                    name="responsavelCelular"
+                    label={t('pacientes.responsavel.celular')}
+                    tipo="telefone-ddi"
+                  />
+                </fieldset>
+              )}
             </>
           ) : (
             <>
@@ -297,14 +339,14 @@ export function ModalPaciente({
                 <FormField
                   name="representanteCelular"
                   label="Celular do Representante"
-                  tipo="telefone"
+                  tipo="telefone-ddi"
                 />
               </fieldset>
             </>
           )}
 
-          <FormField name="telefone" label="Telefone" tipo="telefone" />
-          <FormField name="celular" label="Celular" tipo="telefone" />
+          <FormField name="telefone" label="Telefone" tipo="telefone-ddi" />
+          <FormField name="celular" label="Celular" tipo="telefone-ddi" />
           <FormField
             name="dataNascimento"
             label={pf ? 'Data de Nascimento' : 'Data de Fundação'}
