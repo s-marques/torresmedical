@@ -5,6 +5,7 @@ import {
   CONTA_RECEBER_ROTULO_STATUS_EXIBICAO,
   createContaReceberSchema,
   listContasReceberQuerySchema,
+  rotuloParcelaContaReceber,
   renegociarContaReceberSchema,
   statusExibicaoContaReceber,
 } from './conta-receber';
@@ -242,5 +243,56 @@ describe('renegociarContaReceberSchema', () => {
     expect(renegociarContaReceberSchema.safeParse({ parcelas: muitas.slice(0, 60) }).success).toBe(
       true,
     );
+  });
+});
+
+describe('baixarContaReceberSchema: juros e desconto (#307)', () => {
+  const base = { dataRecebimento: '2026-12-05', valorRecebido: 100 };
+
+  it('juros e desconto são opcionais e valem zero', () => {
+    expect(baixarContaReceberSchema.parse(base)).toMatchObject({ juros: 0, desconto: 0 });
+    expect(baixarContaReceberSchema.parse({ ...base, juros: 10, desconto: 5 })).toMatchObject({
+      juros: 10,
+      desconto: 5,
+    });
+  });
+
+  it('recusa juros ou desconto negativos', () => {
+    expect(baixarContaReceberSchema.safeParse({ ...base, juros: -1 }).success).toBe(false);
+    expect(baixarContaReceberSchema.safeParse({ ...base, desconto: -1 }).success).toBe(false);
+  });
+
+  it('o que abate o título precisa ser maior que zero', () => {
+    expect(
+      baixarContaReceberSchema.safeParse({ ...base, valorRecebido: 40, juros: 40 }).error?.issues[0]
+        ?.message,
+    ).toBe('O valor recebido, descontados os juros, deve abater o título');
+    expect(
+      baixarContaReceberSchema.safeParse({ ...base, valorRecebido: 40, juros: 40, desconto: 5 })
+        .success,
+    ).toBe(true);
+  });
+});
+
+describe('createContaReceberSchema: data de emissão (#307)', () => {
+  const base = { descricao: 'Mensalidade', valor: 150, dataVencimento: '2026-12-10' };
+
+  it('é opcional (vazia vira nula) e valida a data', () => {
+    expect(createContaReceberSchema.parse(base).dataEmissao).toBeNull();
+    expect(createContaReceberSchema.parse({ ...base, dataEmissao: '' }).dataEmissao).toBeNull();
+    expect(createContaReceberSchema.parse({ ...base, dataEmissao: '2026-06-25' }).dataEmissao).toBe(
+      '2026-06-25',
+    );
+    expect(createContaReceberSchema.safeParse({ ...base, dataEmissao: '2026-02-30' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('rotuloParcelaContaReceber', () => {
+  it('mostra "3/12" só quando há parcelamento', () => {
+    expect(rotuloParcelaContaReceber({ numeroParcela: 3, totalParcelas: 12 })).toBe('3/12');
+    expect(rotuloParcelaContaReceber({ numeroParcela: 1, totalParcelas: 1 })).toBe('');
+    expect(rotuloParcelaContaReceber({ numeroParcela: null, totalParcelas: 12 })).toBe('');
   });
 });

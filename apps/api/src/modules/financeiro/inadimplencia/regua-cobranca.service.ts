@@ -138,7 +138,10 @@ export class ReguaCobrancaService {
       },
       include: {
         profissionalSacado: { select: { id: true, nome: true, telefone: true } },
-        baixas: { where: { deletedAt: null }, select: { valorRecebido: true } },
+        baixas: {
+          where: { deletedAt: null },
+          select: { valorRecebido: true, juros: true, desconto: true },
+        },
       },
       orderBy: { numero: 'asc' },
     });

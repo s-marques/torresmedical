@@ -1,4 +1,9 @@
-import { baixarContaReceberSchema, type ContaReceber } from '@torres/shared';
+import {
+  baixarContaReceberSchema,
+  type BaixarContaReceberFormulario,
+  type ContaReceber,
+} from '@torres/shared';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FormAcoes } from '@/components/shared/form/FormAcoes';
 import { FormField } from '@/components/shared/form/FormField';
@@ -16,6 +21,20 @@ export interface ModalBaixaContaReceberProps {
   onFechar: () => void;
 }
 
+/** Quanto a baixa abate do título: recebido sem os juros, mais o desconto. */
+function AbateDoTitulo() {
+  const { t } = useTranslation();
+  const [recebido, juros, desconto] = useWatch<BaixarContaReceberFormulario>({
+    name: ['valorRecebido', 'juros', 'desconto'],
+  });
+  const abate = (Number(recebido) || 0) - (Number(juros) || 0) + (Number(desconto) || 0);
+  return (
+    <p className="text-sm text-muted-foreground sm:col-span-2">
+      {t('contasReceber.baixa.abate', { valor: formatarMoeda(abate) })}
+    </p>
+  );
+}
+
 /**
  * Modal "Baixar Conta a Receber": registra um recebimento, total ou parcial. O valor sugerido é o
  * saldo em aberto; menos que isso deixa a conta Parcial, e a soma das baixas no total leva a Pago.
@@ -29,6 +48,8 @@ export function ModalBaixaContaReceber({ conta, onFechar }: Readonly<ModalBaixaC
     defaultValues: {
       dataRecebimento: new Date().toISOString().slice(0, 10),
       valorRecebido: saldo,
+      juros: 0,
+      desconto: 0,
       formaPagamentoId: null,
       contaBancariaId: null,
       documento: '',
@@ -79,6 +100,19 @@ export function ModalBaixaContaReceber({ conta, onFechar }: Readonly<ModalBaixaC
           obrigatorio
           descricao={t('contasReceber.baixa.valorAjuda')}
         />
+        <FormField
+          name="juros"
+          label={t('contasReceber.baixa.juros')}
+          tipo="moeda"
+          descricao={t('contasReceber.baixa.jurosAjuda')}
+        />
+        <FormField
+          name="desconto"
+          label={t('contasReceber.baixa.desconto')}
+          tipo="moeda"
+          descricao={t('contasReceber.baixa.descontoAjuda')}
+        />
+        <AbateDoTitulo />
         <FormField
           name="formaPagamentoId"
           label={t('contasReceber.baixa.formaPagamento')}

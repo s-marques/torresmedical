@@ -2071,14 +2071,18 @@
   "contasReceber": {
     "colunas": {
       "contrato": "Contrato",
-      "saldo": "Saldo"
+      "saldo": "Saldo",
+      "parcela": "Parcela",
+      "emissao": "Emissão"
     },
     "campos": {
       "competencia": "Competência",
       "competenciaAjuda": "Vazia: o mês do vencimento.",
       "profissional": "Profissional (locatário)",
       "profissionalPlaceholder": "Buscar profissional...",
-      "sacadoAjuda": "Para cobranças de contrato de sala. Use o cliente ou o profissional, não os dois."
+      "sacadoAjuda": "Para cobranças de contrato de sala. Use o cliente ou o profissional, não os dois.",
+      "dataEmissao": "Data de emissão",
+      "dataEmissaoAjuda": "Vazia: a data de hoje."
     },
     "acoes": {
       "baixar": "Baixar",
@@ -2106,7 +2110,12 @@
       "contaBancaria": "Conta Bancária",
       "selecione": "Selecione",
       "documento": "Documento / Nr Comprovante",
-      "observacoes": "Observações"
+      "observacoes": "Observações",
+      "juros": "Juros",
+      "desconto": "Desconto",
+      "abate": "Abate do título: {{valor}}",
+      "jurosAjuda": "Cobrados a mais, não abatem o título.",
+      "descontoAjuda": "Concedido: o título é quitado com esse valor a menos."
     },
     "renegociar": {
       "titulo": "Renegociar Conta a Receber",
@@ -2135,7 +2144,16 @@
       "baixaValor": "Valor Recebido",
       "baixaForma": "Forma de Pagamento",
       "baixaConta": "Conta Bancária",
-      "baixaRegistrada": "Registrado em"
+      "baixaRegistrada": "Registrado em",
+      "parcela": "Parcela",
+      "emissao": "Emissão",
+      "parcelasDoGrupo": "Parcelas do mesmo parcelamento",
+      "baixaJuros": "Juros",
+      "baixaDesconto": "Desconto",
+      "baixaUsuario": "Registrada por",
+      "parcelaVencimento": "Vencimento",
+      "parcelaValor": "Valor",
+      "parcelaStatus": "Status"
     }
   },
   "contasPagar": {

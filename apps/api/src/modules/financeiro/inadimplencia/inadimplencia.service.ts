@@ -41,7 +41,10 @@ const INCLUDE_TITULO = {
   paciente: { select: { nome: true } },
   profissionalSacado: { select: { id: true, nome: true } },
   contratoSala: { select: { numero: true } },
-  baixas: { where: { deletedAt: null }, select: { valorRecebido: true } },
+  baixas: {
+    where: { deletedAt: null },
+    select: { valorRecebido: true, juros: true, desconto: true },
+  },
   _count: { select: { cobrancas: true } },
 } satisfies Prisma.ContaReceberInclude;
 

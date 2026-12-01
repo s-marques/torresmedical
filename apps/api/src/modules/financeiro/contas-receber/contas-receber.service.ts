@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   CONTA_RECEBER_BAIXA_EXCEDE_SALDO,
   CONTA_RECEBER_RENEGOCIACAO_SOMA,
   CONTA_RECEBER_ROTULO_STATUS_EXIBICAO,
+  rotuloParcelaContaReceber,
   statusExibicaoContaReceber,
   type BaixarContaReceberInput,
   type ContaReceber,
@@ -30,9 +32,10 @@ import { CancelamentosService } from '../../../common/cancelamentos/cancelamento
 import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { ExportService, selectColumns } from '../../../common/export/export.service';
-import type { ExportFile } from '../../../common/export/export.types';
+import type { ExportColumn, ExportFile } from '../../../common/export/export.types';
 import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import { RequestContextService } from '../../../common/context/request-context.service';
 import { ContasBancariasService } from '../contas-bancarias/contas-bancarias.service';
 import {
   camposContaFinanceira,
@@ -50,6 +53,7 @@ import {
   whereReceitaPorId,
   whereReceitas,
 } from './receitas-profissionais';
+import { valorQuitado } from './valor-quitado';
 
 const INCLUDE = {
   ...INCLUDE_CONTA_FINANCEIRA,
@@ -64,12 +68,16 @@ const INCLUDE = {
     select: { numero: true },
     orderBy: { numero: 'asc' },
   },
-  baixas: { where: { deletedAt: null }, select: { valorRecebido: true } },
+  baixas: {
+    where: { deletedAt: null },
+    select: { valorRecebido: true, juros: true, desconto: true },
+  },
 } as const;
 
 type ContaReceberComRelacoes = Prisma.ContaReceberGetPayload<{ include: typeof INCLUDE }>;
 
 const INCLUDE_BAIXA = {
+  usuario: { select: { nome: true } },
   formaPagamento: { select: { nome: true } },
   contaBancaria: { select: { nome: true } },
 } as const;
@@ -80,12 +88,12 @@ const INCLUDE_BAIXA = {
  */
 type DadosContaReceber = Omit<
   CreateContaReceberInput,
-  'contaBancariaId' | 'dataRecebimento' | 'profissionalSacadoId' | 'competencia'
+  'contaBancariaId' | 'dataRecebimento' | 'profissionalSacadoId' | 'competencia' | 'dataEmissao'
 > &
   Partial<
     Pick<
       CreateContaReceberInput,
-      'contaBancariaId' | 'dataRecebimento' | 'profissionalSacadoId' | 'competencia'
+      'contaBancariaId' | 'dataRecebimento' | 'profissionalSacadoId' | 'competencia' | 'dataEmissao'
     >
   > & {
     /** Só a tela Receita Profissionais informa (receita do profissional). */
@@ -97,7 +105,15 @@ type DadosContaReceber = Omit<
 const hoje = () => new Date().toISOString().slice(0, 10);
 const ZERO = new Prisma.Decimal(0);
 
-function somaBaixas(baixas: readonly { valorRecebido: Prisma.Decimal }[]): Prisma.Decimal {
+type BaixaDoTitulo = Parameters<typeof valorQuitado>[0];
+
+/** Quanto das baixas abate o título (já sem juros e com desconto), base do saldo e do status. */
+function somaBaixas(baixas: readonly BaixaDoTitulo[]): Prisma.Decimal {
+  return baixas.reduce((total, b) => total.add(valorQuitado(b)), ZERO);
+}
+
+/** Dinheiro que entrou nas baixas (o que a tela mostra como "Recebido"). */
+function somaRecebido(baixas: readonly BaixaDoTitulo[]): Prisma.Decimal {
   return baixas.reduce((total, b) => total.add(b.valorRecebido), ZERO);
 }
 
@@ -105,7 +121,7 @@ function somaBaixas(baixas: readonly { valorRecebido: Prisma.Decimal }[]): Prism
 const competenciaDoVencimento = (dataVencimento: string) => dataVencimento.slice(0, 7);
 
 export function toContaReceber(conta: ContaReceberComRelacoes): ContaReceber {
-  const recebido = somaBaixas(conta.baixas);
+  const quitado = somaBaixas(conta.baixas);
   const aberta = conta.status === 'PENDENTE' || conta.status === 'PARCIAL';
   return {
     ...camposContaFinanceira(conta),
@@ -119,9 +135,12 @@ export function toContaReceber(conta: ContaReceberComRelacoes): ContaReceber {
     renegociadoDeNumero: conta.renegociadoDe?.numero ?? null,
     renegociadoParaNumeros: conta.renegociacoes.map((n) => n.numero),
     competencia: conta.competencia,
+    numeroParcela: conta.numeroParcela,
+    grupoParcelaId: conta.grupoParcelaId,
+    dataEmissao: conta.dataEmissao.toISOString().slice(0, 10),
     status: conta.status,
-    valorRecebido: recebido.toFixed(2),
-    saldo: (aberta ? Prisma.Decimal.max(conta.valor.sub(recebido), ZERO) : ZERO).toFixed(2),
+    valorRecebido: somaRecebido(conta.baixas).toFixed(2),
+    saldo: (aberta ? Prisma.Decimal.max(conta.valor.sub(quitado), ZERO) : ZERO).toFixed(2),
     contaBancariaId: conta.contaBancariaId,
     contaBancariaNome: conta.contaBancaria?.nome ?? null,
     dataRecebimento: conta.dataRecebimento?.toISOString().slice(0, 10) ?? null,
@@ -136,6 +155,10 @@ export function toContaReceberBaixa(
     contaReceberId: baixa.contaReceberId,
     dataRecebimento: baixa.dataRecebimento.toISOString().slice(0, 10),
     valorRecebido: baixa.valorRecebido.toString(),
+    juros: baixa.juros.toString(),
+    desconto: baixa.desconto.toString(),
+    usuarioId: baixa.usuarioId,
+    usuarioNome: baixa.usuario?.nome ?? null,
     formaPagamentoId: baixa.formaPagamentoId,
     formaPagamentoNome: baixa.formaPagamento?.nome ?? null,
     contaBancariaId: baixa.contaBancariaId,
@@ -155,10 +178,10 @@ export function toReceita(conta: ContaReceberComRelacoes): ReceitaProfissional {
 }
 
 /** Colunas exportáveis, iguais às do grid. */
-export const CONTA_RECEBER_EXPORT_DEFINITIONS = colunasExportContaFinanceira<
+export const CONTA_RECEBER_EXPORT_DEFINITIONS: readonly ExportColumn<
   ContaReceber,
   ContaReceberExportColumn
->(
+>[] = colunasExportContaFinanceira<ContaReceber, ContaReceberExportColumn>(
   {
     key: 'cliente',
     header: 'Cliente',
@@ -166,6 +189,14 @@ export const CONTA_RECEBER_EXPORT_DEFINITIONS = colunasExportContaFinanceira<
     width: 3,
   },
   (c) => CONTA_RECEBER_ROTULO_STATUS_EXIBICAO[statusExibicaoContaReceber(c)],
+).flatMap((coluna) =>
+  coluna.key === 'status'
+    ? [
+        { key: 'dataEmissao', header: 'Emissão', type: 'date', value: (c) => c.dataEmissao },
+        { key: 'parcela', header: 'Parcela', value: (c) => rotuloParcelaContaReceber(c) },
+        coluna,
+      ]
+    : [coluna],
 );
 
 /** Contas a Receber do Financeiro (tela `/receber`). */
@@ -177,6 +208,7 @@ export class ContasReceberService {
     private readonly audit: AuditService,
     private readonly contasBancarias: ContasBancariasService,
     private readonly cancelamentos: CancelamentosService,
+    private readonly contexto: RequestContextService,
   ) {}
 
   async list(query: ListContasReceberQuery): Promise<Page<ContaReceber>> {
@@ -199,12 +231,13 @@ export class ContasReceberService {
    * sem data, a de hoje). A competência padrão é o mês do vencimento.
    */
   async create(input: DadosContaReceber): Promise<ContaReceber> {
-    const { contaBancariaId, dataRecebimento, status, ...resto } = input;
+    const { contaBancariaId, dataRecebimento, dataEmissao, status, ...resto } = input;
     const pago = status === 'RECEBIDO';
     if (pago && contaBancariaId) await this.contasBancarias.garantirExiste(contaBancariaId);
     const conta = await this.txHost.tx.contaReceber.create({
       data: {
         ...resto,
+        dataEmissao: new Date(dataEmissao ?? hoje()),
         status: pago ? 'PENDENTE' : status,
         dataVencimento: new Date(resto.dataVencimento),
         competencia: resto.competencia ?? competenciaDoVencimento(resto.dataVencimento),
@@ -251,7 +284,7 @@ export class ContasReceberService {
         'Um título renegociado não pode ser alterado.',
       );
     }
-    const { contaBancariaId, dataRecebimento, status, ...resto } = input;
+    const { contaBancariaId, dataRecebimento, dataEmissao, status, ...resto } = input;
     const recebido = somaBaixas(atual.baixas);
     if (new Prisma.Decimal(resto.valor).lessThan(recebido)) {
       throw new BusinessException(
@@ -275,6 +308,7 @@ export class ContasReceberService {
       where: { id },
       data: {
         ...resto,
+        ...(dataEmissao && { dataEmissao: new Date(dataEmissao) }),
         dataVencimento: new Date(resto.dataVencimento),
         competencia: resto.competencia ?? competenciaDoVencimento(resto.dataVencimento),
         // Sair de Cancelado pelo modal reabre a conta; o status final vem das baixas.
@@ -335,7 +369,7 @@ export class ContasReceberService {
     const conta = await this.buscarTorres(id);
     this.exigirAberta(conta, 'baixar');
     const saldo = conta.valor.sub(somaBaixas(conta.baixas));
-    if (new Prisma.Decimal(input.valorRecebido).greaterThan(saldo)) {
+    if (valorQuitado(this.baixaDoInput(input)).greaterThan(saldo)) {
       throw new BusinessException(
         CONTA_RECEBER_BAIXA_EXCEDE_SALDO,
         'O valor recebido é maior que o saldo em aberto.',
@@ -387,6 +421,7 @@ export class ContasReceberService {
       );
     }
     const total = input.parcelas.length;
+    const grupoParcelaId = randomUUID();
     for (const [indice, parcela] of input.parcelas.entries()) {
       const nova = await this.txHost.tx.contaReceber.create({
         data: {
@@ -395,6 +430,9 @@ export class ContasReceberService {
           profissionalSacadoId: conta.profissionalSacadoId,
           contratoSalaId: conta.contratoSalaId,
           renegociadoDeId: conta.id,
+          totalParcelas: total,
+          numeroParcela: indice + 1,
+          grupoParcelaId,
           competencia: conta.competencia,
           valor: parcela.valor,
           dataVencimento: new Date(parcela.dataVencimento),
@@ -686,6 +724,8 @@ export class ContasReceberService {
       valorRecebido: number | Prisma.Decimal;
       formaPagamentoId?: string | null;
       contaBancariaId?: string | null;
+      juros?: number;
+      desconto?: number;
       documento?: string | null;
       observacoes?: string | null;
     },
@@ -695,6 +735,9 @@ export class ContasReceberService {
         contaReceberId: id,
         dataRecebimento: new Date(baixa.dataRecebimento),
         valorRecebido: baixa.valorRecebido,
+        juros: baixa.juros ?? 0,
+        desconto: baixa.desconto ?? 0,
+        usuarioId: this.contexto.getUserId() ?? null,
         formaPagamentoId: baixa.formaPagamentoId ?? null,
         contaBancariaId: baixa.contaBancariaId ?? null,
         documento: baixa.documento ?? null,
@@ -702,6 +745,14 @@ export class ContasReceberService {
       },
     });
     return this.recalcular(id);
+  }
+
+  private baixaDoInput(input: BaixarContaReceberInput) {
+    return {
+      valorRecebido: new Prisma.Decimal(input.valorRecebido),
+      juros: new Prisma.Decimal(input.juros),
+      desconto: new Prisma.Decimal(input.desconto),
+    };
   }
 
   private async excluirBaixas(id: string): Promise<void> {
@@ -770,11 +821,12 @@ export class ContasReceberService {
     input: DadosContaReceber,
     dataRecebimentoAtual: string | null = null,
   ): Promise<Prisma.ContaReceberUncheckedCreateInput> {
-    const { contaBancariaId, dataRecebimento, ...resto } = input;
+    const { contaBancariaId, dataRecebimento, dataEmissao, ...resto } = input;
     const recebido = input.status === 'RECEBIDO';
     if (recebido && contaBancariaId) await this.contasBancarias.garantirExiste(contaBancariaId);
     return {
       ...resto,
+      ...(dataEmissao && { dataEmissao: new Date(dataEmissao) }),
       dataVencimento: new Date(input.dataVencimento),
       contaBancariaId: recebido ? (contaBancariaId ?? null) : null,
       dataRecebimento: recebido
@@ -794,7 +846,10 @@ export class ContasReceberService {
   }
 
   private where(
-    query: Pick<ListContasReceberQuery, 'search' | 'status' | 'vencimentoDe' | 'vencimentoAte'>,
+    query: Pick<
+      ListContasReceberQuery,
+      'search' | 'status' | 'vencimentoDe' | 'vencimentoAte' | 'grupoParcelaId'
+    >,
   ): Prisma.ContaReceberWhereInput {
     const { status } = query;
     const base = {
@@ -806,6 +861,7 @@ export class ContasReceberService {
         ],
       ),
       ...DO_TORRES,
+      ...(query.grupoParcelaId && { grupoParcelaId: query.grupoParcelaId }),
     };
     if (!status) return base;
     if (status !== 'A_VENCER' && status !== 'VENCIDO') return { ...base, status };

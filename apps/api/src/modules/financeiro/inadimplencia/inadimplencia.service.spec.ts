@@ -50,7 +50,7 @@ const CONTAS = () => {
       ...profissional('p1', 'Ana Fictícia'),
       contratoSala: { numero: 7 },
       contratoSalaId: 'ct-7',
-      baixas: [{ valorRecebido: dec('400.00') }], // saldo 600
+      baixas: [{ valorRecebido: dec('400.00'), juros: dec('0'), desconto: dec('0') }], // saldo 600
       status: 'PARCIAL',
     }),
     conta('2026-10-20', '200.00', {

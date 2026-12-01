@@ -99,6 +99,12 @@ export const contaReceberCamposSchema = z.strictObject({
   /** Competência (`AAAA-MM`) para o relatório de provisão. */
   competencia: competenciaOpcional,
   status: contaReceberStatusModalSchema.default('PENDENTE'),
+  /** Data de emissão do título. Sem ela, o back usa a data de hoje (na edição, mantém a gravada). */
+  dataEmissao: z.iso
+    .date({ error: 'Data de emissão inválida' })
+    .nullish()
+    .or(z.literal(''))
+    .transform((valor) => valor || null),
   /**
    * Conta bancária e data do recebimento (decisão do dev na #46, para a Conciliação): só valem
    * com status Recebido. Sem data, o back usa a data de hoje; fora de Recebido, os dois são
@@ -136,6 +142,7 @@ export const CONTA_RECEBER_SORT_FIELDS = [
   'cliente',
   'valor',
   'dataVencimento',
+  'dataEmissao',
   'status',
 ] as const;
 
@@ -143,7 +150,11 @@ export const CONTA_RECEBER_SORT_FIELDS = [
 export const listContasReceberQuerySchema = listQuerySchema({
   sortFields: CONTA_RECEBER_SORT_FIELDS,
   defaultSort: 'dataVencimento:asc',
-  filters: filtrosContaFinanceira(contaReceberFiltroStatusSchema),
+  filters: {
+    ...filtrosContaFinanceira(contaReceberFiltroStatusSchema),
+    /** Parcelas geradas juntas (ficha do título). */
+    grupoParcelaId: z.uuid({ error: 'Grupo inválido' }).optional(),
+  },
 });
 export type ListContasReceberQuery = z.infer<typeof listContasReceberQuerySchema>;
 
@@ -153,6 +164,8 @@ export const CONTA_RECEBER_EXPORT_COLUMNS = [
   'cliente',
   'valor',
   'dataVencimento',
+  'dataEmissao',
+  'parcela',
   'status',
 ] as const;
 export type ContaReceberExportColumn = (typeof CONTA_RECEBER_EXPORT_COLUMNS)[number];
@@ -179,6 +192,11 @@ export const contaReceberSchema = z.object({
   /** Números dos títulos gerados pela renegociação deste (vazio se não foi renegociado). */
   renegociadoParaNumeros: z.array(z.number().int()),
   competencia: z.string().nullable(),
+  /** Posição da parcela (3 em "3/12"); `totalParcelas` vem dos campos comuns. */
+  numeroParcela: z.number().int().nullable(),
+  /** Liga as parcelas geradas juntas; nulo nos títulos sem grupo. */
+  grupoParcelaId: z.uuid().nullable(),
+  dataEmissao: z.iso.date(),
   status: contaReceberStatusSchema,
   /** Soma das baixas não canceladas. */
   valorRecebido: decimal,
@@ -191,6 +209,15 @@ export const contaReceberSchema = z.object({
 });
 export type ContaReceber = z.infer<typeof contaReceberSchema>;
 
+/** "3/12" quando o título é parcela de um parcelamento; vazio nos demais. */
+export function rotuloParcelaContaReceber(
+  conta: Pick<ContaReceber, 'numeroParcela' | 'totalParcelas'>,
+): string {
+  return conta.numeroParcela !== null && conta.totalParcelas > 1
+    ? `${conta.numeroParcela}/${conta.totalParcelas}`
+    : '';
+}
+
 export const contaReceberPageSchema = paginatedResponseSchema(contaReceberSchema);
 export type ContaReceberPage = z.infer<typeof contaReceberPageSchema>;
 
@@ -201,24 +228,39 @@ export const CONTA_RECEBER_BAIXA_EXCEDE_SALDO = 'CONTA_RECEBER_BAIXA_EXCEDE_SALD
 /** Código do 422 da renegociação cujas parcelas não somam o saldo em aberto. */
 export const CONTA_RECEBER_RENEGOCIACAO_SOMA = 'CONTA_RECEBER_RENEGOCIACAO_SOMA';
 
+const valorNaoNegativo = (rotulo: string) =>
+  z
+    .number({ error: erroObrigatorio(rotulo) })
+    .min(0, { error: `${rotulo} não pode ser negativo` })
+    .max(CONTA_FINANCEIRA_VALOR_MAX, { error: 'Valor inválido' })
+    .default(0);
+
 /**
- * `POST /api/financeiro/contas-receber/:id/baixar`. Aceita o valor recebido até o saldo em
- * aberto: duas baixas parciais que somam o total levam a conta a Pago.
+ * `POST /api/financeiro/contas-receber/:id/baixar`. `valorRecebido` é o dinheiro que entrou; o
+ * que abate o título é `valorRecebido - juros + desconto`, até o saldo em aberto: duas baixas
+ * parciais que somam o total levam a conta a Pago.
  */
-export const baixarContaReceberSchema = z.strictObject({
-  dataRecebimento: z
-    .string({ error: erroObrigatorio('Data de recebimento', 'f') })
-    .min(1, { error: erroObrigatorio('Data de recebimento', 'f') })
-    .pipe(z.iso.date({ error: 'Data de recebimento inválida' })),
-  valorRecebido: z
-    .number({ error: erroObrigatorio('Valor recebido') })
-    .positive({ error: 'O valor recebido deve ser maior que zero' })
-    .max(CONTA_FINANCEIRA_VALOR_MAX, { error: 'Valor inválido' }),
-  formaPagamentoId: idOpcional('Forma de pagamento'),
-  contaBancariaId: idOpcional('Conta bancária'),
-  documento: documentoContaFinanceira,
-  observacoes: observacoesContaFinanceira,
-});
+export const baixarContaReceberSchema = z
+  .strictObject({
+    dataRecebimento: z
+      .string({ error: erroObrigatorio('Data de recebimento', 'f') })
+      .min(1, { error: erroObrigatorio('Data de recebimento', 'f') })
+      .pipe(z.iso.date({ error: 'Data de recebimento inválida' })),
+    valorRecebido: z
+      .number({ error: erroObrigatorio('Valor recebido') })
+      .positive({ error: 'O valor recebido deve ser maior que zero' })
+      .max(CONTA_FINANCEIRA_VALOR_MAX, { error: 'Valor inválido' }),
+    juros: valorNaoNegativo('Juros'),
+    desconto: valorNaoNegativo('Desconto'),
+    formaPagamentoId: idOpcional('Forma de pagamento'),
+    contaBancariaId: idOpcional('Conta bancária'),
+    documento: documentoContaFinanceira,
+    observacoes: observacoesContaFinanceira,
+  })
+  .refine((baixa) => baixa.valorRecebido - baixa.juros + baixa.desconto > 0, {
+    error: 'O valor recebido, descontados os juros, deve abater o título',
+    path: ['valorRecebido'],
+  });
 export type BaixarContaReceberFormulario = z.input<typeof baixarContaReceberSchema>;
 export type BaixarContaReceberInput = z.output<typeof baixarContaReceberSchema>;
 
@@ -227,10 +269,15 @@ export const contaReceberBaixaSchema = z.object({
   contaReceberId: z.uuid(),
   dataRecebimento: z.iso.date(),
   valorRecebido: decimal,
+  juros: decimal,
+  desconto: decimal,
   formaPagamentoId: z.uuid().nullable(),
   formaPagamentoNome: z.string().nullable(),
   contaBancariaId: z.uuid().nullable(),
   contaBancariaNome: z.string().nullable(),
+  /** Usuário que deu a baixa. */
+  usuarioId: z.uuid().nullable(),
+  usuarioNome: z.string().nullable(),
   documento: z.string().nullable(),
   observacoes: z.string().nullable(),
   createdAt: z.iso.datetime(),

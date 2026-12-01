@@ -21,6 +21,7 @@ const ENTRADA = {
   planoContaId: null,
   documento: null,
   totalParcelas: 1,
+  dataEmissao: null,
   observacoes: null,
   status: 'PENDENTE' as const,
   contaBancariaId: null,

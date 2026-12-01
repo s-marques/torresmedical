@@ -4,6 +4,7 @@ import {
   exportContasReceberQuerySchema,
   listContasReceberQuerySchema,
   contaReceberPageSchema,
+  rotuloParcelaContaReceber,
   statusExibicaoContaReceber,
   type ContaReceber,
 } from '@torres/shared';
@@ -12,6 +13,7 @@ import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AcaoLinha, ColunaGrid, ExportacaoGrid } from '@/components/shared/data-grid/tipos';
+import { formatarData } from '@/lib/formatar';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import {
   acoesContaFinanceira,
@@ -53,6 +55,18 @@ function criarColunas(t: TFunction): ColunaGrid<ContaReceber>[] {
       statusExibicaoContaReceber,
       CONTA_RECEBER_ROTULO_STATUS_EXIBICAO,
     ),
+    {
+      id: 'parcela',
+      titulo: t('contasReceber.colunas.parcela'),
+      celula: (c) => rotuloParcelaContaReceber(c) || '-',
+    },
+    {
+      id: 'dataEmissao',
+      titulo: t('contasReceber.colunas.emissao'),
+      ordenavel: true,
+      exportavel: true,
+      celula: (c) => formatarData(c.dataEmissao),
+    },
     {
       id: 'contrato',
       titulo: t('contasReceber.colunas.contrato'),

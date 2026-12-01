@@ -4,19 +4,24 @@ import type { AuditService } from '../../../common/audit/audit.service';
 import type { CancelamentosService } from '../../../common/cancelamentos/cancelamentos.service';
 import type { ExportService } from '../../../common/export/export.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { RequestContextService } from '../../../common/context/request-context.service';
 import type { ContasBancariasService } from '../contas-bancarias/contas-bancarias.service';
 import { ContasReceberService, toContaReceber } from './contas-receber.service';
 
 const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const PROFISSIONAL_ID = '3e9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const CONTRATO_ID = '4f9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+const USUARIO_ID = '5a9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const dec = (valor: string) => new Prisma.Decimal(valor);
+
+/** Baixa de teste: só o valor, ou com os juros e o desconto cobrados. */
+type BaixaTeste = string | { valor: string; juros?: string; desconto?: string };
 
 type StatusConta = 'PENDENTE' | 'RECEBIDO' | 'CANCELADO' | 'PARCIAL' | 'RENEGOCIADO';
 
 function conta(
   status: StatusConta = 'PENDENTE',
-  baixas: string[] = [],
+  baixas: BaixaTeste[] = [],
   extra: Record<string, unknown> = {},
 ) {
   return {
@@ -35,7 +40,16 @@ function conta(
     renegociadoDe: null,
     renegociacoes: [] as { numero: number }[],
     competencia: '2026-10',
-    baixas: baixas.map((valorRecebido) => ({ valorRecebido: dec(valorRecebido) })),
+    baixas: baixas.map((b) => {
+      const {
+        valor,
+        juros = '0',
+        desconto = '0',
+      }: { valor: string; juros?: string; desconto?: string } = typeof b === 'string'
+        ? { valor: b }
+        : b;
+      return { valorRecebido: dec(valor), juros: dec(juros), desconto: dec(desconto) };
+    }),
     valor: dec('150.50'),
     dataVencimento: new Date('2026-10-10T00:00:00.000Z'),
     formaPagamentoId: null,
@@ -44,6 +58,9 @@ function conta(
     planoConta: null,
     documento: null,
     totalParcelas: 1,
+    numeroParcela: null,
+    grupoParcelaId: null,
+    dataEmissao: new Date('2026-10-01T00:00:00.000Z'),
     status,
     contaBancariaId: null,
     contaBancaria: null,
@@ -81,6 +98,7 @@ function setup() {
     audit as unknown as AuditService,
     contasBancarias as unknown as ContasBancariasService,
     { registrar: jest.fn() } as unknown as CancelamentosService,
+    { getUserId: () => USUARIO_ID } as unknown as RequestContextService,
   );
   return { service, contaReceber, contaReceberBaixa, formaPagamento, audit, contasBancarias };
 }
@@ -88,6 +106,8 @@ function setup() {
 const BAIXA = {
   dataRecebimento: '2026-10-05',
   valorRecebido: 100,
+  juros: 0,
+  desconto: 0,
   formaPagamentoId: null,
   contaBancariaId: null,
   documento: null,
@@ -140,7 +160,13 @@ describe('ContasReceberService.baixar (#165)', () => {
     await service.baixar(ID, BAIXA);
 
     const baixa = contaReceberBaixa.create.mock.calls[0][0].data;
-    expect(baixa).toMatchObject({ contaReceberId: ID, valorRecebido: 100 });
+    expect(baixa).toMatchObject({
+      contaReceberId: ID,
+      valorRecebido: 100,
+      juros: 0,
+      desconto: 0,
+      usuarioId: USUARIO_ID,
+    });
     expect(baixa.dataRecebimento).toEqual(new Date('2026-10-05'));
     expect(contaReceber.update.mock.calls[0][0].data).toMatchObject({
       status: 'PARCIAL',
@@ -157,6 +183,46 @@ describe('ContasReceberService.baixar (#165)', () => {
     await service.baixar(ID, { ...BAIXA, valorRecebido: 50.5 });
 
     expect(contaReceber.update.mock.calls[0][0].data.status).toBe('RECEBIDO');
+  });
+
+  it('o desconto quita o título com menos dinheiro (R$ 970 + R$ 30 de desconto = R$ 1.000)', async () => {
+    const { service, contaReceber, contaReceberBaixa } = setup();
+    contaReceber.findFirst
+      .mockResolvedValueOnce(conta('PENDENTE', [], { valor: dec('1000') }))
+      .mockResolvedValueOnce(
+        conta('PENDENTE', [{ valor: '970', desconto: '30' }], { valor: dec('1000') }),
+      );
+
+    await service.baixar(ID, { ...BAIXA, valorRecebido: 970, desconto: 30 });
+
+    expect(contaReceberBaixa.create.mock.calls[0][0].data).toMatchObject({
+      valorRecebido: 970,
+      desconto: 30,
+    });
+    expect(contaReceber.update.mock.calls[0][0].data.status).toBe('RECEBIDO');
+  });
+
+  it('os juros entram no dinheiro recebido, mas não abatem o título (R$ 1.200 com R$ 40 de juros)', async () => {
+    const { service, contaReceber } = setup();
+    contaReceber.findFirst
+      .mockResolvedValueOnce(conta('PENDENTE', [], { valor: dec('1160') }))
+      .mockResolvedValueOnce(
+        conta('PENDENTE', [{ valor: '1200', juros: '40' }], { valor: dec('1160') }),
+      );
+
+    await service.baixar(ID, { ...BAIXA, valorRecebido: 1200, juros: 40 });
+
+    expect(contaReceber.update.mock.calls[0][0].data.status).toBe('RECEBIDO');
+  });
+
+  it('o que abate o título (sem os juros) não pode passar do saldo', async () => {
+    const { service, contaReceber, contaReceberBaixa } = setup();
+    contaReceber.findFirst.mockResolvedValue(conta('PENDENTE', [], { valor: dec('1160') }));
+
+    await expect(
+      service.baixar(ID, { ...BAIXA, valorRecebido: 1201, juros: 40 }),
+    ).rejects.toMatchObject({ code: 'CONTA_RECEBER_BAIXA_EXCEDE_SALDO' });
+    expect(contaReceberBaixa.create).not.toHaveBeenCalled();
   });
 
   it('recusa baixa maior que o saldo em aberto, sem gravar', async () => {
@@ -201,6 +267,32 @@ describe('ContasReceberService.baixar (#165)', () => {
     expect(contaReceber.findFirst.mock.calls[0][0].where).toMatchObject({
       deletedAt: null,
       profissionalId: null,
+    });
+  });
+});
+
+describe('toContaReceber: parcela, emissão e recebido com ajustes (#307)', () => {
+  it('traz a parcela, o grupo e a emissão', () => {
+    expect(
+      toContaReceber(
+        conta('PENDENTE', [], { numeroParcela: 3, totalParcelas: 12, grupoParcelaId: ID }),
+      ),
+    ).toMatchObject({
+      numeroParcela: 3,
+      totalParcelas: 12,
+      grupoParcelaId: ID,
+      dataEmissao: '2026-10-01',
+    });
+  });
+
+  it('o recebido é o dinheiro que entrou e o saldo usa o que abateu o título', () => {
+    expect(toContaReceber(conta('PARCIAL', [{ valor: '100', juros: '10' }]))).toMatchObject({
+      valorRecebido: '100.00',
+      saldo: '60.50',
+    });
+    expect(toContaReceber(conta('PARCIAL', [{ valor: '100', desconto: '5' }]))).toMatchObject({
+      valorRecebido: '100.00',
+      saldo: '45.50',
     });
   });
 });
@@ -325,6 +417,7 @@ describe('ContasReceberService: regras de edição e exclusão (#165)', () => {
     planoContaId: null,
     documento: null,
     totalParcelas: 1,
+    dataEmissao: null,
     status: 'PENDENTE' as const,
     observacoes: null,
     contaBancariaId: null,

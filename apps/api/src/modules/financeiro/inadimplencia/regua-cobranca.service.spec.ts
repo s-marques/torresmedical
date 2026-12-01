@@ -29,7 +29,13 @@ function conta(extra: Record<string, unknown> = {}) {
     numero: 321,
     valor: new Prisma.Decimal('1500.00'),
     profissionalSacado: { id: 'prof-1', nome: 'Profissional Fictício', telefone: '11999990000' },
-    baixas: [{ valorRecebido: new Prisma.Decimal('500.00') }],
+    baixas: [
+      {
+        valorRecebido: new Prisma.Decimal('500.00'),
+        juros: new Prisma.Decimal(0),
+        desconto: new Prisma.Decimal(0),
+      },
+    ],
     ...extra,
   };
 }
@@ -165,7 +171,17 @@ describe('ReguaCobrancaService.executar', () => {
   it('ignora título sem saldo em aberto (baixas cobrem o valor)', async () => {
     const { service, tx, whatsapp } = criar({
       marcos: [marco('NO_VENCIMENTO')],
-      contas: [conta({ baixas: [{ valorRecebido: new Prisma.Decimal('1500.00') }] })],
+      contas: [
+        conta({
+          baixas: [
+            {
+              valorRecebido: new Prisma.Decimal('1500.00'),
+              juros: new Prisma.Decimal(0),
+              desconto: new Prisma.Decimal(0),
+            },
+          ],
+        }),
+      ],
     });
     await expect(service.executar(HOJE)).resolves.toBe(0);
     expect(whatsapp.registrar).not.toHaveBeenCalled();

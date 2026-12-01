@@ -2183,14 +2183,18 @@
   "contasReceber": {
     "colunas": {
       "contrato": "Contract",
-      "saldo": "Balance"
+      "saldo": "Balance",
+      "parcela": "Installment",
+      "emissao": "Issued"
     },
     "campos": {
       "competencia": "Competence month",
       "competenciaAjuda": "Empty: the due date month.",
       "profissional": "Professional (tenant)",
       "profissionalPlaceholder": "Search professional...",
-      "sacadoAjuda": "For room contract charges. Use the client or the professional, not both."
+      "sacadoAjuda": "For room contract charges. Use the client or the professional, not both.",
+      "dataEmissao": "Issue date",
+      "dataEmissaoAjuda": "Empty: today."
     },
     "acoes": {
       "baixar": "Record payment",
@@ -2218,7 +2222,12 @@
       "contaBancaria": "Bank Account",
       "selecione": "Select",
       "documento": "Document / Receipt No.",
-      "observacoes": "Notes"
+      "observacoes": "Notes",
+      "juros": "Interest",
+      "desconto": "Discount",
+      "abate": "Applied to the receivable: {{valor}}",
+      "jurosAjuda": "Charged on top; does not reduce the receivable.",
+      "descontoAjuda": "Granted: the receivable is settled with this amount less."
     },
     "renegociar": {
       "titulo": "Renegotiate Receivable",
@@ -2247,7 +2256,16 @@
       "baixaValor": "Amount Received",
       "baixaForma": "Payment Method",
       "baixaConta": "Bank Account",
-      "baixaRegistrada": "Recorded on"
+      "baixaRegistrada": "Recorded on",
+      "parcela": "Installment",
+      "emissao": "Issue date",
+      "parcelasDoGrupo": "Installments of the same plan",
+      "baixaJuros": "Interest",
+      "baixaDesconto": "Discount",
+      "baixaUsuario": "Recorded by",
+      "parcelaVencimento": "Due date",
+      "parcelaValor": "Amount",
+      "parcelaStatus": "Status"
     }
   },
   "contasPagar": {

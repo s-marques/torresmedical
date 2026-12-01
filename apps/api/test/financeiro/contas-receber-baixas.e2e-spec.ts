@@ -216,6 +216,42 @@ describe('Contas a Receber: contrato, baixa parcial e renegociação (e2e, #165)
       });
     });
 
+    it('juros e desconto: guarda na baixa, quita o título e registra o usuário (#307)', async () => {
+      const conta = await criarNoBanco('1000.00');
+      const res = await baixar(conta.id, { valorRecebido: 970, desconto: 30 }).expect(200);
+      expect(contaReceberSchema.parse(res.body)).toMatchObject({
+        status: 'RECEBIDO',
+        valorRecebido: '970.00',
+        saldo: '0.00',
+      });
+
+      const juros = await criarNoBanco('1160.00');
+      await baixar(juros.id, { valorRecebido: 1200, juros: 40 }).expect(200);
+
+      const baixas = await http().get(`${BASE}/${conta.id}/baixas`).expect(200);
+      expect(contaReceberBaixaSchema.array().parse(baixas.body)[0]).toMatchObject({
+        valorRecebido: '970',
+        juros: '0',
+        desconto: '30',
+        usuarioId: usuario.id,
+      });
+      const outras = await http().get(`${BASE}/${juros.id}/baixas`).expect(200);
+      expect(contaReceberBaixaSchema.array().parse(outras.body)[0]).toMatchObject({
+        juros: '40',
+        desconto: '0',
+      });
+      expect(
+        (await prisma.contaReceber.findUniqueOrThrow({ where: { id: juros.id } })).status,
+      ).toBe('RECEBIDO');
+    });
+
+    it('422 quando o que abate o título (sem os juros) passa do saldo; 400 com juros negativo (#307)', async () => {
+      const conta = await criarNoBanco('100.00');
+      await baixar(conta.id, { valorRecebido: 110, juros: 5 }).expect(422);
+      await baixar(conta.id, { valorRecebido: 100, juros: -1 }).expect(400);
+      expect(await prisma.contaReceberBaixa.count()).toBe(0);
+    });
+
     it('o grid filtra por Parcial e mostra o saldo', async () => {
       const conta = await criarNoBanco();
       await criarNoBanco();
@@ -372,6 +408,18 @@ describe('Contas a Receber: contrato, baixa parcial e renegociação (e2e, #165)
         observacoes: 'Acordo',
       });
       expect(novas.map((n) => n.numero)).toEqual(original.renegociadoParaNumeros);
+      // #307: as parcelas novas nascem numeradas e no mesmo grupo.
+      expect(novas.map((n) => [n.numeroParcela, n.totalParcelas])).toEqual([
+        [1, 2],
+        [2, 2],
+      ]);
+      expect(novas[0]?.grupoParcelaId).toBeTruthy();
+      expect(novas[0]?.grupoParcelaId).toBe(novas[1]?.grupoParcelaId);
+      const grupo = await http()
+        .get(BASE)
+        .query({ grupoParcelaId: novas[0]?.grupoParcelaId })
+        .expect(200);
+      expect(grupo.body.data).toHaveLength(2);
 
       // O novo título mostra de onde veio.
       const detalhe = await http().get(`${BASE}/${novas[0]?.id}`).expect(200);

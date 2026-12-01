@@ -4,6 +4,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import type { AuditService } from '../../../common/audit/audit.service';
 import type { ExportService } from '../../../common/export/export.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { RequestContextService } from '../../../common/context/request-context.service';
 import type { ContasBancariasService } from '../contas-bancarias/contas-bancarias.service';
 import {
   CONTA_RECEBER_EXPORT_DEFINITIONS,
@@ -31,7 +32,11 @@ const CONTA = {
   renegociadoDe: null as { numero: number } | null,
   renegociacoes: [] as { numero: number }[],
   competencia: null as string | null,
-  baixas: [] as { valorRecebido: Prisma.Decimal }[],
+  baixas: [] as {
+    valorRecebido: Prisma.Decimal;
+    juros: Prisma.Decimal;
+    desconto: Prisma.Decimal;
+  }[],
   valor: new Prisma.Decimal('150.5'),
   dataVencimento: new Date('2026-10-10T00:00:00.000Z'),
   formaPagamentoId: null,
@@ -40,6 +45,9 @@ const CONTA = {
   planoConta: null,
   documento: null,
   totalParcelas: 1,
+  numeroParcela: null as number | null,
+  grupoParcelaId: null as string | null,
+  dataEmissao: new Date('2026-10-01T00:00:00.000Z'),
   status: 'PENDENTE' as 'PENDENTE' | 'RECEBIDO' | 'CANCELADO' | 'PARCIAL' | 'RENEGOCIADO',
   contaBancariaId: null as string | null,
   contaBancaria: null as { nome: string } | null,
@@ -87,6 +95,7 @@ function setup() {
     audit as unknown as AuditService,
     contasBancarias as unknown as ContasBancariasService,
     cancelamentos as unknown as CancelamentosService,
+    { getUserId: () => 'usuario-ficticio' } as unknown as RequestContextService,
   );
   return {
     service,
@@ -109,6 +118,7 @@ const ENTRADA = {
   planoContaId: null,
   documento: null,
   totalParcelas: 1,
+  dataEmissao: null,
   observacoes: null,
 };
 const CONTA_BANCARIA_ID = '2d9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
@@ -163,7 +173,13 @@ describe('ContasReceberService: status Pago pelo modal grava a baixa total (#46,
     contaReceber.findFirst.mockResolvedValue({
       ...CONTA,
       status: 'PARCIAL',
-      baixas: [{ valorRecebido: new Prisma.Decimal('50') }],
+      baixas: [
+        {
+          valorRecebido: new Prisma.Decimal('50'),
+          juros: new Prisma.Decimal(0),
+          desconto: new Prisma.Decimal(0),
+        },
+      ],
     });
     await service.update(ID, {
       ...ENTRADA,
@@ -213,6 +229,7 @@ describe('ContasReceberService', () => {
       planoContaId: null,
       documento: null,
       totalParcelas: 1,
+      dataEmissao: null,
       status: 'PENDENTE',
       observacoes: null,
     });
@@ -238,6 +255,7 @@ describe('ContasReceberService', () => {
       planoContaId: null,
       documento: null,
       totalParcelas: 1,
+      dataEmissao: null,
       status: 'PENDENTE',
       observacoes: null,
       contaBancariaId: null,
@@ -347,6 +365,7 @@ describe('ContasReceberService', () => {
       planoContaId: null,
       documento: null,
       totalParcelas: 1,
+      dataEmissao: null,
       status: 'PENDENTE',
       observacoes: null,
     });
