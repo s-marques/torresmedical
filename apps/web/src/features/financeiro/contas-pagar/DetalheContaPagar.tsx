@@ -12,6 +12,7 @@ import { useLinkArquivo } from '@/hooks/use-link-arquivo';
 import { formatarData, formatarDataHora } from '@/lib/formatar';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import { DetalheContaFinanceira, ItemDetalhe } from '../contas-financeiras/DetalheContaFinanceira';
+import { ParcelasDoGrupo } from '../contas-financeiras/ParcelasDoGrupo';
 import { formatarCompetencia } from './regras-conta-pagar';
 import { SituacaoAprovacao } from './SituacaoAprovacao';
 import { useBaixasContaPagar, useParcelasDoGrupoContaPagar } from './use-contas-pagar';
@@ -173,51 +174,23 @@ export function DetalheContaPagar({
           </div>
         </div>
       )}
-      <ParcelasDoGrupo conta={conta} />
+      <ParcelasDoGrupoDaConta conta={conta} />
     </DetalheContaFinanceira>
   );
 }
 
 /** Lista as parcelas geradas juntas com o título (some quando ele não tem grupo ou é o único). */
-function ParcelasDoGrupo({ conta }: Readonly<{ conta: ContaPagar }>) {
-  const { t } = useTranslation();
+function ParcelasDoGrupoDaConta({ conta }: Readonly<{ conta: ContaPagar }>) {
   const grupo = useParcelasDoGrupoContaPagar(conta.grupoParcelaId);
-  const parcelas = grupo.data?.data ?? [];
-  if (parcelas.length < 2) return null;
   return (
-    <div className="mt-4 grid gap-2">
-      <h3 className="text-sm font-medium">{t('contasPagar.detalhe.parcelasDoGrupo')}</h3>
-      <div className="overflow-x-auto rounded-lg border text-sm">
-        <table className="w-full">
-          <thead className="bg-muted/50 text-left">
-            <tr>
-              <th className="px-3 py-2 font-medium">{t('contasPagar.colunas.parcela')}</th>
-              <th className="px-3 py-2 font-medium">
-                {t('contasPagar.detalhe.parcelaVencimento')}
-              </th>
-              <th className="px-3 py-2 font-medium">{t('contasPagar.detalhe.parcelaValor')}</th>
-              <th className="px-3 py-2 font-medium">{t('contasPagar.detalhe.parcelaStatus')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {parcelas.map((parcela) => (
-              <tr
-                key={parcela.id}
-                className={parcela.id === conta.id ? 'border-t bg-muted/30' : 'border-t'}
-              >
-                <td className="px-3 py-2">
-                  {rotuloParcelaContaPagar(parcela) || `#${parcela.numero}`}
-                </td>
-                <td className="px-3 py-2">{formatarData(parcela.dataVencimento)}</td>
-                <td className="px-3 py-2">{formatarMoeda(Number(parcela.valor))}</td>
-                <td className="px-3 py-2">
-                  {CONTA_PAGAR_ROTULO_STATUS_EXIBICAO[statusExibicaoContaPagar(parcela)]}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ParcelasDoGrupo
+      prefixoI18n="contasPagar"
+      contaId={conta.id}
+      parcelas={grupo.data?.data ?? []}
+      rotuloParcela={rotuloParcelaContaPagar}
+      rotuloStatus={(parcela) =>
+        CONTA_PAGAR_ROTULO_STATUS_EXIBICAO[statusExibicaoContaPagar(parcela)]
+      }
+    />
   );
 }
