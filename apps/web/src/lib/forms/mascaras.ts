@@ -36,6 +36,12 @@ const CNPJ = '##.###.###/####-##';
 const TELEFONE_FIXO = '(##) ####-####';
 const CELULAR = '(##) #####-####';
 
+/** Fixo com 10 dígitos, celular com 11; acima disso, número com DDI (`+` e os dígitos). */
+function formatarTelefone(d: string): string {
+  if (d.length > 11) return `+${d}`;
+  return aplicarPadrao(d, d.length > 10 ? CELULAR : TELEFONE_FIXO);
+}
+
 export const MASCARAS = {
   cpf: { maxDigitos: 11, formatar: (d) => aplicarPadrao(d, CPF) },
   cnpj: { maxDigitos: 14, formatar: (d) => aplicarPadrao(d, CNPJ) },
@@ -45,10 +51,9 @@ export const MASCARAS = {
     formatar: (d) => aplicarPadrao(d, d.length > 11 ? CNPJ : CPF),
   },
   /** Fixo com 10 dígitos; celular com 11. */
-  telefone: {
-    maxDigitos: 11,
-    formatar: (d) => aplicarPadrao(d, d.length > 10 ? CELULAR : TELEFONE_FIXO),
-  },
+  telefone: { maxDigitos: 11, formatar: formatarTelefone },
+  /** Telefone brasileiro (10 ou 11 dígitos) ou com DDI (até 15 dígitos, E.164). */
+  'telefone-ddi': { maxDigitos: 15, formatar: formatarTelefone },
   cep: { maxDigitos: 8, formatar: (d) => aplicarPadrao(d, '#####-###') },
 } as const satisfies Record<string, Mascara>;
 

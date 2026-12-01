@@ -233,6 +233,79 @@ describe('Pacientes (e2e)', () => {
       });
     });
 
+    it('201 PF menor de idade: guarda o responsável legal e audita o CREATE (#292)', async () => {
+      const res = await http()
+        .post(BASE)
+        .send({
+          nome: 'Criança Teste',
+          menorIdade: true,
+          responsavelNome: 'Maria Teste',
+          responsavelParentesco: 'Mãe',
+          responsavelCelular: '(65) 99999-0001',
+        })
+        .expect(201);
+
+      expect(res.body).toMatchObject({
+        menorIdade: true,
+        responsavelNome: 'Maria Teste',
+        responsavelParentesco: 'Mãe',
+        responsavelCelular: '65999990001',
+      });
+      await http()
+        .get(`${BASE}/${res.body.id}`)
+        .expect(200)
+        .expect((r) => expect(r.body.responsavelNome).toBe('Maria Teste'));
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: ENTITY,
+        entityId: res.body.id,
+        before: null,
+        after: { responsavelNome: 'Maria Teste', responsavelParentesco: 'Mãe' },
+        userId: usuario.id,
+      });
+    });
+
+    it('descarta o responsável quando não é menor de idade e em pessoa jurídica (#292)', async () => {
+      const dados = { responsavelNome: 'Maria Teste', responsavelParentesco: 'Mãe' };
+
+      const adulto = await http()
+        .post(BASE)
+        .send({ nome: 'Adulto Teste', ...dados })
+        .expect(201);
+      const pj = await http()
+        .post(BASE)
+        .send({ nome: 'Empresa Teste', tipo: 'PJ', menorIdade: true, ...dados })
+        .expect(201);
+
+      expect(adulto.body).toMatchObject({ responsavelNome: null, responsavelParentesco: null });
+      expect(pj.body).toMatchObject({ responsavelNome: null, responsavelParentesco: null });
+    });
+
+    it('201 aceita celular, telefone e WhatsApp com DDI e guarda só os dígitos (#292)', async () => {
+      const res = await http()
+        .post(BASE)
+        .send({
+          nome: 'Estrangeiro Teste',
+          celular: '+351 912 345 678',
+          telefone: '+1 (415) 555-0100',
+          whatsapp: '+351 912 345 678',
+        })
+        .expect(201);
+
+      expect(res.body).toMatchObject({
+        celular: '351912345678',
+        telefone: '14155550100',
+        whatsapp: '351912345678',
+      });
+    });
+
+    it('400 para telefone com tamanho fora do padrão e do DDI (#292)', async () => {
+      for (const celular of ['1234567890123456', '123456789']) {
+        const res = await http().post(BASE).send({ nome: 'X', celular }).expect(400);
+        expect(res.body.details).toEqual([{ field: 'celular', message: 'Celular inválido' }]);
+      }
+    });
+
     it('400 "O nome do paciente é obrigatório." com nome vazio ou ausente, sem auditar', async () => {
       for (const body of [{ nome: '' }, { nome: '   ' }, {}]) {
         const res = await http().post(BASE).send(body).expect(400);
@@ -307,6 +380,59 @@ describe('Pacientes (e2e)', () => {
         entityId: paciente.id,
         before: { nome: 'Ana Teste', cidade: 'Cuiabá', status: 'ATIVO' },
         after: { nome: 'Ana Souza', cidade: 'Várzea Grande', status: 'INATIVO' },
+        userId: usuario.id,
+      });
+    });
+
+    it('edita o cadastro migrado com CPF inválido sem bloquear; documento novo é conferido (#292)', async () => {
+      const paciente = await criarNoBanco('Legado Teste', { documento: '11111111111' });
+      const editar = (body: object) =>
+        http()
+          .patch(`${BASE}/${paciente.id}`)
+          .send({ nome: 'Legado Teste', ...body });
+
+      await editar({ documento: '11111111111', cidade: 'Cuiabá' }).expect(200);
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: paciente.id,
+        before: { documento: '11111111111' },
+        after: { documento: '11111111111', cidade: 'Cuiabá' },
+        userId: usuario.id,
+      });
+
+      const recusado = await editar({ documento: '12345678900' }).expect(400);
+      expect(recusado.body.details).toEqual([{ field: 'documento', message: 'CPF inválido' }]);
+      await editar({ documento: '52998224725' }).expect(200);
+    });
+
+    it('edita o celular para DDI e o responsável do menor (#292)', async () => {
+      const paciente = await criarNoBanco('Menor Teste', { menorIdade: true });
+
+      const res = await http()
+        .patch(`${BASE}/${paciente.id}`)
+        .send({
+          nome: 'Menor Teste',
+          menorIdade: true,
+          celular: '+351912345678',
+          responsavelNome: 'Pai Teste',
+          responsavelParentesco: 'Pai',
+          responsavelCelular: '65999990002',
+        })
+        .expect(200);
+
+      expect(res.body).toMatchObject({
+        celular: '351912345678',
+        responsavelNome: 'Pai Teste',
+        responsavelParentesco: 'Pai',
+        responsavelCelular: '65999990002',
+      });
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: paciente.id,
+        before: { responsavelNome: null },
+        after: { responsavelNome: 'Pai Teste', celular: '351912345678' },
         userId: usuario.id,
       });
     });

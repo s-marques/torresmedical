@@ -92,6 +92,7 @@ export const PACIENTE_INDICACAO_TIPO_ROTULOS: Record<PacienteIndicacaoTipo, stri
 };
 
 export const PACIENTE_NOME_MAX = 200;
+export const PACIENTE_PARENTESCO_MAX = 50;
 
 /** Só os dígitos de um texto (`052.228.731-02` → `05222873102`). */
 function digitos(valor: string): string {
@@ -151,6 +152,30 @@ function digitosOpcional(rotulo: string, tamanhos: readonly number[]) {
     });
 }
 
+/** Telefone padrão brasileiro (DDD + 8 ou 9 dígitos). */
+const TELEFONE_BR_DIGITOS = [10, 11] as const;
+/** Telefone com DDI (E.164, até 15 dígitos): 12 a 15 dígitos. */
+const TELEFONE_DDI_MIN = 12;
+const TELEFONE_DDI_MAX = 15;
+
+/** Telefone de paciente: padrão brasileiro (10 ou 11 dígitos) ou com DDI (12 a 15), só dígitos. */
+function telefoneOpcional(rotulo: string) {
+  return z
+    .string({ error: `${rotulo} inválido` })
+    .nullish()
+    .transform((valor) => (valor ? digitos(valor) : null))
+    .refine(
+      (valor) =>
+        valor === null ||
+        (TELEFONE_BR_DIGITOS as readonly number[]).includes(valor.length) ||
+        (valor.length >= TELEFONE_DDI_MIN && valor.length <= TELEFONE_DDI_MAX),
+      { error: `${rotulo} inválido` },
+    );
+}
+
+/** Tamanho máximo do documento aceito na entrada; a conferência do tipo fica no `superRefine`. */
+const DOCUMENTO_MAX_DIGITOS = 20;
+
 const dataOpcional = (rotulo: string) =>
   z
     .union([z.literal(''), z.iso.date({ error: `${rotulo} inválida` })])
@@ -184,138 +209,183 @@ const nome = z
  * comentário do card). Os campos do outro tipo de pessoa são descartados: PF não guarda
  * razão social etc., PJ não guarda RG, sexo etc.
  */
-export const pacienteInputSchema = z
-  .strictObject({
-    tipo: pacienteTipoSchema.default('PF'),
-    nome,
-    nomeSocial: textoOpcional(PACIENTE_NOME_MAX, 'Nome social'),
-    email: z
-      .union([z.literal(''), z.email({ error: 'Email inválido' })])
-      .nullish()
-      .transform((valor) => valor || null),
-    /** CPF (PF) ou CNPJ (PJ), conforme o `tipo`. */
-    documento: digitosOpcional('Documento', [11, 14]),
-    rg: textoOpcional(30, 'RG'),
-    menorIdade: z.boolean().default(false),
-    telefone: digitosOpcional('Telefone', [10, 11]),
-    celular: digitosOpcional('Celular', [10, 11]),
-    /** Data de nascimento (PF) ou de fundação (PJ). */
-    dataNascimento: dataOpcional('Data'),
-    sexo: z
-      .union([z.literal(''), pacienteSexoSchema])
-      .nullish()
-      .transform((valor) => valor || null),
-    profissao: textoOpcional(100, 'Profissão'),
-    origemClienteId: z
-      .union([z.literal(''), z.uuid({ error: 'Origem inválida' })])
-      .nullish()
-      .transform((valor) => valor || null),
-    status: pacienteStatusSchema.default('ATIVO'),
-    observacoes: textoOpcional(2000, 'Observações'),
-    /**
-     * Atalho do consentimento de campanhas (LGPD): quando muda, grava um registro de
-     * consentimento. Ausente = não altera. O histórico completo vem de `/consentimentos`.
-     */
-    aceitaCampanhasWhatsapp: z.boolean().optional(),
-    /** Consentimentos informados no cadastro: cada um vira um registro com data e autor. */
-    consentimentos: z.array(createConsentimentoSchema).max(3).optional(),
-    canalOrigem: enumOpcional(pacienteCanalOrigemSchema),
-    /** WhatsApp, quando diferente do celular. */
-    whatsapp: digitosOpcional('WhatsApp', [10, 11]),
-    preferenciaComunicacao: enumOpcional(pacientePreferenciaComunicacaoSchema),
-    indicacaoTipo: enumOpcional(pacienteIndicacaoTipoSchema),
-    /** Paciente ou profissional que indicou, conforme `indicacaoTipo`. */
-    indicacaoReferenciaId: idOpcional('Quem indicou é inválido'),
-    /** Texto livre de quem indicou (`indicacaoTipo = TEXTO`). */
-    indicacaoTexto: textoOpcional(PACIENTE_NOME_MAX, 'Quem indicou'),
-    /** Profissional e especialidade principais do paciente. */
-    profissionalVinculoId: idOpcional('Profissional inválido'),
-    especialidadeVinculoId: idOpcional('Especialidade inválida'),
-    razaoSocial: textoOpcional(200, 'Razão social'),
-    nomeFantasia: textoOpcional(200, 'Nome fantasia'),
-    inscricaoEstadual: textoOpcional(30, 'Inscrição estadual'),
-    representanteNome: textoOpcional(PACIENTE_NOME_MAX, 'Nome do representante'),
-    representanteCelular: digitosOpcional('Celular do representante', [10, 11]),
-    cep: digitosOpcional('CEP', [8]),
-    logradouro: textoOpcional(200, 'Logradouro'),
-    numero: textoOpcional(20, 'Número'),
-    complemento: textoOpcional(100, 'Complemento'),
-    bairro: textoOpcional(100, 'Bairro'),
-    cidade: textoOpcional(100, 'Cidade'),
-    uf: z
-      .string({ error: 'UF inválida' })
-      .trim()
-      .toUpperCase()
-      .nullish()
-      .transform((valor) => valor || null)
-      .refine((valor) => valor === null || /^[A-Z]{2}$/.test(valor), { error: 'UF inválida' }),
-    /**
-     * O usuário viu o alerta de possível duplicado (issue #149) e escolheu continuar. Não é gravado
-     * no paciente: vira um registro de auditoria.
-     */
-    duplicidadeConfirmada: z.boolean().optional(),
-    codigoIbge: z
-      .string({ error: 'Código IBGE inválido' })
-      .trim()
-      .nullish()
-      .transform((valor) => valor || null)
-      .refine((valor) => valor === null || /^\d{7}$/.test(valor), {
-        error: 'Código IBGE inválido',
-      }),
-  })
-  .superRefine((dados, ctx) => {
-    if (dados.documento) {
-      const pf = dados.tipo === 'PF';
-      if (pf ? !cpfValido(dados.documento) : !cnpjValido(dados.documento)) {
+function montarPacienteSchema(documentoIsento: (documento: string) => boolean) {
+  return z
+    .strictObject({
+      tipo: pacienteTipoSchema.default('PF'),
+      nome,
+      nomeSocial: textoOpcional(PACIENTE_NOME_MAX, 'Nome social'),
+      email: z
+        .union([z.literal(''), z.email({ error: 'Email inválido' })])
+        .nullish()
+        .transform((valor) => valor || null),
+      /** CPF (PF) ou CNPJ (PJ), conforme o `tipo`. */
+      documento: z
+        .string({ error: 'Documento inválido' })
+        .nullish()
+        .transform((valor) => (valor ? digitos(valor) : null))
+        .refine((valor) => valor === null || valor.length <= DOCUMENTO_MAX_DIGITOS, {
+          error: 'Documento inválido',
+        }),
+      rg: textoOpcional(30, 'RG'),
+      menorIdade: z.boolean().default(false),
+      telefone: telefoneOpcional('Telefone'),
+      celular: telefoneOpcional('Celular'),
+      /** Data de nascimento (PF) ou de fundação (PJ). */
+      dataNascimento: dataOpcional('Data'),
+      sexo: z
+        .union([z.literal(''), pacienteSexoSchema])
+        .nullish()
+        .transform((valor) => valor || null),
+      profissao: textoOpcional(100, 'Profissão'),
+      origemClienteId: z
+        .union([z.literal(''), z.uuid({ error: 'Origem inválida' })])
+        .nullish()
+        .transform((valor) => valor || null),
+      status: pacienteStatusSchema.default('ATIVO'),
+      observacoes: textoOpcional(2000, 'Observações'),
+      /**
+       * Atalho do consentimento de campanhas (LGPD): quando muda, grava um registro de
+       * consentimento. Ausente = não altera. O histórico completo vem de `/consentimentos`.
+       */
+      aceitaCampanhasWhatsapp: z.boolean().optional(),
+      /** Consentimentos informados no cadastro: cada um vira um registro com data e autor. */
+      consentimentos: z.array(createConsentimentoSchema).max(3).optional(),
+      canalOrigem: enumOpcional(pacienteCanalOrigemSchema),
+      /** WhatsApp, quando diferente do celular. */
+      whatsapp: telefoneOpcional('WhatsApp'),
+      preferenciaComunicacao: enumOpcional(pacientePreferenciaComunicacaoSchema),
+      indicacaoTipo: enumOpcional(pacienteIndicacaoTipoSchema),
+      /** Paciente ou profissional que indicou, conforme `indicacaoTipo`. */
+      indicacaoReferenciaId: idOpcional('Quem indicou é inválido'),
+      /** Texto livre de quem indicou (`indicacaoTipo = TEXTO`). */
+      indicacaoTexto: textoOpcional(PACIENTE_NOME_MAX, 'Quem indicou'),
+      /** Profissional e especialidade principais do paciente. */
+      profissionalVinculoId: idOpcional('Profissional inválido'),
+      especialidadeVinculoId: idOpcional('Especialidade inválida'),
+      razaoSocial: textoOpcional(200, 'Razão social'),
+      nomeFantasia: textoOpcional(200, 'Nome fantasia'),
+      inscricaoEstadual: textoOpcional(30, 'Inscrição estadual'),
+      representanteNome: textoOpcional(PACIENTE_NOME_MAX, 'Nome do representante'),
+      representanteCelular: telefoneOpcional('Celular do representante'),
+      /** Responsável legal do menor de idade (só PF com `menorIdade`). */
+      responsavelNome: textoOpcional(PACIENTE_NOME_MAX, 'Nome do responsável'),
+      responsavelParentesco: textoOpcional(PACIENTE_PARENTESCO_MAX, 'Parentesco'),
+      responsavelCelular: telefoneOpcional('Celular do responsável'),
+      cep: digitosOpcional('CEP', [8]),
+      logradouro: textoOpcional(200, 'Logradouro'),
+      numero: textoOpcional(20, 'Número'),
+      complemento: textoOpcional(100, 'Complemento'),
+      bairro: textoOpcional(100, 'Bairro'),
+      cidade: textoOpcional(100, 'Cidade'),
+      uf: z
+        .string({ error: 'UF inválida' })
+        .trim()
+        .toUpperCase()
+        .nullish()
+        .transform((valor) => valor || null)
+        .refine((valor) => valor === null || /^[A-Z]{2}$/.test(valor), { error: 'UF inválida' }),
+      /**
+       * O usuário viu o alerta de possível duplicado (issue #149) e escolheu continuar. Não é gravado
+       * no paciente: vira um registro de auditoria.
+       */
+      duplicidadeConfirmada: z.boolean().optional(),
+      codigoIbge: z
+        .string({ error: 'Código IBGE inválido' })
+        .trim()
+        .nullish()
+        .transform((valor) => valor || null)
+        .refine((valor) => valor === null || /^\d{7}$/.test(valor), {
+          error: 'Código IBGE inválido',
+        }),
+    })
+    .superRefine((dados, ctx) => {
+      if (dados.documento && !documentoIsento(dados.documento)) {
+        const pf = dados.tipo === 'PF';
+        if (pf ? !cpfValido(dados.documento) : !cnpjValido(dados.documento)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['documento'],
+            message: pf ? 'CPF inválido' : 'CNPJ inválido',
+          });
+        }
+      }
+      if (dados.indicacaoTipo === 'TEXTO' && !dados.indicacaoTexto) {
         ctx.addIssue({
           code: 'custom',
-          path: ['documento'],
-          message: pf ? 'CPF inválido' : 'CNPJ inválido',
+          path: ['indicacaoTexto'],
+          message: mensagemObrigatoria('Quem indicou'),
+        });
+      } else if (
+        (dados.indicacaoTipo === 'PACIENTE' || dados.indicacaoTipo === 'PROFISSIONAL') &&
+        !dados.indicacaoReferenciaId
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['indicacaoReferenciaId'],
+          message: mensagemObrigatoria('Quem indicou'),
         });
       }
-    }
-    if (dados.indicacaoTipo === 'TEXTO' && !dados.indicacaoTexto) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['indicacaoTexto'],
-        message: mensagemObrigatoria('Quem indicou'),
-      });
-    } else if (
-      (dados.indicacaoTipo === 'PACIENTE' || dados.indicacaoTipo === 'PROFISSIONAL') &&
-      !dados.indicacaoReferenciaId
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['indicacaoReferenciaId'],
-        message: mensagemObrigatoria('Quem indicou'),
-      });
-    }
-  })
-  .transform((dados) => {
-    // Só o dado do tipo escolhido fica: trocar de PACIENTE para TEXTO não deixa o id antigo.
-    const texto = dados.indicacaoTipo === 'TEXTO';
-    const indicacao = {
-      indicacaoReferenciaId: dados.indicacaoTipo && !texto ? dados.indicacaoReferenciaId : null,
-      indicacaoTexto: texto ? dados.indicacaoTexto : null,
-    };
-    return dados.tipo === 'PF'
-      ? {
+    })
+    .transform((dados) => {
+      // Só o dado do tipo escolhido fica: trocar de PACIENTE para TEXTO não deixa o id antigo.
+      const texto = dados.indicacaoTipo === 'TEXTO';
+      const indicacao = {
+        indicacaoReferenciaId: dados.indicacaoTipo && !texto ? dados.indicacaoReferenciaId : null,
+        indicacaoTexto: texto ? dados.indicacaoTexto : null,
+      };
+      if (dados.tipo !== 'PF') {
+        return {
           ...dados,
           ...indicacao,
-          razaoSocial: null,
-          nomeFantasia: null,
-          inscricaoEstadual: null,
-          representanteNome: null,
-          representanteCelular: null,
-        }
-      : { ...dados, ...indicacao, rg: null, sexo: null, menorIdade: false };
-  });
+          rg: null,
+          sexo: null,
+          menorIdade: false,
+          responsavelNome: null,
+          responsavelParentesco: null,
+          responsavelCelular: null,
+        };
+      }
+      // O responsável só existe para o menor de idade: desmarcar zera os três campos.
+      const responsavel = dados.menorIdade
+        ? {}
+        : { responsavelNome: null, responsavelParentesco: null, responsavelCelular: null };
+      return {
+        ...dados,
+        ...indicacao,
+        ...responsavel,
+        razaoSocial: null,
+        nomeFantasia: null,
+        inscricaoEstadual: null,
+        representanteNome: null,
+        representanteCelular: null,
+      };
+    });
+}
+
+/** Cadastro novo: o documento precisa ter o tamanho certo e os dígitos verificadores corretos. */
+export const pacienteInputSchema = montarPacienteSchema(() => false);
+
+/**
+ * Corpo do `PATCH`: o documento não é conferido aqui. O service confere só quando o documento
+ * (ou o tipo) muda, para o cadastro migrado do legado com CPF inválido continuar editável (#292).
+ */
+const pacienteEdicaoApiSchema = montarPacienteSchema(() => true);
+
+/**
+ * Formulário de edição: um documento igual ao já gravado não é conferido (aviso sem bloqueio);
+ * um documento novo passa pela mesma validação do cadastro.
+ */
+export function pacienteEdicaoSchema(documentoAtual: string | null | undefined) {
+  const atual = documentoAtual ? digitos(documentoAtual) : null;
+  return montarPacienteSchema((documento) => documento === atual);
+}
 
 export type PacienteInput = z.input<typeof pacienteInputSchema>;
 export type CreatePacienteInput = z.output<typeof pacienteInputSchema>;
 export type UpdatePacienteInput = CreatePacienteInput;
 export const createPacienteSchema = pacienteInputSchema;
-export const updatePacienteSchema = pacienteInputSchema;
+export const updatePacienteSchema = pacienteEdicaoApiSchema;
 
 export const PACIENTE_SORT_FIELDS = ['nome', 'telefone', 'email', 'origem', 'status'] as const;
 
@@ -402,6 +472,9 @@ export const pacienteSchema = z.object({
   inscricaoEstadual: nullableText,
   representanteNome: nullableText,
   representanteCelular: nullableText,
+  responsavelNome: nullableText,
+  responsavelParentesco: nullableText,
+  responsavelCelular: nullableText,
   cep: nullableText,
   logradouro: nullableText,
   numero: nullableText,

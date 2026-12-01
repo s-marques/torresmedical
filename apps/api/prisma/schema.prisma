@@ -371,6 +371,10 @@ model Paciente {
   inscricaoEstadual       String?                         @map("inscricao_estadual")
   representanteNome       String?                         @map("representante_nome")
   representanteCelular    String?                         @map("representante_celular")
+  /// Responsável legal do menor de idade (PF com menor_idade): nome, parentesco (texto livre) e celular.
+  responsavelNome         String?                         @map("responsavel_nome")
+  responsavelParentesco   String?                         @map("responsavel_parentesco")
+  responsavelCelular      String?                         @map("responsavel_celular")
   cep                     String?
   logradouro              String?
   numero                  String?

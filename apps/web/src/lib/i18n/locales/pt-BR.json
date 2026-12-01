@@ -1757,6 +1757,17 @@
         "canalObrigatorio": "Informe onde foi dado o consentimento.",
         "edicao": "Para registrar ou revogar um consentimento, abra o detalhe do paciente."
       }
+    },
+    "responsavel": {
+      "titulo": "Responsável legal",
+      "nome": "Nome do responsável",
+      "parentesco": "Parentesco",
+      "parentescoDica": "Ex.: Mãe, Pai, Tutor",
+      "celular": "Celular do responsável"
+    },
+    "avisoDocumento": {
+      "cpf": "Este CPF não passa na validação do dígito verificador. Confira com o paciente; o cadastro pode ser salvo assim.",
+      "cnpj": "Este CNPJ não passa na validação do dígito verificador. Confira o número; o cadastro pode ser salvo assim."
     }
   },
   "pacienteDuplicidade": {
