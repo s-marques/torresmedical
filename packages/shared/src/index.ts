@@ -95,6 +95,7 @@ export * from './schemas/gestao-profissionais/profissional';
 export * from './schemas/gestao-profissionais/profissional-agenda';
 export * from './schemas/gestao-profissionais/profissional-documento';
 export * from './schemas/gestao-profissionais/profissional-legado';
+export * from './schemas/gestao-profissionais/contrato-sala-legado';
 export * from './schemas/gestao-profissionais/profissional-onboarding';
 export * from './schemas/gestao-profissionais/profissional-historico';
 export * from './schemas/gestao-profissionais/profissional-classificacao';
