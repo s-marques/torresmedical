@@ -79,7 +79,7 @@ export function ListaMensagens({
                   {rotuloDoDia(new Date(mensagem.enviadaEm))}
                 </p>
               )}
-              <MensagemBalao mensagem={mensagem} />
+              <MensagemBalao mensagem={mensagem} conversaId={conversaId} />
             </Fragment>
           );
         })}

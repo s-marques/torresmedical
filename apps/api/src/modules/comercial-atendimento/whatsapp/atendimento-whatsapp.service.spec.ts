@@ -296,7 +296,10 @@ describe('AtendimentoWhatsappService', () => {
               aplicadaPorId: OUTRO_USUARIO_ID,
               tag: { id: 't1', nome: 'Alfa', cor: '#111111', deletedAt: null },
             },
-            { aplicadaPorId: null, tag: { id: 't2', nome: 'Beta', cor: '#000000', deletedAt: null } },
+            {
+              aplicadaPorId: null,
+              tag: { id: 't2', nome: 'Beta', cor: '#000000', deletedAt: null },
+            },
           ],
         }),
       );
@@ -363,7 +366,11 @@ describe('AtendimentoWhatsappService', () => {
         new Map([['ar1', { id: 'ar1', nomeOriginal: 'foto.jpg', contentType: 'image/jpeg' }]]),
       );
 
-      const pagina = await service.mensagens(ID, { page: 1, pageSize: 10, sort: { field: 'enviadaEm', direction: 'desc' } } as never);
+      const pagina = await service.mensagens(ID, {
+        page: 1,
+        pageSize: 10,
+        sort: { field: 'enviadaEm', direction: 'desc' },
+      } as never);
 
       expect(arquivos.metadadosPorIds).toHaveBeenCalledWith(['ar1']);
       const [comMidia, apagada, indisponivel] = pagina.data;

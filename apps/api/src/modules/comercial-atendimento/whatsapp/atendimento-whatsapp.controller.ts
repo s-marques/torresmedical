@@ -70,10 +70,7 @@ export class AtendimentoWhatsappController {
   })
   @ApiZodResponse(200, arquivoLinkSchema)
   @ApiErrorResponses(400, 401, 403, 404)
-  midia(
-    @IdParam() id: string,
-    @IdParam('mensagemId') mensagemId: string,
-  ): Promise<ArquivoLink> {
+  midia(@IdParam() id: string, @IdParam('mensagemId') mensagemId: string): Promise<ArquivoLink> {
     return this.atendimento.linkMidia(id, mensagemId);
   }
 

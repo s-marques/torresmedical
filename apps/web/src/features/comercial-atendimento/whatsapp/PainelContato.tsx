@@ -13,6 +13,7 @@ import { Link } from 'react-router';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
 import { AvatarContato } from './AvatarContato';
+import { horaDaMensagem } from './formatar';
 import { useAlterarTagDaConversa } from './use-whatsapp';
 
 function Secao({ titulo, children }: Readonly<{ titulo: string; children: ReactNode }>) {
@@ -38,14 +39,14 @@ const ACOES_RAPIDAS: readonly { rotulo: string; rota: string; icone: LucideIcon 
 
 /** Painel direito: contato, tags da conversa, ações rápidas e observações do paciente. */
 export function PainelContato({ conversa }: Readonly<{ conversa: ConversaWhatsappDetalhe }>) {
-  const { contato, canal, tags } = conversa;
+  const { contato, canal, tags, transferencia, observacaoBot } = conversa;
   const removerTag = useAlterarTagDaConversa(conversa.id);
   const vinculado = contato.pacienteId !== null;
 
   return (
     <aside aria-label="Detalhes da conversa" className="w-72 shrink-0 overflow-y-auto border-l">
       <div className="grid justify-items-center gap-1 px-4 py-5 text-center">
-        <AvatarContato nome={contato.nome} className="size-16 text-xl" />
+        <AvatarContato nome={contato.nome} fotoUrl={contato.fotoUrl} className="size-16 text-xl" />
         <p className="text-sm font-semibold">
           {contato.nome ?? formatarTelefoneWhatsapp(contato.telefone)}
         </p>
@@ -83,6 +84,7 @@ export function PainelContato({ conversa }: Readonly<{ conversa: ConversaWhatsap
             {tags.map((tag) => (
               <li
                 key={tag.id}
+                title={tag.aplicadaPor ? `Aplicada por ${tag.aplicadaPor}` : undefined}
                 className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white"
                 style={{ backgroundColor: tag.cor }}
               >
@@ -102,6 +104,22 @@ export function PainelContato({ conversa }: Readonly<{ conversa: ConversaWhatsap
           </ul>
         )}
       </Secao>
+
+      {observacaoBot && (
+        <Secao titulo="Resumo do assistente">
+          <p className="text-sm whitespace-pre-wrap text-muted-foreground">{observacaoBot}</p>
+        </Secao>
+      )}
+
+      {transferencia && (
+        <Secao titulo="Última transferência">
+          <p className="text-sm text-muted-foreground">
+            {transferencia.de ? `De ${transferencia.de}` : 'Transferida'} em{' '}
+            {new Date(transferencia.em).toLocaleDateString('pt-BR')} às{' '}
+            {horaDaMensagem(new Date(transferencia.em))}
+          </p>
+        </Secao>
+      )}
 
       <Secao titulo="Ações rápidas">
         <ul className="grid gap-1">

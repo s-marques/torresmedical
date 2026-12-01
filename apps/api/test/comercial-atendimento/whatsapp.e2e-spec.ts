@@ -669,7 +669,13 @@ describe('WhatsApp (e2e)', () => {
         const hora = (minuto: number) => new Date(Date.UTC(2026, 4, 20, 12, minuto));
         await prisma.mensagemWhatsapp.createMany({
           data: [
-            { ...base, tipo: 'IMAGEM', arquivoId: arquivo.id, idExterno: 'wamid.1', enviadaEm: hora(0) },
+            {
+              ...base,
+              tipo: 'IMAGEM',
+              arquivoId: arquivo.id,
+              idExterno: 'wamid.1',
+              enviadaEm: hora(0),
+            },
             { ...base, tipo: 'AUDIO', midiaIndisponivel: true, enviadaEm: hora(1) },
             { ...base, tipo: 'LOCALIZACAO', conteudo: 'lat:-15.60,lng:-56.04', enviadaEm: hora(2) },
             {
@@ -715,7 +721,10 @@ describe('WhatsApp (e2e)', () => {
           midiaIndisponivel: false,
         });
         expect(data[5]).toMatchObject({ midia: null, midiaIndisponivel: true });
-        expect(data[3]).toMatchObject({ autor: 'SISTEMA', conteudo: expect.stringContaining('[SISTEMA]') });
+        expect(data[3]).toMatchObject({
+          autor: 'SISTEMA',
+          conteudo: expect.stringContaining('[SISTEMA]'),
+        });
         expect(data[2]).toMatchObject({
           apagadaEm: '2026-05-20T12:04:00.000Z',
           conteudoOriginal: 'texto antes de apagar',

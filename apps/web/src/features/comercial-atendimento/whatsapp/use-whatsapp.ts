@@ -1,4 +1,5 @@
 import {
+  arquivoLinkSchema,
   BUSCA_CONVERSAS_MIN,
   contadoresConversasWhatsappSchema,
   conversaWhatsappDetalheSchema,
@@ -177,6 +178,22 @@ export function useMensagens(id: string) {
   });
   const mensagens = (consulta.data?.pages ?? []).flatMap((pagina) => pagina.data).reverse();
   return { ...consulta, mensagens };
+}
+
+/** Link temporário da mídia da mensagem; só busca quando o balão pede (`habilitado`). */
+export function useMidiaDaMensagem(conversaId: string, mensagemId: string, habilitado: boolean) {
+  return useQuery({
+    queryKey: [...RAIZ, 'midia', conversaId, mensagemId] as const,
+    queryFn: ({ signal }) =>
+      apiFetch(`${URL_CONVERSAS}/${conversaId}/mensagens/${mensagemId}/midia`, {
+        schema: arquivoLinkSchema,
+        signal,
+      }),
+    enabled: habilitado,
+    // O link vale alguns minutos: reaproveita dentro desse prazo, sem refazer a cada 10 s.
+    staleTime: 60_000,
+    refetchInterval: false,
+  });
 }
 
 /** Mutations do painel: ao concluir, lista, contadores, cabeçalho e mensagens são buscados de novo. */
