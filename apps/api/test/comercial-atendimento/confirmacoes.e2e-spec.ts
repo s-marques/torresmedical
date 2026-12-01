@@ -203,7 +203,17 @@ describe('Confirmações (e2e)', () => {
         (await http().post(`${BASE}/${a.id}/enviar`).expect(200)).body,
       );
       expect(reenvio.envios).toEqual([
+        expect.objectContaining({ etapa: 'MSG1', status: 'FALHA' }),
         expect.objectContaining({ etapa: 'MSG1', status: 'ENVIADO' }),
+      ]);
+      // A falha continua no histórico: o reenvio é a tentativa 2.
+      const tentativas = await prisma.envioConfirmacao.findMany({
+        where: { agendamentoId: a.id },
+        orderBy: { tentativa: 'asc' },
+      });
+      expect(tentativas.map((e) => [e.tentativa, e.status])).toEqual([
+        [1, 'FALHA'],
+        [2, 'ENVIADO'],
       ]);
     });
 
@@ -556,7 +566,7 @@ describe('Confirmações (e2e)', () => {
       expect(envios.map((e) => e.etapa)).toEqual(['MSG2']);
     });
 
-    it('lembrete do dia: texto de confirmado ou não, só para consultas que ainda não começaram', async () => {
+    it('lembrete do dia para todos e "não confirmou" depois, só para quem segue pendente', async () => {
       await conectarCanal();
       await agendar('Ana Fictícia', { status: 'CONFIRMADO' });
       await agendar('Bia Fictícia');
@@ -566,12 +576,110 @@ describe('Confirmações (e2e)', () => {
       const mensagens = await prisma.mensagemWhatsapp.findMany({ orderBy: { createdAt: 'asc' } });
       expect(mensagens.map((m) => m.conteudo.split('\n')[0]).sort()).toEqual([
         'Bom dia Ana Fictícia!',
-        'Olá Bia Fictícia!',
+        'Bom dia Bia Fictícia!',
       ]);
+      // 09:30: só a pendente recebe o "não confirmou", uma vez só.
+      const nove = agoraNaClinica(new Date('2026-11-18T12:30:00Z'));
+      expect(await app.get(ConfirmacoesAgendador).rodar(nove)).toBe(1);
+      expect(await app.get(ConfirmacoesAgendador).rodar(nove)).toBe(0);
+      const naoConfirmou = await prisma.envioConfirmacao.findMany({
+        where: { etapa: 'LEMBRETE_NAO_CONFIRMOU' },
+        include: { agendamento: { include: { paciente: true } } },
+      });
+      expect(naoConfirmou.map((e) => e.agendamento.paciente.nome)).toEqual(['Bia Fictícia']);
       // Depois das 14:00 a consulta já começou.
       const tarde = agoraNaClinica(new Date('2026-11-18T18:00:00Z'));
       await prisma.envioConfirmacao.deleteMany();
       expect(await app.get(ConfirmacoesAgendador).rodar(tarde)).toBe(0);
+    });
+  });
+
+  describe('Respostas e histórico', () => {
+    it('confirmar e cancelar pela linha registram a resposta manual, auditada, no histórico', async () => {
+      const a = await agendar('Ana Fictícia');
+      const b = await agendar('Bia Fictícia');
+      await http().post(`${BASE}/${a.id}/confirmar`).expect(200);
+      const motivo = await criarMotivo(prisma, 'CONSULTA');
+      await http().post(`${BASE}/${b.id}/cancelar`).send({ motivoId: motivo.id }).expect(200);
+      const respostas = await prisma.respostaConfirmacao.findMany({
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(respostas.map((r) => [r.tipo, r.canal])).toEqual([
+        ['CONFIRMOU', 'MANUAL'],
+        ['CANCELOU', 'MANUAL'],
+      ]);
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: 'RespostaConfirmacao',
+        entityId: respostas[0]!.id,
+        after: { agendamentoId: a.id, tipo: 'CONFIRMOU', canal: 'MANUAL' },
+        userId: usuario.id,
+      });
+      const historico = confirmacaoHistoricoPageSchema.parse(
+        (await http().get(`${BASE}/historico`).expect(200)).body,
+      );
+      expect(historico.meta.total).toBe(2);
+      expect(historico.data.map((h) => [h.tipo, h.resposta, h.canal])).toEqual(
+        expect.arrayContaining([
+          ['RESPOSTA', 'CONFIRMOU', 'MANUAL'],
+          ['RESPOSTA', 'CANCELOU', 'MANUAL'],
+        ]),
+      );
+    });
+
+    it('histórico mescla envios e respostas, pagina e mostra REAGENDAR no status', async () => {
+      const a = await agendar('Ana Fictícia', { status: 'REAGENDAR' });
+      await prisma.envioConfirmacao.create({
+        data: {
+          agendamentoId: a.id,
+          etapa: 'MSG1',
+          status: 'ENVIADO',
+          createdAt: new Date('2026-11-16T11:00:00Z'),
+        },
+      });
+      await prisma.respostaConfirmacao.create({
+        data: {
+          agendamentoId: a.id,
+          tipo: 'REAGENDAR',
+          canal: 'WHATSAPP',
+          respondidoEm: new Date('2026-11-16T12:00:00Z'),
+        },
+      });
+      await prisma.envioConfirmacao.create({
+        data: {
+          agendamentoId: a.id,
+          etapa: 'MSG2',
+          status: 'FALHA',
+          erro: 'SEM_CANAL',
+          createdAt: new Date('2026-11-16T10:00:00Z'),
+        },
+      });
+      const p1 = confirmacaoHistoricoPageSchema.parse(
+        (await http().get(`${BASE}/historico`).query({ page: 1, pageSize: 2 }).expect(200)).body,
+      );
+      expect(p1.meta).toMatchObject({ total: 3, totalPages: 2 });
+      expect(p1.data.map((h) => h.resposta ?? h.etapa)).toEqual(['REAGENDAR', 'MSG1']);
+      const p2 = confirmacaoHistoricoPageSchema.parse(
+        (await http().get(`${BASE}/historico`).query({ page: 2, pageSize: 2 }).expect(200)).body,
+      );
+      expect(p2.data[0]).toMatchObject({
+        tipo: 'ENVIO',
+        etapa: 'MSG2',
+        status: 'FALHA',
+        erro: 'SEM_CANAL',
+        tentativa: 1,
+      });
+      expect((await lista()).data[0]?.status).toBe('REAGENDAR');
+      await http().get(`${BASE}/historico`).query({ page: 0 }).expect(400);
+    });
+
+    it('cancelar a partir de Reagendar é permitido', async () => {
+      const a = await agendar('Ana Fictícia', { status: 'REAGENDAR' });
+      const motivo = await criarMotivo(prisma, 'CONSULTA');
+      await http().post(`${BASE}/${a.id}/cancelar`).send({ motivoId: motivo.id }).expect(200);
+      expect((await prisma.agendamento.findUniqueOrThrow({ where: { id: a.id } })).status).toBe(
+        'CANCELADO',
+      );
     });
   });
 });

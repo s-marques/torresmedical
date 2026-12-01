@@ -18,6 +18,8 @@ vi.setConfig({ testTimeout: 20_000 });
 const API = '/api/comercial-atendimento/confirmacoes';
 const C1 = '00000000-0000-4000-8000-0000000000f1';
 const C2 = '00000000-0000-4000-8000-0000000000f2';
+const H3 = '00000000-0000-4000-8000-0000000000f3';
+const H4 = '00000000-0000-4000-8000-0000000000f4';
 const M1 = '00000000-0000-4000-8000-0000000000a1';
 const TIPO = '00000000-0000-4000-8000-0000000000b1';
 
@@ -53,19 +55,51 @@ const CONFIRMACOES = [
 const HISTORICO: ConfirmacaoHistorico[] = [
   {
     id: C1,
+    tipo: 'ENVIO',
     agendamentoNumero: 767,
     etapa: 'MSG1',
+    tentativa: 1,
     status: 'FALHA',
     erro: 'SEM_CANAL',
+    resposta: null,
+    canal: null,
     ocorridoEm: '2026-11-17T11:15:00.000Z',
   },
   {
     id: C2,
+    tipo: 'ENVIO',
     agendamentoNumero: 768,
-    etapa: 'MSG2',
+    etapa: 'LEMBRETE_NAO_CONFIRMOU',
+    tentativa: 2,
     status: 'ENVIADO',
     erro: null,
+    resposta: null,
+    canal: null,
     ocorridoEm: '2026-11-17T15:00:00.000Z',
+  },
+  {
+    id: H3,
+    tipo: 'RESPOSTA',
+    agendamentoNumero: 769,
+    etapa: null,
+    tentativa: null,
+    status: null,
+    erro: null,
+    resposta: 'REAGENDAR',
+    canal: 'WHATSAPP',
+    ocorridoEm: '2026-11-17T16:00:00.000Z',
+  },
+  {
+    id: H4,
+    tipo: 'RESPOSTA',
+    agendamentoNumero: 770,
+    etapa: null,
+    tentativa: null,
+    status: null,
+    erro: null,
+    resposta: 'CONFIRMOU',
+    canal: 'MANUAL',
+    ocorridoEm: '2026-11-17T17:00:00.000Z',
   },
 ];
 
@@ -324,6 +358,26 @@ describe('Confirmações (/confirmacoes)', () => {
     expect(falha).toHaveTextContent('MSG1');
     const ok = screen.getByText('Agendamento #768').closest('tr')!;
     expect(ok).toHaveTextContent('whatsapp - enviado');
+    expect(ok).toHaveTextContent('Lembrete (não confirmou) (tentativa 2)');
+  });
+
+  it('Pendentes: mostra o status Reagendar e ainda permite cancelar', async () => {
+    renderTela({ rotas: { [API]: () => pagina([confirmacao({ status: 'REAGENDAR' })]) } });
+    const linha = (await screen.findByText('Ana Fictícia')).closest('tr')!;
+    expect(linha).toHaveTextContent('Reagendar');
+    expect(within(linha).getByRole('button', { name: 'Cancelar' })).toBeEnabled();
+    expect(within(linha).getByRole('button', { name: 'Confirmar' })).toBeDisabled();
+  });
+
+  it('Histórico: mostra as respostas do paciente e da recepção com o canal', async () => {
+    const { user } = renderTela();
+    await user.click(await screen.findByRole('tab', { name: 'Historico' }));
+    const reagendar = (await screen.findByText('Agendamento #769')).closest('tr')!;
+    expect(reagendar).toHaveTextContent('Resposta do paciente');
+    expect(reagendar).toHaveTextContent('whatsapp - reagendar');
+    const manual = screen.getByText('Agendamento #770').closest('tr')!;
+    expect(manual).toHaveTextContent('Resposta manual (agenda)');
+    expect(manual).toHaveTextContent('manual - confirmado');
   });
 
   it('Modelos e Config: mostra a configuração e salva', async () => {

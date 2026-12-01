@@ -1859,6 +1859,7 @@ model Agendamento {
   formaPagamento    FormaPagamento?          @relation(fields: [formaPagamentoId], references: [id], onDelete: Restrict)
   recebimentos      AgendamentoRecebimento[]
   enviosConfirmacao EnvioConfirmacao[]
+  respostasConfirmacao RespostaConfirmacao[]
 
   @@index([profissionalId, inicio])
   @@index([salaId, inicio])
@@ -3600,8 +3601,25 @@ enum ConfirmacaoEtapa {
   MSG2
   MSG3
   LEMBRETE
+  /// Segundo lembrete do dia, só para quem ainda não confirmou (horário `horarioNaoConfirmou`).
+  LEMBRETE_NAO_CONFIRMOU
 
   @@map("confirmacao_etapa")
+}
+
+enum ConfirmacaoRespostaTipo {
+  CONFIRMOU
+  REAGENDAR
+  CANCELOU
+
+  @@map("confirmacao_resposta_tipo")
+}
+
+enum ConfirmacaoRespostaCanal {
+  WHATSAPP
+  MANUAL
+
+  @@map("confirmacao_resposta_canal")
 }
 
 enum ConfirmacaoEnvioStatus {
@@ -3653,13 +3671,15 @@ model ModeloConfirmacao {
 }
 
 /// Dono: comercial-atendimento. Uma mensagem de confirmação (MSG1/2/3 ou lembrete) de um
-/// agendamento. Único por agendamento e etapa: garante que o envio não se repete. Também é o
-/// "Histórico" da tela.
+/// agendamento. Único por agendamento, etapa e tentativa: o agendador não repete a etapa e cada
+/// reenvio após falha vira uma nova tentativa, sem apagar a anterior. Também é o "Histórico" da tela.
 model EnvioConfirmacao {
   id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agendamentoId      String                 @map("agendamento_id") @db.Uuid
   etapa              ConfirmacaoEtapa
   status             ConfirmacaoEnvioStatus
+  /// 1 no primeiro envio; cada reenvio da mesma etapa soma 1.
+  tentativa          Int                    @default(1)
   /// Motivo da falha (sem dados pessoais), ex.: SEM_CANAL, SEM_CELULAR.
   erro               String?
   /// Quando a recepção disparou o envio pela linha; vazio = agendador.
@@ -3670,9 +3690,26 @@ model EnvioConfirmacao {
   agendamento      Agendamento       @relation(fields: [agendamentoId], references: [id], onDelete: Restrict)
   mensagemWhatsapp MensagemWhatsapp? @relation(fields: [mensagemWhatsappId], references: [id], onDelete: SetNull)
 
-  @@unique([agendamentoId, etapa])
+  @@unique([agendamentoId, etapa, tentativa])
   @@index([createdAt])
   @@map("envios_confirmacao")
+}
+
+/// Dono: comercial-atendimento. Resposta ao pedido de confirmação (paciente pelo WhatsApp ou
+/// recepção pela agenda). Imutável: cada resposta é um evento do histórico da tela Confirmações.
+model RespostaConfirmacao {
+  id            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agendamentoId String                   @map("agendamento_id") @db.Uuid
+  tipo          ConfirmacaoRespostaTipo
+  canal         ConfirmacaoRespostaCanal
+  respondidoEm  DateTime                 @default(now()) @map("respondido_em") @db.Timestamptz(3)
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  agendamento Agendamento @relation(fields: [agendamentoId], references: [id], onDelete: Restrict)
+
+  @@index([agendamentoId])
+  @@index([respondidoEm])
+  @@map("respostas_confirmacao")
 }
 
 /// Dono: compras-estoque. Baixa de insumos (tela `/baixa-insumos`, issue #17). Imutável: sem

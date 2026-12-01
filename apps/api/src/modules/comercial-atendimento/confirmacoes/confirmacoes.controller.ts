@@ -109,7 +109,9 @@ export class ConfirmacoesController {
 
   @Get('historico')
   @RequirePermission(`${PERMISSAO}.ver`)
-  @ApiOperation({ summary: 'Aba Histórico: envios de confirmação, do mais recente ao mais antigo' })
+  @ApiOperation({
+    summary: 'Aba Histórico: envios, falhas e respostas, do mais recente ao mais antigo',
+  })
   @ApiZodQuery(listHistoricoConfirmacoesQuerySchema)
   @ApiZodResponse(200, confirmacaoHistoricoPageSchema)
   @ApiErrorResponses(400, 401, 403)

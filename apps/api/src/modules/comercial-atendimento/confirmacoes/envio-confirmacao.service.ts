@@ -49,7 +49,8 @@ function dataEHora(inicio: Date): { data: string; hora: string } {
 /**
  * Envio das mensagens de confirmação (MSG1/2/3 e lembrete do dia): monta o texto do modelo do
  * tipo, grava a mensagem "Pendente" no WhatsApp do profissional (ou da clínica) e registra o
- * envio. Um envio por agendamento e etapa: repetir a chamada não manda a mensagem de novo.
+ * envio. Uma etapa enviada não sai de novo; após uma falha, o reenvio vira uma nova tentativa e
+ * a anterior continua no histórico.
  */
 @Injectable()
 export class EnvioConfirmacaoService {
@@ -63,15 +64,16 @@ export class EnvioConfirmacaoService {
 
   /**
    * Envia a etapa do agendamento. Devolve `false` quando a etapa já foi enviada (idempotente).
-   * Falha de canal ou de telefone não lança: fica no histórico como `FALHA` e pode ser
-   * reenviada pela linha da tela.
+   * Falha de canal ou de telefone não lança: fica no histórico como `FALHA` e o reenvio pela
+   * linha da tela grava uma nova tentativa, mantendo a anterior.
    */
   async enviar(agendamentoId: string, etapa: ConfirmacaoEtapa, manual: boolean): Promise<boolean> {
     const tx = this.txHost.tx;
-    const anterior = await tx.envioConfirmacao.findUnique({
-      where: { agendamentoId_etapa: { agendamentoId, etapa } },
+    const anteriores = await tx.envioConfirmacao.findMany({
+      where: { agendamentoId, etapa },
+      select: { status: true, tentativa: true },
     });
-    if (anterior?.status === 'ENVIADO') return false;
+    if (anteriores.some((e) => e.status === 'ENVIADO')) return false;
 
     const agendamento = await tx.agendamento.findFirst({
       where: { id: agendamentoId, deletedAt: null },
@@ -79,19 +81,25 @@ export class EnvioConfirmacaoService {
     });
     if (!agendamento) return false;
 
+    const tentativa = Math.max(0, ...anteriores.map((e) => e.tentativa)) + 1;
     const { status, erro, mensagemId } = await this.registrarMensagem(agendamento, etapa);
-    const dados = { status, erro, manual, mensagemWhatsappId: mensagemId, createdAt: new Date() };
-    const envio = await tx.envioConfirmacao.upsert({
-      where: { agendamentoId_etapa: { agendamentoId, etapa } },
-      create: { agendamentoId, etapa, ...dados },
-      update: dados,
+    const envio = await tx.envioConfirmacao.create({
+      data: {
+        agendamentoId,
+        etapa,
+        tentativa,
+        status,
+        erro,
+        manual,
+        mensagemWhatsappId: mensagemId,
+      },
     });
     await this.audit.record({
-      action: anterior ? 'UPDATE' : 'CREATE',
+      action: 'CREATE',
       entity: 'EnvioConfirmacao',
       entityId: envio.id,
-      before: anterior ? { etapa, status: anterior.status, erro: anterior.erro } : null,
-      after: { agendamentoId, etapa, status, erro, manual },
+      before: null,
+      after: { agendamentoId, etapa, tentativa, status, erro, manual },
     });
     return true;
   }
@@ -109,7 +117,7 @@ export class EnvioConfirmacaoService {
     if (!canalId) return falha('SEM_CANAL');
 
     const modelo = (await this.config.modeloDoTipo(agendamento.tipoAgendamentoId)) ?? MODELO_PADRAO;
-    const texto = textoDaEtapa(modelo, etapa, agendamento.status === 'CONFIRMADO');
+    const texto = textoDaEtapa(modelo, etapa);
     const conteudo = aplicarVariaveisConfirmacao(texto, {
       nome: paciente.nome,
       profissional: profissional.nome,
@@ -131,7 +139,9 @@ export class EnvioConfirmacaoService {
    * Rodada do agendador (a cada minuto). Com a função ativa:
    * - MSG1/2/3: agendamentos pendentes do dia `hoje + antecedência`, cada etapa na janela entre
    *   o horário dela e o da próxima (agendamento criado depois não recebe as anteriores);
-   * - lembrete: agendamentos de hoje, confirmados ou pendentes, que ainda não começaram.
+   * - lembrete: agendamentos de hoje, confirmados ou pendentes, que ainda não começaram;
+   * - lembrete "não confirmou": segunda mensagem do dia, no horário `horarioNaoConfirmou`, só
+   *   para quem ainda está pendente.
    * Quem confirmou ou cancelou deixa de receber MSG1/2/3. Devolve quantos envios fez.
    */
   async dispararDevidos(agora: { instante: Date; dia: string; hora: string }): Promise<number> {
@@ -153,6 +163,12 @@ export class EnvioConfirmacaoService {
       total += await this.enviarEtapa('LEMBRETE', {
         inicio: { gte: agora.instante, lt: intervaloDoDia(agora.dia).lt },
         status: { in: ['AGENDADO', 'CONFIRMADO'] },
+      });
+    }
+    if (agora.hora >= config.horarioNaoConfirmou) {
+      total += await this.enviarEtapa('LEMBRETE_NAO_CONFIRMOU', {
+        inicio: { gte: agora.instante, lt: intervaloDoDia(agora.dia).lt },
+        status: 'AGENDADO',
       });
     }
     return total;

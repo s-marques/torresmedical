@@ -18,12 +18,12 @@ describe('intervaloDoDia', () => {
 });
 
 describe('textoDaEtapa', () => {
-  it('escolhe o texto da etapa e, no lembrete, o de confirmado ou não', () => {
-    expect(textoDaEtapa(MODELO_PADRAO, 'MSG1', false)).toBe(MODELO_PADRAO.msg1);
-    expect(textoDaEtapa(MODELO_PADRAO, 'MSG2', true)).toBe(MODELO_PADRAO.msg2);
-    expect(textoDaEtapa(MODELO_PADRAO, 'MSG3', false)).toBe(MODELO_PADRAO.msg3);
-    expect(textoDaEtapa(MODELO_PADRAO, 'LEMBRETE', true)).toBe(MODELO_PADRAO.lembreteConfirmado);
-    expect(textoDaEtapa(MODELO_PADRAO, 'LEMBRETE', false)).toBe(
+  it('escolhe o texto de cada etapa, com o lembrete "não confirmou" próprio', () => {
+    expect(textoDaEtapa(MODELO_PADRAO, 'MSG1')).toBe(MODELO_PADRAO.msg1);
+    expect(textoDaEtapa(MODELO_PADRAO, 'MSG2')).toBe(MODELO_PADRAO.msg2);
+    expect(textoDaEtapa(MODELO_PADRAO, 'MSG3')).toBe(MODELO_PADRAO.msg3);
+    expect(textoDaEtapa(MODELO_PADRAO, 'LEMBRETE')).toBe(MODELO_PADRAO.lembreteConfirmado);
+    expect(textoDaEtapa(MODELO_PADRAO, 'LEMBRETE_NAO_CONFIRMOU')).toBe(
       MODELO_PADRAO.lembreteNaoConfirmado,
     );
   });
