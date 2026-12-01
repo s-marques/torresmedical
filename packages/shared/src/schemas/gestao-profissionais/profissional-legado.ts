@@ -44,23 +44,25 @@ const PROFISSAO_POR_CONSELHO: Record<string, ProfissionalProfissao> = {
 export interface RegistroLegado {
   /** Registro completo, como veio (sem espaços nas pontas). Nulo se vazio. */
   registro: string | null;
-  /** Sigla do conselho em maiúsculas ("CRM"), quando o texto começa por letras. */
+  /** Sigla do conselho em maiúsculas ("CRM"). Sem conselho conhecido, a primeira palavra do texto. */
   conselho: string | null;
   profissao: ProfissionalProfissao;
 }
 
 /**
- * Deduz a profissão pelo prefixo do conselho em `registro_profissional` ("CRM 12345").
- * Sem prefixo ou com conselho não mapeado, a profissão é `OUTRA`. O registro é mantido inteiro.
+ * Deduz a profissão pela sigla do conselho em `registro_profissional`, em qualquer posição
+ * ("CRM 12345", "CRM-MT 2187", "15995 CRN MT"). Sem conselho conhecido, a profissão é `OUTRA`.
+ * O registro é mantido inteiro.
  */
 export function interpretarRegistroLegado(valor: string | null | undefined): RegistroLegado {
   const registro = valor?.trim() || null;
   if (!registro) return { registro: null, conselho: null, profissao: 'OUTRA' };
-  const conselho = /^[A-Za-z]+/.exec(registro)?.[0].toUpperCase() ?? null;
+  const palavras = Array.from(registro.matchAll(/[A-Za-z]+/g), (m) => m[0].toUpperCase());
+  const conhecido = palavras.find((palavra) => palavra in PROFISSAO_POR_CONSELHO);
   return {
     registro,
-    conselho,
-    profissao: (conselho && PROFISSAO_POR_CONSELHO[conselho]) || 'OUTRA',
+    conselho: conhecido ?? palavras[0] ?? null,
+    profissao: (conhecido && PROFISSAO_POR_CONSELHO[conhecido]) || 'OUTRA',
   };
 }
 
@@ -130,7 +132,7 @@ export function mapearCorLegado(valor: string | null | undefined): ProfissionalC
 }
 
 export interface EspecialidadeLegado {
-  /** Nome para buscar em `Especialidade` (criar se não existir). Nulo se não há especialidade. */
+  /** Nome para buscar em `Especialidade` (sem diferenciar maiúsculas; criar se não existir). */
   nomeEspecialidade: string | null;
   /** Texto de `outras_especialidades`, preservado como está. */
   outrasEspecialidades: string | null;
@@ -138,7 +140,8 @@ export interface EspecialidadeLegado {
 
 /**
  * `especialidade` (texto) + `outras_especialidades` → especialidade a vincular.
- * Com o sentinela `__outro__`, a especialidade real é o texto de `outras_especialidades`.
+ * Com o sentinela `__outro__` não há especialidade a vincular: no legado o texto de
+ * `outras_especialidades` é uma lista de termos ("locação, aluguel, contrato"), não um nome.
  * `outras_especialidades` nunca se perde.
  */
 export function resolverEspecialidadeLegado(
@@ -148,7 +151,7 @@ export function resolverEspecialidadeLegado(
   const outras = outrasEspecialidades?.trim() || null;
   const nome = especialidade?.trim() || null;
   if (nome === ESPECIALIDADE_LEGADO_OUTRO) {
-    return { nomeEspecialidade: outras, outrasEspecialidades: outras };
+    return { nomeEspecialidade: null, outrasEspecialidades: outras };
   }
   return { nomeEspecialidade: nome, outrasEspecialidades: outras };
 }

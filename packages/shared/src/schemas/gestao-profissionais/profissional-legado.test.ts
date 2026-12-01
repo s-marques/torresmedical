@@ -17,6 +17,14 @@ describe('interpretarRegistroLegado', () => {
     ['CRP 06/12345', 'CRP', 'PSICOLOGO'],
     ['CREFITO 3/1234', 'CREFITO', 'FISIOTERAPEUTA'],
     ['COREN 555', 'COREN', 'OUTRA'],
+    ['CRM-MT 1111', 'CRM', 'MEDICO'],
+    ['CRM - MT 2222 / RQE 3333', 'CRM', 'MEDICO'],
+    ['CRM/MT 4444', 'CRM', 'MEDICO'],
+    ['5555 CRN MT', 'CRN', 'NUTRICIONISTA'],
+    ['CRBM 3 – MT nº 6666', 'CRBM', 'BIOMEDICO'],
+    ['CRBM/MT 7777', 'CRBM', 'BIOMEDICO'],
+    ['CRM SP PJ 8888', 'CRM', 'MEDICO'],
+    ['MARKETING', 'MARKETING', 'OUTRA'],
   ])('%s → conselho %s, profissão %s', (texto, conselho, profissao) => {
     expect(interpretarRegistroLegado(texto)).toEqual({ registro: texto, conselho, profissao });
   });
@@ -81,10 +89,12 @@ describe('resolverEspecialidadeLegado', () => {
     });
   });
 
-  it('__outro__ usa o nome real de outras_especialidades e o preserva', () => {
-    expect(resolverEspecialidadeLegado(ESPECIALIDADE_LEGADO_OUTRO, 'Dermatologia')).toEqual({
-      nomeEspecialidade: 'Dermatologia',
-      outrasEspecialidades: 'Dermatologia',
+  it('__outro__ fica sem especialidade e preserva a lista de outras_especialidades', () => {
+    expect(
+      resolverEspecialidadeLegado(ESPECIALIDADE_LEGADO_OUTRO, 'Gravação de vídeos, Edição'),
+    ).toEqual({
+      nomeEspecialidade: null,
+      outrasEspecialidades: 'Gravação de vídeos, Edição',
     });
   });
 
