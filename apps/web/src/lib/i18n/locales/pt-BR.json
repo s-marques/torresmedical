@@ -423,11 +423,18 @@
     "periodo": "Vencimento",
     "contaBancaria": "Conta Bancária",
     "dataRecebimento": "Data de Recebimento",
+    "agendamento": "Agendamento",
+    "estornadoEm": "Estornado em",
+    "motivoEstorno": "Motivo do estorno",
+    "usuarioBaixa": "Baixa dada por",
+    "comprovante": "Comprovante",
+    "verComprovante": "Ver comprovante",
     "status": {
       "pendente": "Pendente",
       "recebido": "Recebido",
       "cancelado": "Cancelado",
-      "vencido": "Vencido"
+      "vencido": "Vencido",
+      "estornado": "Estornado"
     },
     "acoes": {
       "detalhar": "Detalhar",

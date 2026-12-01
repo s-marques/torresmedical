@@ -2,7 +2,7 @@ import { StatusBadge, type TomStatus } from '@/components/shared/StatusBadge';
 
 /**
  * Tom da pílula: Pago/Recebido verde, Pendente e A vencer laranja, Parcial azul, Renegociado
- * neutro, Cancelado e Vencido vermelho.
+ * neutro, Estornado neutro, Cancelado e Vencido vermelho.
  */
 const TOM_STATUS: Record<string, TomStatus> = {
   PENDENTE: 'alerta',
@@ -12,6 +12,7 @@ const TOM_STATUS: Record<string, TomStatus> = {
   PAGO: 'sucesso',
   RECEBIDO: 'sucesso',
   CANCELADO: 'perigo',
+  ESTORNADO: 'neutro',
   VENCIDO: 'perigo',
 };
 

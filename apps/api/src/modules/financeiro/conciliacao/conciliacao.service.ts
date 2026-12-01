@@ -6,7 +6,7 @@ import type {
   ResumoConciliacao,
   ResumoConciliacaoQuery,
 } from '@torres/shared';
-import { Prisma } from '../../../generated/prisma/client';
+import { Prisma, type ContaReceberStatus } from '../../../generated/prisma/client';
 import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 
@@ -53,6 +53,11 @@ export function lancamentoDePagar(conta: ContaPagarLancamento): LancamentoConcil
   };
 }
 
+function statusLancamento(status: ContaReceberStatus): LancamentoConciliacao['status'] {
+  if (status === 'PARCIAL' || status === 'RENEGOCIADO') return 'PENDENTE';
+  return status === 'ESTORNADO' ? 'CANCELADO' : status;
+}
+
 /** Conta a receber como lançamento: a data é a do recebimento quando recebida. */
 export function lancamentoDeReceber(conta: ContaReceberLancamento): LancamentoConciliacao {
   const data =
@@ -67,8 +72,8 @@ export function lancamentoDeReceber(conta: ContaReceberLancamento): LancamentoCo
     valor: conta.valor.toString(),
     data: dia(data),
     // Parcial ainda tem saldo em aberto; Renegociado nem chega aqui (ver `lancamentosReceber`).
-    status:
-      conta.status === 'PARCIAL' || conta.status === 'RENEGOCIADO' ? 'PENDENTE' : conta.status,
+    // Estornado só existe na receita de profissional, fora da conciliação: conta como cancelado.
+    status: statusLancamento(conta.status),
   };
 }
 

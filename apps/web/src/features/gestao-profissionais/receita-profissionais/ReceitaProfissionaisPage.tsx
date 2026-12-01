@@ -136,7 +136,7 @@ export default function ReceitaProfissionaisPage() {
         tipo: 'select',
         parametro: 'status',
         rotulo: t('receitaProfissionais.colunas.status'),
-        opcoes: (['PENDENTE', 'RECEBIDO', 'VENCIDO'] as const).map((valor) => ({
+        opcoes: (['PENDENTE', 'RECEBIDO', 'VENCIDO', 'ESTORNADO'] as const).map((valor) => ({
           valor,
           rotulo: rotulosStatus[valor === 'PENDENTE' ? 'A_VENCER' : valor],
         })),

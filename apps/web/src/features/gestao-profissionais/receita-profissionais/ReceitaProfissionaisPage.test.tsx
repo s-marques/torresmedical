@@ -33,6 +33,13 @@ function receita(parcial: Partial<ReceitaProfissional> = {}): ReceitaProfissiona
     saldo: '0.00',
     profissionalId: PROFISSIONAL_1,
     profissionalNome: 'Dra. Ana Teste',
+    agendamentoId: null,
+    agendamentoNumero: null,
+    estornadoEm: null,
+    motivoEstorno: null,
+    usuarioBaixaId: null,
+    usuarioBaixaNome: null,
+    comprovanteUrl: null,
     valor: '250.00',
     dataVencimento: '2026-10-09',
     formaPagamentoId: null,
@@ -221,6 +228,52 @@ describe('Receita Profissionais (/receita-profissionais)', () => {
     expect(within(modal).getByText('Voucher')).toBeVisible();
     await user.click(within(modal).getByRole('button', { name: 'Editar' }));
     expect(await screen.findByRole('dialog', { name: 'Editar Receita' })).toBeVisible();
+  });
+
+  it('Detalhar mostra agendamento, usuário da baixa e comprovante da receita migrada', async () => {
+    const migrada = receita({
+      agendamentoId: '00000000-0000-4000-8000-0000000000d1',
+      agendamentoNumero: 82,
+      usuarioBaixaId: '00000000-0000-4000-8000-0000000000e1',
+      usuarioBaixaNome: 'Usuária Teste',
+      comprovanteUrl: 'https://exemplo.test/comprovante.pdf',
+    });
+    const { user } = renderTela(api({ rotas: { [API]: () => pagina([migrada]) } }));
+    await abrirMenu(user, 'Consulta Particular');
+    await user.click(await screen.findByRole('menuitem', { name: 'Detalhar' }));
+
+    const modal = await screen.findByRole('dialog', { name: 'Consulta Particular' });
+    expect(within(modal).getByText('#82')).toBeVisible();
+    expect(within(modal).getByText('Usuária Teste')).toBeVisible();
+    expect(within(modal).getByRole('link', { name: 'Ver comprovante' })).toHaveAttribute(
+      'href',
+      'https://exemplo.test/comprovante.pdf',
+    );
+  });
+
+  it('receita estornada mostra o status, o motivo e não oferece Estornar Baixa', async () => {
+    const estornada = receita({
+      status: 'ESTORNADO',
+      estornadoEm: '2026-09-29T12:00:00.000Z',
+      motivoEstorno: 'Estornado por cancelamento',
+      comprovanteUrl: 'javascript:alert(1)',
+    });
+    const { user } = renderTela(api({ rotas: { [API]: () => pagina([estornada]) } }));
+    expect(await screen.findByText('Estornado')).toBeVisible();
+    await abrirMenu(user, 'Consulta Particular');
+    expect(screen.queryByRole('menuitem', { name: 'Estornar Baixa' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('menuitem', { name: 'Detalhar' }));
+
+    const modal = await screen.findByRole('dialog', { name: 'Consulta Particular' });
+    expect(within(modal).getByText('Estornado por cancelamento')).toBeVisible();
+    expect(within(modal).getByText('29/09/2026')).toBeVisible();
+    expect(within(modal).queryByRole('link', { name: 'Ver comprovante' })).not.toBeInTheDocument();
+  });
+
+  it('o filtro Status oferece Estornado', async () => {
+    const { user } = renderTela();
+    await user.click(await screen.findByRole('combobox', { name: 'Status' }));
+    expect(await screen.findByRole('option', { name: 'Estornado' })).toBeVisible();
   });
 
   it('o menu da linha tem Estornar Baixa só para receita recebida', async () => {

@@ -77,6 +77,17 @@ export type ReceitaProfissionalFormulario = z.input<typeof updateReceitaProfissi
 export const receitaProfissionalSchema = contaReceberSchema.extend({
   profissionalId: z.uuid(),
   profissionalNome: z.string(),
+  /** Agendamento de origem (número exibido "Agendamento #N"); nulo nas receitas lançadas à mão. */
+  agendamentoId: z.uuid().nullable(),
+  agendamentoNumero: z.number().int().nullable(),
+  /** Estorno (status Estornado): quando e por quê. */
+  estornadoEm: z.iso.datetime().nullable(),
+  motivoEstorno: z.string().nullable(),
+  /** Usuário que deu a baixa. */
+  usuarioBaixaId: z.uuid().nullable(),
+  usuarioBaixaNome: z.string().nullable(),
+  /** Comprovante do recebimento (link). */
+  comprovanteUrl: z.string().nullable(),
 });
 export type ReceitaProfissional = z.infer<typeof receitaProfissionalSchema>;
 

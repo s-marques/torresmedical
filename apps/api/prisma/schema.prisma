@@ -132,6 +132,7 @@ model Usuario {
   canaisWhatsapp    CanalWhatsappUsuario[]
   profissionais     UsuarioProfissional[]
   baixasReceber     ContaReceberBaixa[]
+  receitasBaixadas  ContaReceber[] @relation("UsuarioBaixaReceita")
   preferencias      PreferenciaUsuario?
   conversasAssistente ConversaAssistente[]
 
@@ -1858,6 +1859,7 @@ model Agendamento {
   sala              Sala?                    @relation(fields: [salaId], references: [id], onDelete: Restrict)
   formaPagamento    FormaPagamento?          @relation(fields: [formaPagamentoId], references: [id], onDelete: Restrict)
   recebimentos      AgendamentoRecebimento[]
+  receitasProfissional ContaReceber[]
   enviosConfirmacao EnvioConfirmacao[]
 
   @@index([profissionalId, inicio])
@@ -2685,6 +2687,8 @@ enum ContaReceberStatus {
   CANCELADO
   PARCIAL
   RENEGOCIADO
+  /// Recebimento desfeito (receita de profissional migrada do legado); fica fora dos totais.
+  ESTORNADO
 
   @@map("conta_receber_status")
 }
@@ -2710,6 +2714,15 @@ model ContaReceber {
   profissionalSacadoId String?        @map("profissional_sacado_id") @db.Uuid
   /// Contrato de sala que originou a cobrança.
   contratoSalaId   String?            @map("contrato_sala_id") @db.Uuid
+  /// Agendamento que originou a receita do profissional (issue #313).
+  agendamentoId    String?            @map("agendamento_id") @db.Uuid
+  /// Quando e por quê o recebimento foi estornado (status ESTORNADO, issue #313).
+  estornadoEm      DateTime?          @map("estornado_em") @db.Timestamptz(3)
+  motivoEstorno    String?            @map("motivo_estorno")
+  /// Usuário que deu a baixa da receita do profissional (issue #313).
+  usuarioBaixaId   String?            @map("usuario_baixa_id") @db.Uuid
+  /// Comprovante do recebimento (chave no armazenamento ou URL migrada do legado).
+  comprovanteUrl   String?            @map("comprovante_url")
   /// Título original, quando esta conta nasceu de uma renegociação.
   renegociadoDeId  String?            @map("renegociado_de_id") @db.Uuid
   /// Competência (`AAAA-MM`) para o relatório de provisão.
@@ -2738,6 +2751,8 @@ model ContaReceber {
   profissional   Profissional?   @relation("ReceitaProfissional", fields: [profissionalId], references: [id], onDelete: Restrict)
   profissionalSacado Profissional? @relation("SacadoProfissional", fields: [profissionalSacadoId], references: [id], onDelete: Restrict)
   contratoSala   ContratoSala?   @relation(fields: [contratoSalaId], references: [id], onDelete: Restrict)
+  agendamento    Agendamento?    @relation(fields: [agendamentoId], references: [id], onDelete: Restrict)
+  usuarioBaixa   Usuario?        @relation("UsuarioBaixaReceita", fields: [usuarioBaixaId], references: [id], onDelete: Restrict)
   renegociadoDe  ContaReceber?   @relation("Renegociacao", fields: [renegociadoDeId], references: [id], onDelete: Restrict)
   renegociacoes  ContaReceber[]  @relation("Renegociacao")
   baixas         ContaReceberBaixa[]
@@ -2749,6 +2764,8 @@ model ContaReceber {
   @@index([profissionalId])
   @@index([profissionalSacadoId])
   @@index([contratoSalaId])
+  @@index([agendamentoId])
+  @@index([usuarioBaixaId])
   @@index([renegociadoDeId])
   @@index([competencia])
   @@index([status])

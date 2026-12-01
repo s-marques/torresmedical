@@ -56,8 +56,13 @@ describe('Receita Profissionais (e2e)', () => {
       profissionalId: string | null;
       valor: string;
       dataVencimento: Date;
-      status: 'PENDENTE' | 'RECEBIDO' | 'CANCELADO';
+      status: 'PENDENTE' | 'RECEBIDO' | 'CANCELADO' | 'ESTORNADO';
       pacienteId: string;
+      agendamentoId: string;
+      usuarioBaixaId: string;
+      comprovanteUrl: string;
+      estornadoEm: Date;
+      motivoEstorno: string;
       deletedAt: Date;
     }> = {},
   ) {
@@ -199,6 +204,81 @@ describe('Receita Profissionais (e2e)', () => {
       const semVinculo = await restrito([]);
       const lista = await semVinculo.get(BASE).expect(200);
       expect(lista.body.meta.total).toBe(0);
+    });
+  });
+
+  describe('receita migrada do legado (#313)', () => {
+    it('devolve agendamento, usuário da baixa, comprovante e estorno', async () => {
+      const agendamento = await prisma.agendamento.create({
+        data: {
+          pacienteId: paciente,
+          profissionalId: ana,
+          inicio: new Date('2026-10-16T13:00:00Z'),
+        },
+      });
+      await criarReceita('Recebida', {
+        agendamentoId: agendamento.id,
+        usuarioBaixaId: usuario.id,
+        comprovanteUrl: 'https://exemplo.test/comprovante.pdf',
+      });
+      await criarReceita('Estornada', {
+        status: 'ESTORNADO',
+        valor: '800.00',
+        estornadoEm: new Date('2026-10-17T12:00:00Z'),
+        motivoEstorno: 'Estornado por cancelamento',
+      });
+
+      const res = await http().get(BASE).query({ sort: 'valor:asc' }).expect(200);
+      const [recebida, estornada] = receitaProfissionalPageSchema.parse(res.body).data;
+      expect(recebida).toMatchObject({
+        agendamentoId: agendamento.id,
+        agendamentoNumero: agendamento.numero,
+        usuarioBaixaId: usuario.id,
+        comprovanteUrl: 'https://exemplo.test/comprovante.pdf',
+        estornadoEm: null,
+      });
+      expect(recebida?.usuarioBaixaNome).toEqual(expect.any(String));
+      expect(estornada).toMatchObject({
+        status: 'ESTORNADO',
+        motivoEstorno: 'Estornado por cancelamento',
+        estornadoEm: '2026-10-17T12:00:00.000Z',
+        agendamentoId: null,
+      });
+    });
+
+    it('estornada aparece na lista e no filtro Status, mas fora dos totais', async () => {
+      await criarReceita('Recebida', { valor: '100.00' });
+      await criarReceita('Estornada', { status: 'ESTORNADO', valor: '800.00' });
+
+      const todas = await http().get(BASE).expect(200);
+      expect(todas.body.data).toHaveLength(2);
+      const estornadas = await http().get(BASE).query({ status: 'ESTORNADO' }).expect(200);
+      expect(estornadas.body.data.map((r: { descricao: string }) => r.descricao)).toEqual([
+        'Estornada',
+      ]);
+
+      const resumo = await http().get(`${BASE}/resumo`).expect(200);
+      expect(resumo.body).toMatchObject({
+        totalRecebido: '100.00',
+        totalPendente: '0.00',
+        registros: 2,
+      });
+    });
+
+    it('Estornar Baixa não vale para receita já estornada', async () => {
+      const estornada = await criarReceita('Estornada', { status: 'ESTORNADO' });
+      await http().post(`${BASE}/${estornada.id}/estornar-baixa`).expect(422);
+    });
+
+    it('Contas a Receber do Torres não traz a receita estornada', async () => {
+      await criarReceita('Estornada', { status: 'ESTORNADO' });
+      const financeiro = await criarUsuarioTeste(app, {
+        permissoes: ['financeiro.contas-receber.ver'],
+      });
+      const res = await comUsuario(app, financeiro)
+        .get('/api/financeiro/contas-receber')
+        .expect(200);
+      expect(res.body.data).toEqual([]);
     });
   });
 

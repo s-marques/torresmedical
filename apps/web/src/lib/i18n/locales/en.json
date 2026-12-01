@@ -535,11 +535,18 @@
     "periodo": "Due date",
     "contaBancaria": "Bank Account",
     "dataRecebimento": "Received On",
+    "agendamento": "Appointment",
+    "estornadoEm": "Reversed on",
+    "motivoEstorno": "Reversal reason",
+    "usuarioBaixa": "Settled by",
+    "comprovante": "Receipt",
+    "verComprovante": "View receipt",
     "status": {
       "pendente": "Pending",
       "recebido": "Received",
       "cancelado": "Canceled",
-      "vencido": "Overdue"
+      "vencido": "Overdue",
+      "estornado": "Reversed"
     },
     "acoes": {
       "detalhar": "View details",

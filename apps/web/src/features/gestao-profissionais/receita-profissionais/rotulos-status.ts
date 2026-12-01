@@ -12,5 +12,6 @@ export function useRotulosStatusReceita(): Record<ContaReceberStatusExibicao, st
     PARCIAL: t('contasReceber.status.parcial'),
     RENEGOCIADO: t('contasReceber.status.renegociado'),
     VENCIDO: t('receitaProfissionais.status.vencido'),
+    ESTORNADO: t('receitaProfissionais.status.estornado'),
   };
 }
