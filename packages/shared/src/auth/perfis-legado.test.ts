@@ -102,7 +102,7 @@ describe('perfis do legado (issue #300)', () => {
       'Comercial / Recepção': ['/confirmacoes'],
       'Compras / Estoque': ['/baixa-insumos', '/lotes'],
       'Regulatório / RT': [],
-      Atendente: ['/compras', '/fornecedores', '/crm'],
+      Atendente: ['/compras', '/crm', '/fornecedores'],
     });
   });
 

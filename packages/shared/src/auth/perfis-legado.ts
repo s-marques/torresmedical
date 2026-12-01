@@ -22,187 +22,99 @@ export const PERFIL_CEO_LOCATARIO = 'CEO Locatário';
 export const PERFIL_MARKETING = 'Marketing';
 
 /** Rotas liberadas por perfil do legado (`perfis.paginas_permitidas`, backup de 30/11/2026). */
-export const PAGINAS_PERFIL_LEGADO = {
-  Administrador: [
-    '/',
-    '/crm',
-    '/negocios',
-    '/atividades',
-    '/clientes',
-    '/agenda',
-    '/confirmacoes',
-    '/vendas',
-    '/pacotes',
-    '/mensalidades',
-    '/atendimento',
-    '/campanhas',
-    '/crm/relatorios',
-    '/atendimento-medico',
-    '/receituarios',
-    '/prontuarios',
-    '/evolucoes',
-    '/protocolos',
-    '/soroterapia',
-    '/salas',
-    '/profissionais',
-    '/prestadores',
-    '/assistencial/relatorios',
-    '/caixas',
-    '/receber',
-    '/pagar',
-    '/conciliacao',
-    '/formas-pgto',
-    '/plano-contas',
-    '/financeiro/relatorios',
-    '/servicos-profissionais',
-    '/receita-profissionais',
-    '/receita-profissionais/relatorios',
-    '/patrimonio',
-    '/imoveis',
-    '/veiculos',
-    '/compras',
-    '/fornecedores',
-    '/produtos',
-    '/categorias',
-    '/baixa-insumos',
-    '/lotes',
-    '/pedidos-compra',
-    '/estoque/relatorios',
-    '/alvaras',
-    '/funcionarios',
-    '/treinamentos',
-    '/nao-conformidades',
-    '/coletas-residuo',
-    '/fiscal',
-    '/regulatorio/relatorios',
-    '/gestao/relatorios',
-    '/usuarios',
-    '/perfis',
-    '/agentes-ia',
-    '/agentes-ia/instrucoes',
-    '/base-conhecimento',
-    '/settings',
-    '/settings/empresa',
-  ],
-  'Médico / Profissional': [
-    '/atendimento-medico',
-    '/receituarios',
-    '/prontuarios',
-    '/evolucoes',
-    '/protocolos',
-    '/soroterapia',
-    '/agenda',
-  ],
-  'Polinny (Assistente ADM)': [
-    '/caixas',
-    '/receber',
-    '/pagar',
-    '/conciliacao',
-    '/formas-pgto',
-    '/plano-contas',
-    '/financeiro/relatorios',
-    '/servicos-profissionais',
-    '/receita-profissionais',
-    '/receita-profissionais/relatorios',
-    '/compras',
-    '/fornecedores',
-    '/produtos',
-    '/categorias',
-    '/estoque/relatorios',
-    '/',
-    '/crm',
-    '/clientes',
-    '/negocios',
-    '/salas',
-    '/agenda',
-    '/confirmacoes',
-    '/pacotes',
-    '/atendimento',
-    '/grupos-whatsapp',
-    '/crm/relatorios',
-    '/mensalidades',
-    '/prestadores',
-    '/baixa-insumos',
-    '/atividades',
-    '/vendas',
-  ],
-  'Comercial / Recepção': [
-    '/',
-    '/crm',
-    '/negocios',
-    '/atividades',
-    '/clientes',
-    '/agenda',
-    '/confirmacoes',
-    '/vendas',
-    '/pacotes',
-    '/mensalidades',
-    '/atendimento',
-    '/campanhas',
-    '/crm/relatorios',
-  ],
-  'Compras / Estoque': [
-    '/',
-    '/compras',
-    '/fornecedores',
-    '/produtos',
-    '/categorias',
-    '/baixa-insumos',
-    '/lotes',
-    '/pedidos-compra',
-    '/estoque/relatorios',
-  ],
-  'Regulatório / RT': [
-    '/',
-    '/alvaras',
-    '/funcionarios',
-    '/treinamentos',
-    '/nao-conformidades',
-    '/coletas-residuo',
-    '/fiscal',
-    '/regulatorio/relatorios',
-  ],
-  Atendente: [
-    '/clientes',
-    '/confirmacoes',
-    '/agenda',
-    '/pacotes',
-    '/atendimento',
-    '/compras',
-    '/produtos',
-    '/fornecedores',
-    '/crm',
-    '/salas',
-  ],
-  'CEO Locatário': [
-    '/mensalidades',
-    '/clientes',
-    '/agenda',
-    '/vendas',
-    '/atendimento-medico',
-    '/prontuarios',
-    '/protocolos',
-    '/receituarios',
-    '/assistencial/relatorios',
-    '/evolucoes',
-    '/pagar',
-    '/receber',
-    '/caixas',
-    '/conciliacao',
-    '/financeiro/relatorios',
-  ],
-  Marketing: [
-    '/atendimento',
-    '/agenda',
-    '/clientes',
-    '/confirmacoes',
-    '/mensalidades',
-    '/atendimento-medico',
-    '/',
-  ],
-} as const satisfies Record<string, readonly string[]>;
+const ADM = 'Administrador';
+const MED = 'Médico / Profissional';
+const ASS = 'Polinny (Assistente ADM)';
+const COM = 'Comercial / Recepção';
+const CMP = 'Compras / Estoque';
+const REG = 'Regulatório / RT';
+const ATE = 'Atendente';
+const CEO = 'CEO Locatário';
+const MKT = 'Marketing';
 
-export type PerfilLegado = keyof typeof PAGINAS_PERFIL_LEGADO;
+export type PerfilLegado =
+  | typeof ADM
+  | typeof MED
+  | typeof ASS
+  | typeof COM
+  | typeof CMP
+  | typeof REG
+  | typeof ATE
+  | typeof CEO
+  | typeof MKT;
+
+/** Cada rota do legado e os perfis que a têm em `perfis.paginas_permitidas` (backup de 30/11/2026). */
+const ROTAS_E_PERFIS: readonly (readonly [string, readonly PerfilLegado[]])[] = [
+  ['/', [ADM, ASS, COM, CMP, REG, MKT]],
+  ['/agenda', [ADM, MED, ASS, COM, ATE, CEO, MKT]],
+  ['/agentes-ia', [ADM]],
+  ['/agentes-ia/instrucoes', [ADM]],
+  ['/alvaras', [ADM, REG]],
+  ['/assistencial/relatorios', [ADM, CEO]],
+  ['/atendimento', [ADM, ASS, COM, ATE, MKT]],
+  ['/atendimento-medico', [ADM, MED, CEO, MKT]],
+  ['/atividades', [ADM, ASS, COM]],
+  ['/baixa-insumos', [ADM, ASS, CMP]],
+  ['/base-conhecimento', [ADM]],
+  ['/caixas', [ADM, ASS, CEO]],
+  ['/campanhas', [ADM, COM]],
+  ['/categorias', [ADM, ASS, CMP]],
+  ['/clientes', [ADM, ASS, COM, ATE, CEO, MKT]],
+  ['/coletas-residuo', [ADM, REG]],
+  ['/compras', [ADM, ASS, CMP, ATE]],
+  ['/conciliacao', [ADM, ASS, CEO]],
+  ['/confirmacoes', [ADM, ASS, COM, ATE, MKT]],
+  ['/crm', [ADM, ASS, COM, ATE]],
+  ['/crm/relatorios', [ADM, ASS, COM]],
+  ['/estoque/relatorios', [ADM, ASS, CMP]],
+  ['/evolucoes', [ADM, MED, CEO]],
+  ['/financeiro/relatorios', [ADM, ASS, CEO]],
+  ['/fiscal', [ADM, REG]],
+  ['/formas-pgto', [ADM, ASS]],
+  ['/fornecedores', [ADM, ASS, CMP, ATE]],
+  ['/funcionarios', [ADM, REG]],
+  ['/gestao/relatorios', [ADM]],
+  ['/grupos-whatsapp', [ASS]],
+  ['/imoveis', [ADM]],
+  ['/lotes', [ADM, CMP]],
+  ['/mensalidades', [ADM, ASS, COM, CEO, MKT]],
+  ['/nao-conformidades', [ADM, REG]],
+  ['/negocios', [ADM, ASS, COM]],
+  ['/pacotes', [ADM, ASS, COM, ATE]],
+  ['/pagar', [ADM, ASS, CEO]],
+  ['/patrimonio', [ADM]],
+  ['/pedidos-compra', [ADM, CMP]],
+  ['/perfis', [ADM]],
+  ['/plano-contas', [ADM, ASS]],
+  ['/prestadores', [ADM, ASS]],
+  ['/produtos', [ADM, ASS, CMP, ATE]],
+  ['/profissionais', [ADM]],
+  ['/prontuarios', [ADM, MED, CEO]],
+  ['/protocolos', [ADM, MED, CEO]],
+  ['/receber', [ADM, ASS, CEO]],
+  ['/receita-profissionais', [ADM, ASS]],
+  ['/receita-profissionais/relatorios', [ADM, ASS]],
+  ['/receituarios', [ADM, MED, CEO]],
+  ['/regulatorio/relatorios', [ADM, REG]],
+  ['/salas', [ADM, ASS, ATE]],
+  ['/servicos-profissionais', [ADM, ASS]],
+  ['/settings', [ADM]],
+  ['/settings/empresa', [ADM]],
+  ['/soroterapia', [ADM, MED]],
+  ['/treinamentos', [ADM, REG]],
+  ['/usuarios', [ADM]],
+  ['/veiculos', [ADM]],
+  ['/vendas', [ADM, ASS, COM, CEO]],
+];
+
+/** Rotas liberadas por perfil do legado, na ordem alfabética das rotas. */
+export const PAGINAS_PERFIL_LEGADO: Readonly<Record<PerfilLegado, readonly string[]>> =
+  Object.fromEntries(
+    [ADM, MED, ASS, COM, CMP, REG, ATE, CEO, MKT].map((perfil) => [
+      perfil,
+      ROTAS_E_PERFIS.filter(([, perfis]) => perfis.includes(perfil)).map(([rota]) => rota),
+    ]),
+  ) as Record<PerfilLegado, readonly string[]>;
 
 export interface EquivalenciaPerfilLegado {
   /** Perfil do novo que o usuário recebe na migração. */
@@ -360,7 +272,7 @@ export function telaDaRotaLegado(rota: string): TelaId | undefined {
   return encontrarTelaPorRota(rota.trim())?.id;
 }
 
-/** Rotas distintas do legado, na ordem em que aparecem. */
+/** Rotas distintas do legado, em ordem alfabética. */
 export function rotasDoLegado(): string[] {
-  return [...new Set(Object.values(PAGINAS_PERFIL_LEGADO).flat())];
+  return ROTAS_E_PERFIS.map(([rota]) => rota);
 }
