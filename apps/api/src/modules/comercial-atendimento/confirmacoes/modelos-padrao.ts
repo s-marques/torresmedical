@@ -13,12 +13,11 @@ export const MODELO_PADRAO = {
 
 export type TextosModelo = { -readonly [K in keyof typeof MODELO_PADRAO]: string };
 
-/** Qual texto do modelo vale para a etapa (o lembrete depende de o agendamento estar confirmado). */
-export function textoDaEtapa(
-  modelo: TextosModelo,
-  etapa: ConfirmacaoEtapa,
-  confirmado: boolean,
-): string {
+/**
+ * Qual texto do modelo vale para a etapa. O lembrete do dia usa o texto de "confirmado" e o
+ * lembrete "não confirmou" (enviado depois, só a quem ainda não confirmou) usa o de "não confirmado".
+ */
+export function textoDaEtapa(modelo: TextosModelo, etapa: ConfirmacaoEtapa): string {
   switch (etapa) {
     case 'MSG1':
       return modelo.msg1;
@@ -26,7 +25,9 @@ export function textoDaEtapa(
       return modelo.msg2;
     case 'MSG3':
       return modelo.msg3;
-    default:
-      return confirmado ? modelo.lembreteConfirmado : modelo.lembreteNaoConfirmado;
+    case 'LEMBRETE':
+      return modelo.lembreteConfirmado;
+    case 'LEMBRETE_NAO_CONFIRMOU':
+      return modelo.lembreteNaoConfirmado;
   }
 }

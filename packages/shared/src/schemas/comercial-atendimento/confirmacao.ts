@@ -12,14 +12,24 @@ import { paginatedResponseSchema, paginationQuerySchema } from '../common/pagina
 export const CONFIRMACAO_MENSAGEM_MAX = 1000;
 export const CONFIRMACAO_ANTECEDENCIAS = [1, 2] as const;
 
-/** Etapas de envio. O lembrete sai no dia da consulta; as demais, na véspera (ou 2 dias antes). */
-export const CONFIRMACAO_ETAPAS = ['MSG1', 'MSG2', 'MSG3', 'LEMBRETE'] as const;
+/**
+ * Etapas de envio. Os lembretes saem no dia da consulta (o "não confirmou" só para quem ainda não
+ * confirmou); as demais, na véspera (ou 2 dias antes).
+ */
+export const CONFIRMACAO_ETAPAS = [
+  'MSG1',
+  'MSG2',
+  'MSG3',
+  'LEMBRETE',
+  'LEMBRETE_NAO_CONFIRMOU',
+] as const;
 export type ConfirmacaoEtapa = (typeof CONFIRMACAO_ETAPAS)[number];
 export const CONFIRMACAO_ETAPA_ROTULO: Readonly<Record<ConfirmacaoEtapa, string>> = {
   MSG1: 'MSG1',
   MSG2: 'MSG2',
   MSG3: 'MSG3',
   LEMBRETE: 'Lembrete',
+  LEMBRETE_NAO_CONFIRMOU: 'Lembrete (não confirmou)',
 };
 
 export const CONFIRMACAO_ENVIO_STATUS = ['ENVIADO', 'FALHA'] as const;
@@ -30,11 +40,12 @@ export const CONFIRMACAO_ENVIO_STATUS_ROTULO: Readonly<Record<ConfirmacaoEnvioSt
 };
 
 /** Status exibido na coluna Status, derivado do status do agendamento. */
-export const CONFIRMACAO_STATUS = ['PENDENTE', 'CONFIRMADO', 'CANCELADO'] as const;
+export const CONFIRMACAO_STATUS = ['PENDENTE', 'CONFIRMADO', 'REAGENDAR', 'CANCELADO'] as const;
 export type ConfirmacaoStatus = (typeof CONFIRMACAO_STATUS)[number];
 export const CONFIRMACAO_STATUS_ROTULO: Readonly<Record<ConfirmacaoStatus, string>> = {
   PENDENTE: 'Pendente',
   CONFIRMADO: 'Confirmado',
+  REAGENDAR: 'Reagendar',
   CANCELADO: 'Cancelado',
 };
 
@@ -131,13 +142,24 @@ export type ExportConfirmacoesQuery = z.infer<typeof exportConfirmacoesQuerySche
 
 // ---------- Histórico ----------
 
+/** Resposta ao pedido de confirmação e o canal por onde veio. */
+export const CONFIRMACAO_RESPOSTA_TIPOS = ['CONFIRMOU', 'REAGENDAR', 'CANCELOU'] as const;
+export type ConfirmacaoRespostaTipo = (typeof CONFIRMACAO_RESPOSTA_TIPOS)[number];
+export const CONFIRMACAO_RESPOSTA_CANAIS = ['WHATSAPP', 'MANUAL'] as const;
+export type ConfirmacaoRespostaCanal = (typeof CONFIRMACAO_RESPOSTA_CANAIS)[number];
+
+/** Linha do histórico: um envio (com etapa, tentativa e resultado) ou uma resposta (tipo e canal). */
 export const confirmacaoHistoricoSchema = z.object({
   id: z.uuid(),
+  tipo: z.enum(['ENVIO', 'RESPOSTA']),
   agendamentoNumero: z.number().int(),
-  etapa: z.enum(CONFIRMACAO_ETAPAS),
-  status: z.enum(CONFIRMACAO_ENVIO_STATUS),
+  etapa: z.enum(CONFIRMACAO_ETAPAS).nullable(),
+  tentativa: z.number().int().nullable(),
+  status: z.enum(CONFIRMACAO_ENVIO_STATUS).nullable(),
   /** Motivo da falha (sem dados pessoais). */
   erro: z.string().nullable(),
+  resposta: z.enum(CONFIRMACAO_RESPOSTA_TIPOS).nullable(),
+  canal: z.enum(CONFIRMACAO_RESPOSTA_CANAIS).nullable(),
   ocorridoEm: z.iso.datetime(),
 });
 export type ConfirmacaoHistorico = z.infer<typeof confirmacaoHistoricoSchema>;

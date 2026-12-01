@@ -8,6 +8,8 @@ import {
   type Confirmacao,
   type ConfirmacaoExportColumn,
   type ConfirmacaoHistorico,
+  type ConfirmacaoRespostaCanal,
+  type ConfirmacaoRespostaTipo,
   type ConfirmacaoStatus,
   type ExportConfirmacoesQuery,
   type ListConfirmacoesQuery,
@@ -16,6 +18,7 @@ import {
   type ResumoConfirmacoesQuery,
 } from '@torres/shared';
 import { type AgendamentoStatus, Prisma } from '../../../generated/prisma/client';
+import { AuditService } from '../../../common/audit/audit.service';
 import { isUuid } from '../../../common/auth/tokens';
 import { CancelamentosService } from '../../../common/cancelamentos/cancelamentos.service';
 import { BusinessException } from '../../../common/errors/api.exception';
@@ -32,16 +35,17 @@ const INCLUDE = {
   paciente: { select: { nome: true, celular: true } },
   profissional: { select: { nome: true } },
   tipoAgendamento: { select: { nome: true } },
-  enviosConfirmacao: { orderBy: { createdAt: 'asc' } },
+  enviosConfirmacao: { orderBy: [{ createdAt: 'asc' }, { tentativa: 'asc' }] },
 } satisfies Prisma.AgendamentoInclude;
 type AgendamentoLinha = Prisma.AgendamentoGetPayload<{ include: typeof INCLUDE }>;
 
 /** Status do agendamento que aparecem no grid. */
-const STATUS_DO_GRID: AgendamentoStatus[] = ['AGENDADO', 'CONFIRMADO', 'CANCELADO'];
+const STATUS_DO_GRID: AgendamentoStatus[] = ['AGENDADO', 'CONFIRMADO', 'REAGENDAR', 'CANCELADO'];
 
 const STATUS_EXIBIDO: Partial<Record<AgendamentoStatus, ConfirmacaoStatus>> = {
   AGENDADO: 'PENDENTE',
   CONFIRMADO: 'CONFIRMADO',
+  REAGENDAR: 'REAGENDAR',
   CANCELADO: 'CANCELADO',
 };
 
@@ -110,6 +114,7 @@ export class ConfirmacoesService {
     private readonly envios: EnvioConfirmacaoService,
     private readonly exportService: ExportService,
     private readonly cancelamentos: CancelamentosService,
+    private readonly audit: AuditService,
   ) {}
 
   // ---------- Aba Pendentes ----------
@@ -164,27 +169,81 @@ export class ConfirmacoesService {
 
   // ---------- Aba Histórico ----------
 
+  /**
+   * Envios (com falhas e reenvios) e respostas, do mais recente ao mais antigo. As duas tabelas
+   * são mescladas: cada uma entrega as `skip + take` mais recentes e a página sai da junção.
+   */
   async historico(query: ListHistoricoConfirmacoesQuery): Promise<Page<ConfirmacaoHistorico>> {
-    const pagina = await paginate(query, {
-      findMany: (p) =>
-        this.txHost.tx.envioConfirmacao.findMany({
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          include: { agendamento: { select: { numero: true } } },
-          ...p,
-        }),
-      count: () => this.txHost.tx.envioConfirmacao.count(),
-    });
-    return {
-      ...pagina,
-      data: pagina.data.map((e) => ({
+    const { page, pageSize } = query;
+    const limite = page * pageSize;
+    const ordem = [{ createdAt: 'desc' }, { id: 'desc' }] as const;
+    const [envios, respostas, totalEnvios, totalRespostas] = await Promise.all([
+      this.txHost.tx.envioConfirmacao.findMany({
+        orderBy: [...ordem],
+        take: limite,
+        include: { agendamento: { select: { numero: true } } },
+      }),
+      this.txHost.tx.respostaConfirmacao.findMany({
+        orderBy: [{ respondidoEm: 'desc' }, { id: 'desc' }],
+        take: limite,
+        include: { agendamento: { select: { numero: true } } },
+      }),
+      this.txHost.tx.envioConfirmacao.count(),
+      this.txHost.tx.respostaConfirmacao.count(),
+    ]);
+    const linhas: ConfirmacaoHistorico[] = [
+      ...envios.map((e) => ({
         id: e.id,
+        tipo: 'ENVIO' as const,
         agendamentoNumero: e.agendamento.numero,
         etapa: e.etapa,
+        tentativa: e.tentativa,
         status: e.status,
         erro: e.erro,
+        resposta: null,
+        canal: null,
         ocorridoEm: e.createdAt.toISOString(),
       })),
+      ...respostas.map((r) => ({
+        id: r.id,
+        tipo: 'RESPOSTA' as const,
+        agendamentoNumero: r.agendamento.numero,
+        etapa: null,
+        tentativa: null,
+        status: null,
+        erro: null,
+        resposta: r.tipo,
+        canal: r.canal,
+        ocorridoEm: r.respondidoEm.toISOString(),
+      })),
+    ].sort((a, b) => b.ocorridoEm.localeCompare(a.ocorridoEm) || b.id.localeCompare(a.id));
+    const total = totalEnvios + totalRespostas;
+    return {
+      data: linhas.slice(limite - pageSize, limite),
+      meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
     };
+  }
+
+  /**
+   * Registra a resposta ao pedido de confirmação (do paciente ou da recepção) no histórico e na
+   * auditoria. Não muda o status do agendamento: quem chama (ações da linha) cuida disso.
+   */
+  async registrarResposta(
+    agendamentoId: string,
+    tipo: ConfirmacaoRespostaTipo,
+    canal: ConfirmacaoRespostaCanal,
+    respondidoEm: Date = new Date(),
+  ): Promise<void> {
+    const resposta = await this.txHost.tx.respostaConfirmacao.create({
+      data: { agendamentoId, tipo, canal, respondidoEm },
+    });
+    await this.audit.record({
+      action: 'CREATE',
+      entity: 'RespostaConfirmacao',
+      entityId: resposta.id,
+      before: null,
+      after: { agendamentoId, tipo, canal },
+    });
   }
 
   // ---------- Ações da linha ----------
@@ -213,6 +272,7 @@ export class ConfirmacoesService {
       throw this.regra('STATUS_INVALIDO', 'Só agendamentos pendentes podem ser confirmados');
     }
     await this.txHost.tx.agendamento.update({ where: { id }, data: { status: 'CONFIRMADO' } });
+    await this.registrarResposta(id, 'CONFIRMOU', 'MANUAL');
     return toConfirmacao(await this.buscar(id));
   }
 
@@ -223,7 +283,7 @@ export class ConfirmacoesService {
   async cancelar(id: string, input: CancelarSemReagendamentoInput): Promise<Confirmacao> {
     const antes = await this.buscar(id);
     if (antes.status === 'CANCELADO') return toConfirmacao(antes);
-    if (antes.status !== 'AGENDADO' && antes.status !== 'CONFIRMADO') {
+    if (!['AGENDADO', 'CONFIRMADO', 'REAGENDAR'].includes(antes.status)) {
       throw this.regra('STATUS_INVALIDO', 'Este agendamento não pode mais ser cancelado');
     }
     await this.cancelamentos.registrar({
@@ -235,6 +295,7 @@ export class ConfirmacoesService {
       profissionalId: antes.profissionalId,
     });
     await this.txHost.tx.agendamento.update({ where: { id }, data: { status: 'CANCELADO' } });
+    await this.registrarResposta(id, 'CANCELOU', 'MANUAL');
     return toConfirmacao(await this.buscar(id));
   }
 

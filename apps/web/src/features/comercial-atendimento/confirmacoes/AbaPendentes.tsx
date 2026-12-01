@@ -33,6 +33,7 @@ const EXPORTACAO: ExportacaoGrid = {
 const TOM_STATUS: Record<ConfirmacaoStatus, TomStatus> = {
   PENDENTE: 'neutro',
   CONFIRMADO: 'sucesso',
+  REAGENDAR: 'alerta',
   CANCELADO: 'perigo',
 };
 
@@ -41,6 +42,7 @@ const ROTULO_ETAPA: Record<ConfirmacaoEtapa, string> = {
   MSG2: 'MSG2',
   MSG3: 'MSG3',
   LEMBRETE: 'Lembrete',
+  LEMBRETE_NAO_CONFIRMOU: 'Lembrete (não confirmou)',
 };
 
 /** MSG1/MSG2/MSG3: destacada (com o horário) quando já saiu. */

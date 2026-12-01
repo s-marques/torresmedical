@@ -16,10 +16,33 @@ const MOTIVOS: Record<string, string> = {
   SEM_CONSENTIMENTO: 'falha_consentimento',
 };
 
-/** Resultado como no legado: "whatsapp - enviado" ou "whatsapp - falha_canal". */
+const RESPOSTAS: Record<NonNullable<ConfirmacaoHistorico['resposta']>, string> = {
+  CONFIRMOU: 'confirmado',
+  REAGENDAR: 'reagendar',
+  CANCELOU: 'cancelado',
+};
+
+/** Resultado como no legado: "whatsapp - enviado", "whatsapp - falha_canal" ou "manual - confirmado". */
 function resultado(h: ConfirmacaoHistorico): string {
+  if (h.tipo === 'RESPOSTA') {
+    return `${h.canal === 'MANUAL' ? 'manual' : 'whatsapp'} - ${RESPOSTAS[h.resposta ?? 'CONFIRMOU']}`;
+  }
   if (h.status === 'ENVIADO') return 'whatsapp - enviado';
   return `whatsapp - ${(h.erro && MOTIVOS[h.erro]) ?? 'falha'}`;
+}
+
+function tomDoResultado(h: ConfirmacaoHistorico): 'sucesso' | 'perigo' | 'alerta' {
+  if (h.tipo === 'ENVIO') return h.status === 'ENVIADO' ? 'sucesso' : 'perigo';
+  if (h.resposta === 'CANCELOU') return 'perigo';
+  return h.resposta === 'REAGENDAR' ? 'alerta' : 'sucesso';
+}
+
+/** Envio: etapa (e tentativa, a partir da 2ª); resposta: "Resposta do paciente" ou da recepção. */
+function mensagem(h: ConfirmacaoHistorico): string {
+  if (h.tipo === 'RESPOSTA')
+    return h.canal === 'MANUAL' ? 'Resposta manual (agenda)' : 'Resposta do paciente';
+  const etapa = h.etapa ? CONFIRMACAO_ETAPA_ROTULO[h.etapa] : '';
+  return h.tentativa && h.tentativa > 1 ? `${etapa} (tentativa ${h.tentativa})` : etapa;
 }
 
 const COLUNAS: ColunaGrid<ConfirmacaoHistorico>[] = [
@@ -32,14 +55,12 @@ const COLUNAS: ColunaGrid<ConfirmacaoHistorico>[] = [
   {
     id: 'etapa',
     titulo: 'Mensagem',
-    celula: (h) => CONFIRMACAO_ETAPA_ROTULO[h.etapa],
+    celula: mensagem,
   },
   {
     id: 'status',
     titulo: 'Resultado',
-    celula: (h) => (
-      <StatusBadge tom={h.status === 'ENVIADO' ? 'sucesso' : 'perigo'}>{resultado(h)}</StatusBadge>
-    ),
+    celula: (h) => <StatusBadge tom={tomDoResultado(h)}>{resultado(h)}</StatusBadge>,
   },
   {
     id: 'ocorridoEm',
@@ -59,7 +80,7 @@ export function AbaHistorico() {
         querySchema={listHistoricoConfirmacoesQuerySchema}
         colunas={COLUNAS}
         busca={false}
-        mensagemVazio="Nenhuma confirmação enviada."
+        mensagemVazio="Nenhum envio ou resposta de confirmação."
       />
     </div>
   );

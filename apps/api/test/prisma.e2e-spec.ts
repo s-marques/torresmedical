@@ -171,6 +171,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'receituario_blocos',
       'redefinicoes_senha',
       'regua_cobranca',
+      'respostas_confirmacao',
       'respostas_rapidas',
       'salas',
       'salas_bloqueio',
