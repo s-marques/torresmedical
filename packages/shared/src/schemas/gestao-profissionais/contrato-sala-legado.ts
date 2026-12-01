@@ -104,11 +104,15 @@ export function mapearHoraLegado(hora: string): string {
  * `quantidade_horas` nos de hora avulsa (nunca coexistem); o mensal fica sem quantidade.
  * Contrato com profissional é de PROFISSIONAL; sem profissional, o locatário é o cliente.
  */
-export function mapearContratoSalaLegado(linha: ContratoSalaLegadoLinha): ContratoSalaLegadoMapeado {
+export function mapearContratoSalaLegado(
+  linha: ContratoSalaLegadoLinha,
+): ContratoSalaLegadoMapeado {
   const modalidade = valorConhecido(MODALIDADE, linha.tipo_contrato, 'tipo_contrato');
   const tipoReceitaLegado = (linha.tipo_receita ?? 'fixo').trim().toLowerCase();
   const permuta = tipoReceitaLegado === 'permuta';
-  const tipoReceita = permuta ? 'FIXO' : valorConhecido(TIPO_RECEITA, tipoReceitaLegado, 'tipo_receita');
+  const tipoReceita = permuta
+    ? 'FIXO'
+    : valorConhecido(TIPO_RECEITA, tipoReceitaLegado, 'tipo_receita');
 
   let locatarioTipo: ContratoLocatarioTipo;
   let locatarioLegadoId: number;
