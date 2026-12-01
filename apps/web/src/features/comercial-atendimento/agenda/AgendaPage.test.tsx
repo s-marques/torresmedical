@@ -41,6 +41,15 @@ function agendamento(parcial: Partial<Agendamento>): Agendamento {
     convenio: false,
     observacoes: null,
     status: 'REAGENDAR',
+    confirmacao: 'PENDENTE',
+    confirmadoEm: null,
+    produtoId: null,
+    produtoNome: null,
+    convenioFormaPagamentoId: null,
+    convenioNome: null,
+    recorrenciaId: null,
+    pacoteId: null,
+    pacoteNome: null,
     ...parcial,
   };
 }
@@ -270,7 +279,8 @@ describe('Agenda: detalhe do agendamento', () => {
     expect(within(modal).getByText('Reagendar')).toBeVisible();
     expect(within(modal).getByText('Retorno')).toBeVisible();
     expect(within(modal).getByText(/820,00/)).toBeVisible();
-    expect(within(modal).getByText('Pendente')).toBeVisible();
+    // "Pendente" é a confirmação e o pagamento.
+    expect(within(modal).getAllByText('Pendente')).toHaveLength(2);
     expect(within(modal).getByText('R$ 0.00 / R$ 820.00')).toBeVisible();
     expect(within(modal).getByText('Restam R$ 820.00')).toBeVisible();
   });
@@ -774,5 +784,199 @@ describe('Agenda: sala no agendamento (issue #136)', () => {
         await within(modal).findByText('The room already has an appointment at this time'),
       ).toBeVisible();
     }, 15000);
+  });
+});
+
+describe('Agenda: campos do legado no agendamento (#287)', { timeout: 20_000 }, () => {
+  const ID_TIPO = '00000000-0000-4000-8000-0000000000e1';
+  const ID_PRODUTO = '00000000-0000-4000-8000-0000000000e2';
+  const ID_FORMA = '00000000-0000-4000-8000-0000000000e3';
+  const ID_PACOTE = '00000000-0000-4000-8000-0000000000e4';
+
+  const rotasDoTipo = (meta: Record<string, boolean>) => ({
+    '/api/lookups/tipos-agendamento': () => lookup([ID_TIPO, 'Procedimento']),
+    [`/api/lookups/tipos-agendamento/${ID_TIPO}`]: () =>
+      json({ id: ID_TIPO, label: 'Procedimento', descricao: '60 min', meta }),
+    '/api/lookups/produtos': () => lookup([ID_PRODUTO, 'Drenagem Fictícia']),
+    '/api/lookups/formas-pagamento': () => lookup([ID_FORMA, 'Convênio Fictício']),
+    '/api/lookups/pacotes': () => lookup([ID_PACOTE, 'Pacote Fictício']),
+  });
+
+  async function abrirModal(fetchMock: ReturnType<typeof api>) {
+    const { user } = renderTela(fetchMock);
+    await user.click(await screen.findByRole('button', { name: 'Novo Agendamento' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Agendamento' });
+    return { user, modal };
+  }
+
+  async function escolher(
+    user: ReturnType<typeof userEvent.setup>,
+    modal: HTMLElement,
+    campo: RegExp,
+    opcao: RegExp,
+  ) {
+    await user.click(within(modal).getByRole('combobox', { name: campo }));
+    await user.click(await screen.findByRole('option', { name: opcao }));
+  }
+
+  it('procedimento e pacote só aparecem quando o tipo permite', async () => {
+    const fetchMock = api({
+      rotas: rotasDoTipo({ permiteProcedimento: true, permitePacote: false }),
+    });
+    const { user, modal } = await abrirModal(fetchMock);
+    expect(within(modal).queryByRole('combobox', { name: /Procedimento/ })).not.toBeInTheDocument();
+    expect(within(modal).queryByRole('combobox', { name: /Pacote/ })).not.toBeInTheDocument();
+
+    await escolher(user, modal, /^Tipo/, /Procedimento/);
+
+    expect(await within(modal).findByRole('combobox', { name: /Procedimento/ })).toBeVisible();
+    expect(within(modal).queryByRole('combobox', { name: /Pacote/ })).not.toBeInTheDocument();
+  });
+
+  it('o pacote depende do paciente e a busca é feita só com os pacotes dele', async () => {
+    const fetchMock = api({
+      rotas: rotasDoTipo({ permiteProcedimento: false, permitePacote: true }),
+    });
+    const { user, modal } = await abrirModal(fetchMock);
+    await escolher(user, modal, /^Tipo/, /Procedimento/);
+
+    const pacote = await within(modal).findByRole('combobox', { name: /Pacote/ });
+    expect(pacote).toBeDisabled();
+    expect(
+      within(modal).getByText('Escolha o paciente para ver os pacotes ativos dele.'),
+    ).toBeVisible();
+
+    await escolher(user, modal, /Paciente/, /Ana Paciente Teste/);
+    await waitFor(() => expect(pacote).toBeEnabled());
+    await user.click(pacote);
+    await screen.findByRole('option', { name: /Pacote Fictício/ });
+    expect(
+      chamadasPara(fetchMock, '/api/lookups/pacotes').some(([url]) =>
+        String(url).includes(`pacienteId=${ID_PACIENTE}`),
+      ),
+    ).toBe(true);
+  });
+
+  it('envia procedimento, qual convênio e a recorrência', async () => {
+    let corpo: Record<string, unknown> | null = null;
+    const fetchMock = api({
+      rotas: {
+        ...rotasDoTipo({ permiteProcedimento: true, permitePacote: false }),
+        [API]: (init) => {
+          if (init?.method !== 'POST') return json({ data: AGENDAMENTOS });
+          corpo = corpoDe(init);
+          return json(agendamento({ id: ID_AG_2 }), 201);
+        },
+      },
+    });
+    const { user, modal } = await abrirModal(fetchMock);
+    await escolher(user, modal, /Paciente/, /Ana Paciente Teste/);
+    await escolher(user, modal, /Profissional/, /Dr. Bruno Teste/);
+    await escolher(user, modal, /Sala/, /Sala Verde/);
+    await escolher(user, modal, /^Tipo/, /Procedimento/);
+    await user.click(await within(modal).findByRole('combobox', { name: /Procedimento/ }));
+    await user.click(await screen.findByRole('option', { name: /Drenagem Fictícia/ }));
+    expect(
+      within(modal).queryByRole('combobox', { name: /Qual convênio/ }),
+    ).not.toBeInTheDocument();
+    await user.click(within(modal).getByLabelText('Convênio'));
+    await escolher(user, modal, /Qual convênio/, /Convênio Fictício/);
+    await user.click(within(modal).getByRole('checkbox', { name: 'Agendamento recorrente' }));
+    await user.clear(within(modal).getByLabelText('Quantidade de agendamentos'));
+    await user.type(within(modal).getByLabelText('Quantidade de agendamentos'), '6');
+    await user.click(within(modal).getByRole('combobox', { name: /Frequência/ }));
+    await user.click(await screen.findByRole('option', { name: 'Quinzenal' }));
+    await user.click(within(modal).getByRole('button', { name: 'Agendar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({
+      tipoAgendamentoId: ID_TIPO,
+      produtoId: ID_PRODUTO,
+      convenio: true,
+      convenioFormaPagamentoId: ID_FORMA,
+      pacoteId: null,
+      recorrencia: { frequencia: 'QUINZENAL', ocorrencias: 6 },
+    });
+    expect(
+      chamadasPara(fetchMock, '/api/lookups/formas-pagamento').some(([url]) =>
+        String(url).includes('convenios=true'),
+      ),
+    ).toBe(true);
+  });
+
+  it('sem recorrência marcada, não envia a série; com 1 agendamento, mostra o erro e não envia', async () => {
+    const fetchMock = api({ rotas: rotasDoTipo({}) });
+    const { user, modal } = await abrirModal(fetchMock);
+    await escolher(user, modal, /Paciente/, /Ana Paciente Teste/);
+    await escolher(user, modal, /Profissional/, /Dr. Bruno Teste/);
+    await escolher(user, modal, /Sala/, /Sala Verde/);
+    await user.click(within(modal).getByRole('checkbox', { name: 'Agendamento recorrente' }));
+    await user.clear(within(modal).getByLabelText('Quantidade de agendamentos'));
+    await user.type(within(modal).getByLabelText('Quantidade de agendamentos'), '1');
+
+    await user.click(within(modal).getByRole('button', { name: 'Agendar' }));
+
+    expect(
+      await within(modal).findByText('A série deve ter pelo menos 2 agendamentos'),
+    ).toBeVisible();
+    expect(chamadasPara(fetchMock, API).filter(([, i]) => i?.method === 'POST')).toHaveLength(0);
+  });
+
+  it('desmarcar a recorrência esconde os campos da série', async () => {
+    const { user, modal } = await abrirModal(api({ rotas: rotasDoTipo({}) }));
+    const marcar = within(modal).getByRole('checkbox', { name: 'Agendamento recorrente' });
+
+    await user.click(marcar);
+    expect(within(modal).getByLabelText('Quantidade de agendamentos')).toHaveValue(4);
+    await user.click(marcar);
+
+    expect(within(modal).queryByLabelText('Quantidade de agendamentos')).not.toBeInTheDocument();
+  });
+
+  it('em inglês, os campos novos usam os textos traduzidos', async () => {
+    const fetchMock = api({
+      usuario: { ...USUARIO_TESTE, preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' } },
+      rotas: rotasDoTipo({}),
+    });
+    const { user } = renderTela(fetchMock);
+    await user.click(await screen.findByRole('button', { name: 'Novo Agendamento' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Agendamento' });
+
+    await user.click(within(modal).getByRole('checkbox', { name: 'Recurring appointment' }));
+
+    expect(within(modal).getByRole('combobox', { name: /Frequency/ })).toBeVisible();
+    expect(within(modal).getByLabelText('Number of appointments')).toBeVisible();
+  });
+
+  it('o detalhe mostra procedimento, convênio, pacote, confirmação e a série', async () => {
+    const fetchMock = api({
+      rotas: {
+        [API]: () =>
+          json({
+            data: [
+              agendamento({
+                convenio: true,
+                convenioNome: 'Permuta (agenda)',
+                produtoNome: 'Drenagem Fictícia',
+                pacoteNome: 'Pacote Fictício',
+                confirmacao: 'CONFIRMADO',
+                confirmadoEm: em(20, 12),
+                recorrenciaId: ID_AG_2,
+                status: 'FALTOU',
+              }),
+            ],
+          }),
+      },
+    });
+    const { user } = renderTela(fetchMock);
+
+    await user.click(await screen.findByRole('button', { name: /Ana Paciente Teste/ }));
+
+    const modal = await screen.findByRole('dialog', { name: 'Agendamento #1224' });
+    expect(within(modal).getByText('Permuta (agenda)')).toBeVisible();
+    expect(within(modal).getByText('Drenagem Fictícia')).toBeVisible();
+    expect(within(modal).getByText('Pacote Fictício')).toBeVisible();
+    expect(within(modal).getByText(/Confirmado · 20\/10\/2026/)).toBeVisible();
+    expect(within(modal).getByText('Faz parte de uma série')).toBeVisible();
   });
 });

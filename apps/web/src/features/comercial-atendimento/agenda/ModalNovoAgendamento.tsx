@@ -1,5 +1,10 @@
-import { createAgendamentoSchema, type AgendamentoFormulario } from '@torres/shared';
-import { useEffect, useRef } from 'react';
+import {
+  createAgendamentoSchema,
+  RECORRENCIA_OCORRENCIAS_MAX,
+  RECORRENCIA_OCORRENCIAS_MIN,
+  type AgendamentoFormulario,
+} from '@torres/shared';
+import { useEffect, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FormAcoes } from '@/components/shared/form/FormAcoes';
@@ -7,6 +12,9 @@ import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { useItemLookup } from '@/lib/api/lookups';
 import { hojeISO } from '@/lib/datas';
 import { useCriarAgendamento, useSalaSugerida } from './use-agenda';
 
@@ -46,6 +54,10 @@ export function ModalNovoAgendamento({
       tipoAgendamentoId: null,
       valor: null,
       convenio: false,
+      produtoId: null,
+      convenioFormaPagamentoId: null,
+      pacoteId: null,
+      recorrencia: null,
       observacoes: '',
     } as unknown as AgendamentoFormulario,
   });
@@ -55,6 +67,36 @@ export function ModalNovoAgendamento({
     name: ['profissionalId', 'data', 'hora'],
   }) as [string | null, string, string];
   const salaAtual = useWatch({ control: form.control, name: 'salaId' }) as string | null;
+  const [tipoId, pacienteId, convenio] = useWatch({
+    control: form.control,
+    name: ['tipoAgendamentoId', 'pacienteId', 'convenio'],
+  }) as [string | null, string | null, boolean];
+  const [recorrente, setRecorrente] = useState(false);
+
+  // Procedimento e pacote só existem quando o tipo permite (flags do lookup do tipo, #287).
+  const tipo = useItemLookup('tipos-agendamento', tipoId);
+  const tipoPronto = !tipoId || tipo.data !== undefined;
+  const permiteProcedimento = Boolean(tipoId) && tipo.data?.meta?.permiteProcedimento === true;
+  const permitePacote = Boolean(tipoId) && tipo.data?.meta?.permitePacote === true;
+  useEffect(() => {
+    if (!tipoPronto) return;
+    if (!permiteProcedimento) form.setValue('produtoId', null);
+    if (!permitePacote) form.setValue('pacoteId', null);
+  }, [tipoPronto, permiteProcedimento, permitePacote, form]);
+  // O pacote é do paciente: trocar o paciente descarta o pacote escolhido.
+  useEffect(() => {
+    form.setValue('pacoteId', null);
+  }, [pacienteId, form]);
+  useEffect(() => {
+    if (!convenio) form.setValue('convenioFormaPagamentoId', null);
+  }, [convenio, form]);
+
+  function alternarRecorrencia(marcado: boolean) {
+    setRecorrente(marcado);
+    form.setValue('recorrencia', marcado ? { frequencia: 'SEMANAL', ocorrencias: 4 } : null, {
+      shouldValidate: form.formState.isSubmitted,
+    });
+  }
   const sugerida = useSalaSugerida(profissionalId, dia, hora).data?.salaId ?? null;
   const ultimaSugestao = useRef<string | null>(null);
 
@@ -129,6 +171,67 @@ export function ModalNovoAgendamento({
         />
         <FormField name="valor" label="Valor (R$)" tipo="moeda" placeholder="0.00" />
         <FormField name="convenio" label="Convênio" tipo="checkbox" className="self-end" />
+        {convenio && (
+          <FormField
+            name="convenioFormaPagamentoId"
+            label={t('agenda.campos.convenioQual')}
+            tipo="entidade"
+            entidade="formas-pagamento"
+            filtros={{ convenios: 'true' }}
+            className="sm:col-span-2"
+          />
+        )}
+        {permiteProcedimento && (
+          <FormField
+            name="produtoId"
+            label={t('agenda.campos.procedimento')}
+            tipo="entidade"
+            entidade="produtos"
+            className="sm:col-span-2"
+          />
+        )}
+        {permitePacote && (
+          <FormField
+            name="pacoteId"
+            label={t('agenda.campos.pacote')}
+            tipo="entidade"
+            entidade="pacotes"
+            filtros={{ pacienteId: pacienteId ?? undefined }}
+            disabled={!pacienteId}
+            descricao={pacienteId ? undefined : t('agenda.pacote.semPaciente')}
+            className="sm:col-span-2"
+          />
+        )}
+        <div className="flex items-center gap-2 sm:col-span-2">
+          <Checkbox
+            id="agendamento-recorrente"
+            checked={recorrente}
+            onCheckedChange={(marcado) => alternarRecorrencia(marcado === true)}
+          />
+          <Label htmlFor="agendamento-recorrente">{t('agenda.recorrencia.titulo')}</Label>
+        </div>
+        {recorrente && (
+          <>
+            <FormField
+              name="recorrencia.frequencia"
+              label={t('agenda.recorrencia.frequencia')}
+              tipo="select"
+              opcoes={[
+                { valor: 'SEMANAL', rotulo: t('agenda.recorrencia.semanal') },
+                { valor: 'QUINZENAL', rotulo: t('agenda.recorrencia.quinzenal') },
+              ]}
+            />
+            <FormField
+              name="recorrencia.ocorrencias"
+              label={t('agenda.recorrencia.ocorrencias')}
+              tipo="numero"
+              descricao={t('agenda.recorrencia.ajuda', {
+                min: RECORRENCIA_OCORRENCIAS_MIN,
+                max: RECORRENCIA_OCORRENCIAS_MAX,
+              })}
+            />
+          </>
+        )}
         <FormField
           name="observacoes"
           label="Observações"

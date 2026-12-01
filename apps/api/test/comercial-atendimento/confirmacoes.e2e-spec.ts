@@ -261,6 +261,9 @@ describe('Confirmações (e2e)', () => {
         (await http().post(`${BASE}/${a.id}/confirmar`).expect(200)).body,
       );
       expect(confirmada.status).toBe('CONFIRMADO');
+      const gravada = await prisma.agendamento.findUniqueOrThrow({ where: { id: a.id } });
+      expect(gravada.confirmacao).toBe('CONFIRMADO');
+      expect(gravada.confirmadoEm).toBeInstanceOf(Date);
       await expectAudit(prisma, {
         action: 'UPDATE',
         entity: 'Agendamento',
@@ -279,6 +282,9 @@ describe('Confirmações (e2e)', () => {
         ).body,
       );
       expect(cancelada.status).toBe('CANCELADO');
+      expect(
+        (await prisma.agendamento.findUniqueOrThrow({ where: { id: a.id } })).confirmacao,
+      ).toBe('CANCELADO');
       expect((await prisma.agendamento.findUniqueOrThrow({ where: { id: a.id } })).status).toBe(
         'CANCELADO',
       );

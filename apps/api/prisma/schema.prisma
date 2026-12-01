@@ -861,6 +861,7 @@ model Produto {
   lotes                Lote[]
 
   baixaInsumoItens BaixaInsumoItem[]
+  agendamentos     Agendamento[]
 
   @@index([categoriaId])
   @@index([unidadeMedidaId])
@@ -1418,7 +1419,8 @@ model FormaPagamento {
   deletedAt              DateTime?           @map("deleted_at") @db.Timestamptz(3)
 
   orcamentos              Orcamento[]
-  agendamentos            Agendamento[]
+  agendamentos            Agendamento[]           @relation("AgendamentoRecebimentoForma")
+  agendamentosConvenio    Agendamento[]           @relation("AgendamentoConvenio")
   vendas                  Venda[]
   contasPagar             ContaPagar[]
   baixasContaPagar        ContaPagarBaixa[]
@@ -1822,6 +1824,17 @@ enum AgendamentoStatus {
   EM_ATENDIMENTO
 }
 
+/// Confirmação da presença, separada do `status` (issue #287). Vem do legado (`confirmado`) e
+/// preserva "confirmou, mas faltou". Preenchida pelo fluxo de Confirmações e pela migração.
+enum AgendamentoConfirmacao {
+  PENDENTE
+  CONFIRMADO
+  REAGENDAR
+  CANCELADO
+
+  @@map("agendamento_confirmacao")
+}
+
 /// Dono: comercial-atendimento. Consulta/procedimento marcado na tela Agenda (`/agenda`).
 model Agendamento {
   id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1840,6 +1853,18 @@ model Agendamento {
   convenio          Boolean           @default(false)
   observacoes       String?
   status            AgendamentoStatus @default(AGENDADO)
+  /// Estado da confirmação, independente do `status` (#287).
+  confirmacao       AgendamentoConfirmacao @default(PENDENTE)
+  confirmadoEm      DateTime?         @map("confirmado_em") @db.Timestamptz(3)
+  /// Procedimento do agendamento (#287); só quando `TipoAgendamento.permiteProcedimento`.
+  produtoId         String?           @map("produto_id") @db.Uuid
+  /// Qual convênio ou permuta (forma de pagamento tipo CONVENIO/PERMUTA), diferente da forma de
+  /// recebimento (#287). Quando preenchido, `convenio` é verdadeiro.
+  convenioFormaPagamentoId String?    @map("convenio_forma_pagamento_id") @db.Uuid
+  /// Agrupador da série "Agendamento recorrente" (#287); cada ocorrência é um agendamento próprio.
+  recorrenciaId     String?           @map("recorrencia_id") @db.Uuid
+  /// Pacote do paciente que o atendimento consome; só quando `TipoAgendamento.permitePacote` (#287).
+  pacoteId          String?           @map("pacote_id") @db.Uuid
   /// Forma e data do recebimento da consulta (aba Consultas Realizadas da tela Vendas/PDV). Nulos
   /// = "Sem cobrança"/pendente. Preenchidos pelo futuro fluxo "Receber" (aguardando a QA, #15).
   formaPagamentoId  String?           @map("forma_pagamento_id") @db.Uuid
@@ -1857,12 +1882,19 @@ model Agendamento {
   profissional      Profissional             @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
   tipoAgendamento   TipoAgendamento?         @relation(fields: [tipoAgendamentoId], references: [id], onDelete: Restrict)
   sala              Sala?                    @relation(fields: [salaId], references: [id], onDelete: Restrict)
-  formaPagamento    FormaPagamento?          @relation(fields: [formaPagamentoId], references: [id], onDelete: Restrict)
+  formaPagamento    FormaPagamento?          @relation("AgendamentoRecebimentoForma", fields: [formaPagamentoId], references: [id], onDelete: Restrict)
+  convenioFormaPagamento FormaPagamento?     @relation("AgendamentoConvenio", fields: [convenioFormaPagamentoId], references: [id], onDelete: Restrict)
+  produto           Produto?                 @relation(fields: [produtoId], references: [id], onDelete: Restrict)
+  pacote            Pacote?                  @relation(fields: [pacoteId], references: [id], onDelete: Restrict)
   recebimentos      AgendamentoRecebimento[]
   receitasProfissional ContaReceber[]
   enviosConfirmacao EnvioConfirmacao[]
   respostasConfirmacao RespostaConfirmacao[]
 
+  @@index([recorrenciaId])
+  @@index([produtoId])
+  @@index([pacoteId])
+  @@index([convenioFormaPagamentoId])
   @@index([profissionalId, inicio])
   @@index([salaId, inicio])
   @@index([inicio])
@@ -2526,6 +2558,7 @@ model Pacote {
   paciente     Paciente      @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
   profissional Profissional? @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
   itens        PacoteItem[]
+  agendamentos Agendamento[]
   usos         PacoteUso[]
 
   @@index([pacienteId])

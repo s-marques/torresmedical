@@ -1,10 +1,14 @@
+import type { AuditService } from '../../../common/audit/audit.service';
 import type { CancelamentosService } from '../../../common/cancelamentos/cancelamentos.service';
 import { escopoFalso } from '../../../../test/utils/escopo-falso';
 import { txHostFalso } from '../../../../test/utils/tx-host-falso';
 import type { TiposAgendamentoService } from '../../configuracoes-gestao/tipos-agendamento/tipos-agendamento.service';
 import type { ProfissionaisService } from '../../gestao-profissionais/profissionais/profissionais.service';
 import type { SalasService } from '../../gestao-profissionais/salas/salas.service';
+import type { ProdutosService } from '../../compras-estoque/produtos/produtos.service';
+import type { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
 import type { PacientesService } from '../pacientes/pacientes.service';
+import type { PacotesService } from '../pacotes/pacotes.service';
 import type { AgendaConflitosService } from './agenda-conflitos.service';
 import { AgendaService, instanteDeInicio, toAgendamentoDto } from './agenda.service';
 
@@ -12,6 +16,9 @@ const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const ID_PROF = '1b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const ID_TIPO = '2b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const ID_SALA = '4b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+const ID_PRODUTO = '5b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+const ID_FORMA = '6b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+const ID_PACOTE = '7b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 
 const REGISTRO = {
   id: ID,
@@ -26,6 +33,15 @@ const REGISTRO = {
   convenio: false,
   observacoes: null,
   status: 'REAGENDAR',
+  confirmacao: 'PENDENTE',
+  confirmadoEm: null,
+  produtoId: null,
+  produto: null,
+  convenioFormaPagamentoId: null,
+  convenioFormaPagamento: null,
+  recorrenciaId: null,
+  pacoteId: null,
+  pacote: null,
   paciente: { nome: 'Paciente Fictício' },
   profissional: { nome: 'Profissional Fictício', corCalendario: 'verde' },
   tipoAgendamento: null,
@@ -49,6 +65,12 @@ function criar(profissionaisDoEscopo?: string[], registro: Record<string, unknow
     registrarContratoCancelado: jest.fn(),
     registrarNegocioPerdido: jest.fn(),
   };
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const produtos = { findById: jest.fn().mockResolvedValue({}) };
+  const formasPagamento = { findById: jest.fn().mockResolvedValue({ tipo: 'CONVENIO' }) };
+  const pacotes = {
+    findById: jest.fn().mockResolvedValue({ pacienteId: ID, status: 'ATIVO' }),
+  };
   const service = new AgendaService(
     txHost,
     pacientes as unknown as PacientesService,
@@ -58,8 +80,25 @@ function criar(profissionaisDoEscopo?: string[], registro: Record<string, unknow
     salas as unknown as SalasService,
     conflitos as unknown as AgendaConflitosService,
     cancelamentos as unknown as CancelamentosService,
+    audit as unknown as AuditService,
+    produtos as unknown as ProdutosService,
+    formasPagamento as unknown as FormasPagamentoService,
+    pacotes as unknown as PacotesService,
   );
-  return { service, delegate, pacientes, profissionais, tipos, salas, conflitos, cancelamentos };
+  return {
+    service,
+    delegate,
+    pacientes,
+    profissionais,
+    tipos,
+    salas,
+    conflitos,
+    cancelamentos,
+    audit,
+    produtos,
+    formasPagamento,
+    pacotes,
+  };
 }
 
 const ENTRADA = {
@@ -72,6 +111,10 @@ const ENTRADA = {
   duracaoMinutos: 30,
   valor: null,
   convenio: false,
+  produtoId: null,
+  convenioFormaPagamentoId: null,
+  pacoteId: null,
+  recorrencia: null,
   observacoes: null,
 };
 
@@ -179,6 +222,116 @@ describe('AgendaService', () => {
 
     await expect(service.create(ENTRADA)).rejects.toThrow('conflito');
     expect(delegate.create).not.toHaveBeenCalled();
+  });
+
+  it('create: grava procedimento, convênio e pacote quando o tipo permite (#287)', async () => {
+    const { service, delegate, tipos, produtos, formasPagamento, pacotes } = criar();
+    tipos.findById.mockResolvedValue({ permiteProcedimento: true, permitePacote: true });
+
+    await service.create({
+      ...ENTRADA,
+      tipoAgendamentoId: ID_TIPO,
+      produtoId: ID_PRODUTO,
+      convenioFormaPagamentoId: ID_FORMA,
+      pacoteId: ID_PACOTE,
+    });
+
+    expect(produtos.findById).toHaveBeenCalledWith(ID_PRODUTO);
+    expect(formasPagamento.findById).toHaveBeenCalledWith(ID_FORMA);
+    expect(pacotes.findById).toHaveBeenCalledWith(ID_PACOTE);
+    const { data } = delegate.create.mock.calls[0][0];
+    expect(data).toMatchObject({
+      produtoId: ID_PRODUTO,
+      convenioFormaPagamentoId: ID_FORMA,
+      pacoteId: ID_PACOTE,
+      convenio: true,
+      recorrenciaId: null,
+    });
+  });
+
+  it('create: procedimento e pacote exigem tipo que permita (400)', async () => {
+    const { service, delegate, tipos } = criar();
+    tipos.findById.mockResolvedValue({ permiteProcedimento: false, permitePacote: false });
+
+    expect(
+      await status(
+        service.create({ ...ENTRADA, tipoAgendamentoId: ID_TIPO, produtoId: ID_PRODUTO }),
+      ),
+    ).toBe(400);
+    expect(
+      await status(service.create({ ...ENTRADA, tipoAgendamentoId: ID_TIPO, pacoteId: ID_PACOTE })),
+    ).toBe(400);
+    expect(await status(service.create({ ...ENTRADA, produtoId: ID_PRODUTO }))).toBe(400);
+    expect(delegate.create).not.toHaveBeenCalled();
+  });
+
+  it('create: o pacote precisa ser do paciente e estar ativo (400)', async () => {
+    const { service, delegate, tipos, pacotes } = criar();
+    tipos.findById.mockResolvedValue({ permitePacote: true });
+    const entrada = { ...ENTRADA, tipoAgendamentoId: ID_TIPO, pacoteId: ID_PACOTE };
+
+    pacotes.findById.mockResolvedValue({ pacienteId: ID_PROF, status: 'ATIVO' });
+    expect(await status(service.create(entrada))).toBe(400);
+    pacotes.findById.mockResolvedValue({ pacienteId: ID, status: 'CANCELADO' });
+    expect(await status(service.create(entrada))).toBe(400);
+    expect(delegate.create).not.toHaveBeenCalled();
+  });
+
+  it('create: o convênio precisa ser forma Convênio ou Permuta (400)', async () => {
+    const { service, delegate, formasPagamento } = criar();
+    const entrada = { ...ENTRADA, convenioFormaPagamentoId: ID_FORMA };
+
+    formasPagamento.findById.mockResolvedValue({ tipo: 'PIX' });
+    expect(await status(service.create(entrada))).toBe(400);
+    formasPagamento.findById.mockResolvedValue({ tipo: 'PERMUTA' });
+    expect(await status(service.create(entrada))).toBe(200);
+    expect(delegate.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('create recorrente: cria a série (7 dias), com o mesmo recorrenciaId, e audita as demais', async () => {
+    const { service, delegate, conflitos, audit } = criar();
+    delegate.create
+      .mockResolvedValueOnce({ id: ID })
+      .mockResolvedValueOnce({ id: ID_PROF })
+      .mockResolvedValueOnce({ id: ID_TIPO });
+
+    await service.create({ ...ENTRADA, recorrencia: { frequencia: 'SEMANAL', ocorrencias: 3 } });
+
+    expect(delegate.create).toHaveBeenCalledTimes(3);
+    expect(conflitos.garantirLivre.mock.calls.map(([p]) => p.data)).toEqual([
+      '2026-10-22',
+      '2026-10-29',
+      '2026-11-05',
+    ]);
+    const serie = delegate.create.mock.calls.map(([a]) => a.data.recorrenciaId);
+    expect(serie[0]).toEqual(expect.any(String));
+    expect(new Set(serie).size).toBe(1);
+    expect(audit.record).toHaveBeenCalledTimes(2);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'CREATE', entity: 'Agendamento', entityId: ID_PROF }),
+    );
+  });
+
+  it('create recorrente quinzenal: 14 dias entre as ocorrências', async () => {
+    const { service, conflitos } = criar();
+
+    await service.create({ ...ENTRADA, recorrencia: { frequencia: 'QUINZENAL', ocorrencias: 2 } });
+
+    expect(conflitos.garantirLivre.mock.calls.map(([p]) => p.data)).toEqual([
+      '2026-10-22',
+      '2026-11-05',
+    ]);
+  });
+
+  it('create recorrente: conflito numa data da série interrompe (a transação desfaz as anteriores)', async () => {
+    const { service, conflitos } = criar();
+    conflitos.garantirLivre
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('conflito'));
+
+    await expect(
+      service.create({ ...ENTRADA, recorrencia: { frequencia: 'SEMANAL', ocorrencias: 3 } }),
+    ).rejects.toThrow('conflito');
   });
 
   it('listarProfissionais delega ao módulo dono', async () => {

@@ -271,7 +271,10 @@ export class ConfirmacoesService {
     if (antes.status !== 'AGENDADO') {
       throw this.regra('STATUS_INVALIDO', 'Só agendamentos pendentes podem ser confirmados');
     }
-    await this.txHost.tx.agendamento.update({ where: { id }, data: { status: 'CONFIRMADO' } });
+    await this.txHost.tx.agendamento.update({
+      where: { id },
+      data: { status: 'CONFIRMADO', confirmacao: 'CONFIRMADO', confirmadoEm: new Date() },
+    });
     await this.registrarResposta(id, 'CONFIRMOU', 'MANUAL');
     return toConfirmacao(await this.buscar(id));
   }
@@ -294,7 +297,10 @@ export class ConfirmacoesService {
       observacao: input.observacao,
       profissionalId: antes.profissionalId,
     });
-    await this.txHost.tx.agendamento.update({ where: { id }, data: { status: 'CANCELADO' } });
+    await this.txHost.tx.agendamento.update({
+      where: { id },
+      data: { status: 'CANCELADO', confirmacao: 'CANCELADO' },
+    });
     await this.registrarResposta(id, 'CANCELOU', 'MANUAL');
     return toConfirmacao(await this.buscar(id));
   }
