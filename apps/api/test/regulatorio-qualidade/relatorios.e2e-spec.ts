@@ -6,6 +6,7 @@ import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { ENTIDADE_RELATORIO } from '../../src/common/relatorios/relatorios.controller';
 import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth';
 import { createE2eApp } from '../utils/create-e2e-app';
+import { diaDaClinica } from '../utils/datas';
 import { truncateAll } from '../utils/database';
 import { expectAudit } from '../utils/expect-audit';
 
@@ -21,9 +22,8 @@ const TODAS: readonly Permissao[] = [
   'compras-estoque.lotes-validade.ver',
 ];
 
-const DIA_MS = 86_400_000;
-const diaIso = (deslocamentoDias: number) =>
-  new Date(Date.now() + deslocamentoDias * DIA_MS).toISOString().slice(0, 10);
+/** Dia no fuso da clínica, como o serviço (em UTC erraria 1 dia entre 21h e 0h em São Paulo). */
+const diaIso = (deslocamentoDias: number) => diaDaClinica(deslocamentoDias);
 const dia = (data: string) => new Date(`${data}T00:00:00.000Z`);
 /** Janela larga: de um ano atrás até um ano à frente. */
 const PERIODO = { de: diaIso(-365), ate: diaIso(365) };
