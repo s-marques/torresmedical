@@ -6,6 +6,7 @@ import { paginatedResponseSchema } from '../common/pagination';
 import {
   camposEntradaContaFinanceira,
   camposSaidaContaFinanceira,
+  CONTA_FINANCEIRA_TOTAL_PARCELAS_MAX,
   CONTA_FINANCEIRA_VALOR_MAX,
   decimal,
   documentoContaFinanceira,
@@ -123,21 +124,43 @@ export const competenciaOpcional = z
  * Pagar"). `beneficiarioId` é o fornecedor ou o funcionário, conforme `beneficiarioTipo` (o
  * checkbox "Funcionário" do modal); ambos opcionais, como o Cliente em Contas a Receber.
  */
-export const contaPagarInputSchema = z.strictObject({
-  ...camposEntradaContaFinanceira,
-  beneficiarioTipo: contaPagarBeneficiarioTipoSchema.default('FORNECEDOR'),
-  beneficiarioId: idOpcional('Beneficiário'),
-  status: contaPagarStatusSchema.default('PENDENTE'),
-  competencia: competenciaOpcional,
-  centroCustoId: idOpcional('Centro de custo'),
-  /** Arquivo do boleto, fatura ou NF enviado em `/api/arquivos` (uso `documento-conta-pagar`). */
-  documentoArquivoId: idOpcional('Anexo do documento'),
-  /**
-   * O usuário viu o alerta de possível duplicidade (issue #163) e escolheu continuar. Não é
-   * gravado na conta: vira um registro de auditoria.
-   */
-  duplicidadeConfirmada: z.boolean().optional(),
-});
+export const contaPagarInputSchema = z
+  .strictObject({
+    ...camposEntradaContaFinanceira,
+    /** Posição da parcela (3 em "3/12"); vazio: título sem parcelamento informado. */
+    numeroParcela: z
+      .number({ error: 'Número da parcela inválido' })
+      .int({ error: 'Número da parcela deve ser um número inteiro' })
+      .min(1, { error: 'Número da parcela deve ser de 1 a 360' })
+      .max(CONTA_FINANCEIRA_TOTAL_PARCELAS_MAX, { error: 'Número da parcela deve ser de 1 a 360' })
+      .nullish()
+      .transform((valor) => valor ?? null),
+    /** Data de emissão do título. Sem ela, o back usa a data de hoje (na edição, mantém a gravada). */
+    dataEmissao: z.iso
+      .date({ error: 'Data de emissão inválida' })
+      .refine((valor) => valor >= '1900-01-01', { error: 'Data de emissão inválida' })
+      .nullish()
+      .or(z.literal(''))
+      .transform((valor) => valor || null),
+    /** Compra (estoque) que originou o título; o módulo de compras é o dono (sem FK). */
+    compraId: idOpcional('Compra'),
+    beneficiarioTipo: contaPagarBeneficiarioTipoSchema.default('FORNECEDOR'),
+    beneficiarioId: idOpcional('Beneficiário'),
+    status: contaPagarStatusSchema.default('PENDENTE'),
+    competencia: competenciaOpcional,
+    centroCustoId: idOpcional('Centro de custo'),
+    /** Arquivo do boleto, fatura ou NF enviado em `/api/arquivos` (uso `documento-conta-pagar`). */
+    documentoArquivoId: idOpcional('Anexo do documento'),
+    /**
+     * O usuário viu o alerta de possível duplicidade (issue #163) e escolheu continuar. Não é
+     * gravado na conta: vira um registro de auditoria.
+     */
+    duplicidadeConfirmada: z.boolean().optional(),
+  })
+  .refine((conta) => conta.numeroParcela === null || conta.numeroParcela <= conta.totalParcelas, {
+    error: 'O número da parcela não pode passar do total de parcelas',
+    path: ['numeroParcela'],
+  });
 
 export type ContaPagarFormulario = z.input<typeof contaPagarInputSchema>;
 export type CreateContaPagarInput = z.output<typeof contaPagarInputSchema>;
@@ -151,6 +174,7 @@ export const CONTA_PAGAR_SORT_FIELDS = [
   'beneficiario',
   'valor',
   'dataVencimento',
+  'dataEmissao',
   'status',
 ] as const;
 
@@ -161,6 +185,8 @@ export const listContasPagarQuerySchema = listQuerySchema({
   filters: {
     ...filtrosContaFinanceira(contaPagarFiltroStatusSchema),
     aprovacao: contaPagarAprovacaoSchema.optional(),
+    /** Parcelas geradas juntas (ficha do título). */
+    grupoParcelaId: z.uuid({ error: 'Grupo inválido' }).optional(),
   },
 });
 export type ListContasPagarQuery = z.infer<typeof listContasPagarQuerySchema>;
@@ -171,6 +197,8 @@ export const CONTA_PAGAR_EXPORT_COLUMNS = [
   'beneficiario',
   'valor',
   'dataVencimento',
+  'dataEmissao',
+  'parcela',
   'status',
 ] as const;
 export type ContaPagarExportColumn = (typeof CONTA_PAGAR_EXPORT_COLUMNS)[number];
@@ -199,12 +227,29 @@ export const contaPagarSchema = z.object({
   valorPago: decimal,
   /** Competência contábil (`AAAA-MM`). */
   competencia: z.string().nullable(),
+  /** Posição da parcela (3 em "3/12"); `totalParcelas` vem dos campos comuns. */
+  numeroParcela: z.number().int().nullable(),
+  /** Liga as parcelas geradas juntas; nulo nos títulos sem grupo. */
+  grupoParcelaId: z.uuid().nullable(),
+  dataEmissao: z.iso.date(),
+  /** Compra (estoque) de origem e o número dela; nulos se o título não veio de compra. */
+  compraId: z.uuid().nullable(),
+  compraNumero: z.number().int().nullable(),
   centroCustoId: z.uuid().nullable(),
   centroCustoNome: z.string().nullable(),
   /** Arquivo do boleto, fatura ou NF (link em `/api/arquivos/:id/link`). */
   documentoArquivoId: z.uuid().nullable(),
 });
 export type ContaPagar = z.infer<typeof contaPagarSchema>;
+
+/** "3/12" quando o título é parcela de um parcelamento; vazio nos demais. */
+export function rotuloParcelaContaPagar(
+  conta: Pick<ContaPagar, 'numeroParcela' | 'totalParcelas'>,
+): string {
+  return conta.numeroParcela !== null && conta.totalParcelas > 1
+    ? `${conta.numeroParcela}/${conta.totalParcelas}`
+    : '';
+}
 
 export const contaPagarPageSchema = paginatedResponseSchema(contaPagarSchema);
 export type ContaPagarPage = z.infer<typeof contaPagarPageSchema>;

@@ -183,6 +183,19 @@ describe('ComprasService', () => {
     expect(cancelada.estoque.movimentarCompra).not.toHaveBeenCalled();
   });
 
+  it('numerosPorIds devolve o número das compras numa consulta só, sem ids repetidos', async () => {
+    const { service, tx } = setup();
+    tx.compra.findMany.mockResolvedValue([{ id: ID, numero: 7 }]);
+    const mapa = await service.numerosPorIds([ID, ID]);
+    expect(mapa.get(ID)).toBe(7);
+    expect(tx.compra.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [ID] } } }),
+    );
+    tx.compra.findMany.mockClear();
+    expect((await service.numerosPorIds([])).size).toBe(0);
+    expect(tx.compra.findMany).not.toHaveBeenCalled();
+  });
+
   it('404 quando a compra não existe', async () => {
     const { service, tx } = setup();
     tx.compra.findFirst.mockResolvedValue(null);

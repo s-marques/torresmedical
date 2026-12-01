@@ -1,5 +1,6 @@
 import {
   CONTA_PAGAR_ROTULO_STATUS_EXIBICAO,
+  rotuloParcelaContaPagar,
   statusExibicaoContaPagar,
   type ContaPagar,
 } from '@torres/shared';
@@ -13,7 +14,7 @@ import { formatarMoeda } from '@/lib/forms/mascaras';
 import { DetalheContaFinanceira, ItemDetalhe } from '../contas-financeiras/DetalheContaFinanceira';
 import { formatarCompetencia } from './regras-conta-pagar';
 import { SituacaoAprovacao } from './SituacaoAprovacao';
-import { useBaixasContaPagar } from './use-contas-pagar';
+import { useBaixasContaPagar, useParcelasDoGrupoContaPagar } from './use-contas-pagar';
 
 export interface DetalheContaPagarProps {
   conta: ContaPagar;
@@ -73,6 +74,15 @@ export function DetalheContaPagar({
               </ItemDetalhe>
             </>
           )}
+          <ItemDetalhe rotulo={t('contasPagar.detalhe.emissao')}>
+            {formatarData(conta.dataEmissao)}
+          </ItemDetalhe>
+          <ItemDetalhe rotulo={t('contasPagar.detalhe.parcela')}>
+            {rotuloParcelaContaPagar(conta) || null}
+          </ItemDetalhe>
+          <ItemDetalhe rotulo={t('contasPagar.detalhe.compra')}>
+            {conta.compraNumero === null ? null : `#${conta.compraNumero}`}
+          </ItemDetalhe>
           <ItemDetalhe rotulo={t('contasPagar.detalhe.competencia')}>
             {formatarCompetencia(conta.competencia)}
           </ItemDetalhe>
@@ -163,6 +173,51 @@ export function DetalheContaPagar({
           </div>
         </div>
       )}
+      <ParcelasDoGrupo conta={conta} />
     </DetalheContaFinanceira>
+  );
+}
+
+/** Lista as parcelas geradas juntas com o título (some quando ele não tem grupo ou é o único). */
+function ParcelasDoGrupo({ conta }: Readonly<{ conta: ContaPagar }>) {
+  const { t } = useTranslation();
+  const grupo = useParcelasDoGrupoContaPagar(conta.grupoParcelaId);
+  const parcelas = grupo.data?.data ?? [];
+  if (parcelas.length < 2) return null;
+  return (
+    <div className="mt-4 grid gap-2">
+      <h3 className="text-sm font-medium">{t('contasPagar.detalhe.parcelasDoGrupo')}</h3>
+      <div className="overflow-x-auto rounded-lg border text-sm">
+        <table className="w-full">
+          <thead className="bg-muted/50 text-left">
+            <tr>
+              <th className="px-3 py-2 font-medium">{t('contasPagar.colunas.parcela')}</th>
+              <th className="px-3 py-2 font-medium">
+                {t('contasPagar.detalhe.parcelaVencimento')}
+              </th>
+              <th className="px-3 py-2 font-medium">{t('contasPagar.detalhe.parcelaValor')}</th>
+              <th className="px-3 py-2 font-medium">{t('contasPagar.detalhe.parcelaStatus')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {parcelas.map((parcela) => (
+              <tr
+                key={parcela.id}
+                className={parcela.id === conta.id ? 'border-t bg-muted/30' : 'border-t'}
+              >
+                <td className="px-3 py-2">
+                  {rotuloParcelaContaPagar(parcela) || `#${parcela.numero}`}
+                </td>
+                <td className="px-3 py-2">{formatarData(parcela.dataVencimento)}</td>
+                <td className="px-3 py-2">{formatarMoeda(Number(parcela.valor))}</td>
+                <td className="px-3 py-2">
+                  {CONTA_PAGAR_ROTULO_STATUS_EXIBICAO[statusExibicaoContaPagar(parcela)]}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

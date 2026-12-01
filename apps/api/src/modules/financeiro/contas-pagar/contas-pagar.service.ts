@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   CONTA_PAGAR_ROTULO_STATUS_EXIBICAO,
+  rotuloParcelaContaPagar,
   statusExibicaoContaPagar,
   type BaixarContaPagarInput,
   type CancelarSemReagendamentoInput,
@@ -21,6 +22,7 @@ import {
 } from '@torres/shared';
 import { Prisma } from '../../../generated/prisma/client';
 import { UsuariosService } from '../../configuracoes-gestao/usuarios/usuarios.service';
+import { ComprasService } from '../../compras-estoque/compras/compras.service';
 import { FornecedoresService } from '../../compras-estoque/fornecedores/fornecedores.service';
 import { FuncionariosService } from '../../regulatorio-qualidade/funcionarios/funcionarios.service';
 import { CentrosCustoService } from '../centros-custo/centros-custo.service';
@@ -29,7 +31,7 @@ import { CancelamentosService } from '../../../common/cancelamentos/cancelamento
 import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { ExportService, selectColumns } from '../../../common/export/export.service';
-import type { ExportFile } from '../../../common/export/export.types';
+import type { ExportColumn, ExportFile } from '../../../common/export/export.types';
 import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ContasPagarDuplicidadeService } from './contas-pagar-duplicidade.service';
@@ -87,10 +89,10 @@ export function toContaPagarBaixa(baixa: ContaPagarBaixaComRelacoes): ContaPagar
 }
 
 /** Colunas exportáveis, iguais às do grid. */
-export const CONTA_PAGAR_EXPORT_DEFINITIONS = colunasExportContaFinanceira<
+export const CONTA_PAGAR_EXPORT_DEFINITIONS: readonly ExportColumn<
   ContaPagar,
   ContaPagarExportColumn
->(
+>[] = colunasExportContaFinanceira<ContaPagar, ContaPagarExportColumn>(
   {
     key: 'beneficiario',
     header: 'Fornecedor / Funcionário',
@@ -98,7 +100,17 @@ export const CONTA_PAGAR_EXPORT_DEFINITIONS = colunasExportContaFinanceira<
     width: 3,
   },
   (c) => CONTA_PAGAR_ROTULO_STATUS_EXIBICAO[statusExibicaoContaPagar(c)],
+).flatMap((coluna) =>
+  coluna.key === 'status'
+    ? [
+        { key: 'dataEmissao', header: 'Emissão', type: 'date', value: (c) => c.dataEmissao },
+        { key: 'parcela', header: 'Parcela', value: (c) => rotuloParcelaContaPagar(c) },
+        coluna,
+      ]
+    : [coluna],
 );
+
+const hoje = () => new Date().toISOString().slice(0, 10);
 
 /** Contas a Pagar do Financeiro (tela `/pagar`), com beneficiário Fornecedor ou Funcionário. */
 @Injectable()
@@ -113,6 +125,7 @@ export class ContasPagarService {
     private readonly usuarios: UsuariosService,
     private readonly contexto: RequestContextService,
     private readonly cancelamentos: CancelamentosService,
+    private readonly compras: ComprasService,
   ) {}
 
   async list(query: ListContasPagarQuery): Promise<Page<ContaPagar>> {
@@ -124,7 +137,8 @@ export class ContasPagarService {
       count: () => this.txHost.tx.contaPagar.count({ where }),
     });
     const nomes = await this.nomesDecisores(page.data);
-    const data = await Promise.all(page.data.map((c) => this.toContaPagar(c, nomes)));
+    const numeros = await this.numerosCompras(page.data);
+    const data = await Promise.all(page.data.map((c) => this.toContaPagar(c, nomes, numeros)));
     return { ...page, data };
   }
 
@@ -136,11 +150,16 @@ export class ContasPagarService {
   async create(input: CreateContaPagarInput): Promise<ContaPagar> {
     await this.validarBeneficiario(input.beneficiarioTipo, input.beneficiarioId);
     await this.validarCentroCusto(input.centroCustoId);
+    await this.validarCompra(input.compraId);
     // Conta nova nasce aguardando aprovação: não pode ser criada já paga (issue #164).
     this.exigirAprovadaParaPago(input.status, 'LANCADA');
     const candidatos = await this.duplicidade.exigirConfirmacao(input, input.duplicidadeConfirmada);
     const conta = await this.txHost.tx.contaPagar.create({
-      data: { ...this.dados(input), lancadoPorId: this.contexto.getUserId() ?? null },
+      data: {
+        ...this.dados(input),
+        dataEmissao: new Date(input.dataEmissao ?? hoje()),
+        lancadoPorId: this.contexto.getUserId() ?? null,
+      },
       include: INCLUDE,
     });
     await this.duplicidade.registrarConfirmacao(conta.id, candidatos);
@@ -151,6 +170,7 @@ export class ContasPagarService {
     const atual = await this.buscarAtiva(id);
     await this.validarBeneficiario(input.beneficiarioTipo, input.beneficiarioId);
     await this.validarCentroCusto(input.centroCustoId);
+    await this.validarCompra(input.compraId, atual.compraId);
     const reenviar = this.exigeNovaAprovacao(atual, input);
     this.exigirAprovadaParaPago(input.status, reenviar ? 'LANCADA' : atual.aprovacao, atual.status);
     const candidatos = await this.duplicidade.exigirConfirmacao(
@@ -162,6 +182,7 @@ export class ContasPagarService {
       where: { id },
       data: {
         ...this.dados(input),
+        ...(input.dataEmissao && { dataEmissao: new Date(input.dataEmissao) }),
         ...(reenviar && {
           aprovacao: 'LANCADA' as const,
           lancadoPorId: this.contexto.getUserId() ?? null,
@@ -343,7 +364,8 @@ export class ContasPagarService {
       include: INCLUDE,
     });
     const nomes = await this.nomesDecisores(rows);
-    const data = await Promise.all(rows.map((c) => this.toContaPagar(c, nomes)));
+    const numeros = await this.numerosCompras(rows);
+    const data = await Promise.all(rows.map((c) => this.toContaPagar(c, nomes, numeros)));
     return this.exportService.export({
       format: query.format,
       title: 'Contas a Pagar',
@@ -463,6 +485,22 @@ export class ContasPagarService {
     else await this.funcionarios.findById(beneficiarioId);
   }
 
+  /**
+   * Compra opcional; quando informada, precisa existir no módulo dono (sem FK). Na edição, manter
+   * o vínculo que já estava gravado não revalida (a compra pode ter sido cancelada depois).
+   */
+  private async validarCompra(compraId: string | null, atual: string | null = null): Promise<void> {
+    if (!compraId || compraId === atual) return;
+    await this.compras.findById(compraId);
+  }
+
+  /** `id → número` das compras vinculadas, numa consulta só. */
+  private numerosCompras(
+    contas: readonly { compraId: string | null }[],
+  ): Promise<ReadonlyMap<string, number>> {
+    return this.compras.numerosPorIds(contas.flatMap((c) => (c.compraId ? [c.compraId] : [])));
+  }
+
   /** Centro de custo opcional; quando informado, precisa existir e estar ativo. */
   private async validarCentroCusto(centroCustoId: string | null): Promise<void> {
     if (!centroCustoId) return;
@@ -510,7 +548,9 @@ export class ContasPagarService {
   private async toContaPagar(
     conta: ContaPagarComRelacoes,
     nomes: ReadonlyMap<string, string> = new Map(),
+    numerosCompra?: ReadonlyMap<string, number>,
   ): Promise<ContaPagar> {
+    const numeros = numerosCompra ?? (await this.numerosCompras([conta]));
     const beneficiarioId = conta.fornecedorId ?? conta.funcionarioId;
     return {
       ...camposContaFinanceira(conta),
@@ -526,6 +566,11 @@ export class ContasPagarService {
       motivoRecusa: conta.motivoRecusa,
       valorPago: somaBaixas(conta.baixas).toString(),
       competencia: conta.competencia,
+      numeroParcela: conta.numeroParcela,
+      grupoParcelaId: conta.grupoParcelaId,
+      dataEmissao: conta.dataEmissao.toISOString().slice(0, 10),
+      compraId: conta.compraId,
+      compraNumero: (conta.compraId && numeros.get(conta.compraId)) || null,
       centroCustoId: conta.centroCustoId,
       centroCustoNome: conta.centroCusto?.nome ?? null,
       documentoArquivoId: conta.documentoArquivoId,
@@ -534,8 +579,9 @@ export class ContasPagarService {
 
   private dados(input: CreateContaPagarInput): Prisma.ContaPagarUncheckedCreateInput {
     // A confirmação do alerta de duplicidade (#163) vai para a auditoria, não para a tabela.
-    const { beneficiarioTipo, beneficiarioId, dataVencimento, ...resto } = input;
+    const { beneficiarioTipo, beneficiarioId, dataVencimento, dataEmissao, ...resto } = input;
     delete resto.duplicidadeConfirmada;
+    void dataEmissao; // a emissão é tratada por quem chama: criação usa hoje, edição mantém a gravada.
     return {
       ...resto,
       beneficiarioTipo,
@@ -556,12 +602,13 @@ export class ContasPagarService {
   private where(
     query: Pick<
       ListContasPagarQuery,
-      'search' | 'status' | 'vencimentoDe' | 'vencimentoAte' | 'aprovacao'
+      'search' | 'status' | 'vencimentoDe' | 'vencimentoAte' | 'aprovacao' | 'grupoParcelaId'
     >,
   ): Prisma.ContaPagarWhereInput {
     return {
       ...whereContaFinanceira<ContaPagarStatus, Prisma.ContaPagarWhereInput>(query),
       aprovacao: query.aprovacao,
+      grupoParcelaId: query.grupoParcelaId,
     };
   }
 }

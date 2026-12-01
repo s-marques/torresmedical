@@ -1,5 +1,6 @@
 import {
   contaPagarBaixaSchema,
+  contaPagarPageSchema,
   contaPagarSchema,
   verificacaoDuplicidadeContaPagarSchema,
   type BaixarContaPagarInput,
@@ -105,6 +106,19 @@ export function useBaixasContaPagar(id: string | undefined) {
         signal,
       }),
     enabled: Boolean(id),
+  });
+}
+
+/** Parcelas geradas juntas com a conta (mesmo `grupoParcelaId`), em ordem de vencimento. */
+export function useParcelasDoGrupoContaPagar(grupoParcelaId: string | null) {
+  return useQuery({
+    queryKey: ['contas-pagar', 'grupo', grupoParcelaId],
+    queryFn: ({ signal }) =>
+      apiFetch(
+        `${URL_CONTAS_PAGAR}?grupoParcelaId=${grupoParcelaId}&pageSize=100&sort=dataVencimento:asc`,
+        { schema: contaPagarPageSchema, signal },
+      ),
+    enabled: Boolean(grupoParcelaId),
   });
 }
 

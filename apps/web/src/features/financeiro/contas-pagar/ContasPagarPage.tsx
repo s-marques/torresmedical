@@ -5,6 +5,7 @@ import {
   contaPagarPageSchema,
   exportContasPagarQuerySchema,
   listContasPagarQuerySchema,
+  rotuloParcelaContaPagar,
   statusExibicaoContaPagar,
   type ContaPagar,
 } from '@torres/shared';
@@ -20,6 +21,7 @@ import type {
 } from '@/components/shared/data-grid/tipos';
 import { PageHeader } from '@/components/shared/PageHeader';
 import type { TFunction } from 'i18next';
+import { formatarData } from '@/lib/formatar';
 import {
   acoesContaFinanceira,
   colunasContaFinanceira,
@@ -63,6 +65,18 @@ function criarColunas(t: TFunction): ColunaGrid<ContaPagar>[] {
       statusExibicaoContaPagar,
       CONTA_PAGAR_ROTULO_STATUS_EXIBICAO,
     ),
+    {
+      id: 'parcela',
+      titulo: t('contasPagar.colunas.parcela'),
+      celula: (c) => rotuloParcelaContaPagar(c) || '-',
+    },
+    {
+      id: 'dataEmissao',
+      titulo: t('contasPagar.colunas.emissao'),
+      ordenavel: true,
+      exportavel: true,
+      celula: (c) => formatarData(c.dataEmissao),
+    },
     {
       id: 'aprovacao',
       titulo: t('contasPagar.aprovacao.coluna'),

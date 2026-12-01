@@ -2323,7 +2323,14 @@
       "documento": "Attached document",
       "verDocumento": "Open",
       "baixaDivergencia": "Discrepancy",
-      "baixaJustificativa": "Reason"
+      "baixaJustificativa": "Reason",
+      "emissao": "Issue date",
+      "parcela": "Installment",
+      "compra": "Purchase",
+      "parcelasDoGrupo": "Installments of the same plan",
+      "parcelaVencimento": "Due date",
+      "parcelaValor": "Amount",
+      "parcelaStatus": "Status"
     },
     "divergencias": {
       "descricao": "Payments whose amount differs from the bill balance.",
@@ -2384,6 +2391,16 @@
       "aprovadaPor": "Approved by",
       "recusadaPor": "Rejected by",
       "porEm": "{{nome}} on {{data}}"
+    },
+    "colunas": {
+      "parcela": "Installment",
+      "emissao": "Issued"
+    },
+    "campos": {
+      "dataEmissao": "Issue date",
+      "dataEmissaoAjuda": "Empty: today.",
+      "numeroParcela": "Installment no.",
+      "numeroParcelaAjuda": "Position in the plan (e.g. 3 of 12). Empty: no installment plan informed."
     }
   },
   "modelosProntuario": {

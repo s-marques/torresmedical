@@ -37,6 +37,11 @@ function conta(parcial: Partial<ContaPagar>): ContaPagar {
     observacoes: null,
     valorPago: '0',
     competencia: null,
+    numeroParcela: null,
+    grupoParcelaId: null,
+    dataEmissao: '2026-10-01',
+    compraId: null,
+    compraNumero: null,
     centroCustoId: null,
     centroCustoNome: null,
     documentoArquivoId: null,
@@ -115,6 +120,8 @@ describe('Contas a Pagar (/pagar)', () => {
       'Valor',
       'Vencimento',
       'Status',
+      'Parcela',
+      'Emissão',
       'Aprovação',
       'Ações',
     ]);
@@ -133,7 +140,8 @@ describe('Contas a Pagar (/pagar)', () => {
     expect(within(l1).getByText('R$ 150,50')).toBeVisible();
     expect(within(l1).getByText('10/12/2026')).toBeVisible();
     expect(within(l1).getByText('Pendente')).toBeVisible();
-    expect(within(l1).getByText('-')).toBeVisible();
+    // Fornecedor / Funcionário é a 3ª coluna (índice 2).
+    expect(within(l1).getAllByRole('cell')[2]).toHaveTextContent('-');
 
     const l2 = screen.getByText('Aluguel').closest('tr') as HTMLElement;
     expect(within(l2).getByText('Fulano de Tal')).toBeVisible();

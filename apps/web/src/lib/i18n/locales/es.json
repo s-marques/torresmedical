@@ -2323,7 +2323,14 @@
       "documento": "Documento adjunto",
       "verDocumento": "Abrir",
       "baixaDivergencia": "Divergencia",
-      "baixaJustificativa": "Justificación"
+      "baixaJustificativa": "Justificación",
+      "emissao": "Emisión",
+      "parcela": "Cuota",
+      "compra": "Compra",
+      "parcelasDoGrupo": "Cuotas del mismo plan",
+      "parcelaVencimento": "Vencimiento",
+      "parcelaValor": "Valor",
+      "parcelaStatus": "Estado"
     },
     "divergencias": {
       "descricao": "Pagos con valor distinto del saldo del título.",
@@ -2384,6 +2391,16 @@
       "aprovadaPor": "Aprobada por",
       "recusadaPor": "Rechazada por",
       "porEm": "{{nome}} el {{data}}"
+    },
+    "colunas": {
+      "parcela": "Cuota",
+      "emissao": "Emisión"
+    },
+    "campos": {
+      "dataEmissao": "Fecha de emisión",
+      "dataEmissaoAjuda": "Vacía: la fecha de hoy.",
+      "numeroParcela": "N.º de cuota",
+      "numeroParcelaAjuda": "Posición en el plan (ej.: 3 de 12). Vacío: sin plan de cuotas informado."
     }
   },
   "modelosProntuario": {

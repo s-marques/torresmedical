@@ -80,6 +80,17 @@ export class ComprasService {
     return this.toCompra(await this.buscarAtiva(id));
   }
 
+  /** `id → número (#)` das compras, numa consulta só (usado por outros módulos que exibem o vínculo). */
+  async numerosPorIds(ids: readonly string[]): Promise<Map<string, number>> {
+    const unicos = [...new Set(ids)];
+    if (unicos.length === 0) return new Map();
+    const compras = await this.txHost.tx.compra.findMany({
+      where: { id: { in: unicos } },
+      select: { id: true, numero: true },
+    });
+    return new Map(compras.map((c) => [c.id, c.numero]));
+  }
+
   async create(input: CreateCompraInput): Promise<Compra> {
     await this.validar(input);
     const compra = await this.txHost.tx.compra.create({
