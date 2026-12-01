@@ -1115,7 +1115,10 @@
       "sala": "Room",
       "data": "Date",
       "hora": "Time",
-      "duracao": "Duration (min)"
+      "duracao": "Duration (min)",
+      "procedimento": "Procedure",
+      "convenioQual": "Which insurance",
+      "pacote": "Package"
     },
     "sala": {
       "placeholder": "Search room…",
@@ -1123,7 +1126,10 @@
       "semSala": "No room"
     },
     "detalhe": {
-      "editar": "Edit"
+      "editar": "Edit",
+      "convenioSim": "Yes",
+      "confirmacao": "Confirmation",
+      "emSerie": "Part of a series"
     },
     "editar": {
       "titulo": "Edit Appointment #{{numero}}",
@@ -1190,6 +1196,23 @@
       "valorMensal": "Monthly contract value: {{valor}}",
       "livre": "Free slot: nothing contracted, scheduled or blocked.",
       "agendar": "Schedule at this time"
+    },
+    "pacote": {
+      "semPaciente": "Choose the patient to see their active packages."
+    },
+    "recorrencia": {
+      "titulo": "Recurring appointment",
+      "frequencia": "Frequency",
+      "semanal": "Weekly",
+      "quinzenal": "Every two weeks",
+      "ocorrencias": "Number of appointments",
+      "ajuda": "Series total, first one included: {{min}} to {{max}}. Same time and weekday."
+    },
+    "confirmacao": {
+      "PENDENTE": "Pending",
+      "CONFIRMADO": "Confirmed",
+      "REAGENDAR": "Reschedule",
+      "CANCELADO": "Cancelled"
     }
   },
   "alvarasLicencas": {

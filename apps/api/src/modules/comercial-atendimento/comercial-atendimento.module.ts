@@ -69,6 +69,7 @@ import { MensalidadesService } from './mensalidades/mensalidades.service';
 import { PacotesController } from './pacotes/pacotes.controller';
 import { DadosRelatorioAssistencialService } from './relatorios/dados-relatorio-assistencial.service';
 import { RelatoriosComercial } from './relatorios/relatorios-comercial';
+import { PacotesLookupService } from './pacotes/pacotes-lookup.service';
 import { PacotesService } from './pacotes/pacotes.service';
 import { CrmConfigController } from './pipeline/crm-config.controller';
 import { CrmConfigService } from './pipeline/crm-config.service';
@@ -122,6 +123,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     criarLookupController('pacientes', PacientesService),
     criarLookupController('origens-cliente', OrigensClienteService),
     criarLookupController('negocios', NegociosLookupService),
+    criarLookupController('pacotes', PacotesLookupService),
     criarRelatoriosController('comercial-atendimento.relatorios', RelatoriosComercial),
     MensagensAutomaticasController,
     OrcamentosController,
@@ -152,6 +154,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     OrcamentosService,
     ConsultasRealizadasService,
     PacotesService,
+    PacotesLookupService,
     MensalidadesService,
     MensalidadesTitulosService,
     VendasService,

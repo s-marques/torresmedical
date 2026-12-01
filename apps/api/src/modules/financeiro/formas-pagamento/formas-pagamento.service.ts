@@ -217,6 +217,7 @@ export class FormasPagamentoService extends EntidadeLookupService<
     return {
       ...SELECIONAVEIS,
       finalidade: query.finalidade ? FINALIDADE[query.finalidade] : undefined,
+      tipo: query.convenios ? { in: ['CONVENIO', 'PERMUTA'] } : undefined,
       ...searchWhere(query.search, ['nome']),
     };
   }

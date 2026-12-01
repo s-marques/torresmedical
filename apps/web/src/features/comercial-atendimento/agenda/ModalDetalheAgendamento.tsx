@@ -1,4 +1,5 @@
 import {
+  AGENDAMENTO_CONFIRMACAO_ROTULOS,
   AGENDAMENTO_STATUS_CANCELAVEIS,
   AGENDAMENTO_STATUS_ROTULOS,
   type Agendamento,
@@ -106,7 +107,20 @@ export function ModalDetalheAgendamento({
               <span className="text-emerald-600">{MOEDA.format(valor)}</span>
             </Campo>
           )}
-          {a.convenio && <Campo rotulo="Convênio">Sim</Campo>}
+          {a.convenio && (
+            <Campo rotulo="Convênio">{a.convenioNome ?? t('agenda.detalhe.convenioSim')}</Campo>
+          )}
+          {a.produtoNome && <Campo rotulo={t('agenda.campos.procedimento')}>{a.produtoNome}</Campo>}
+          {a.pacoteNome && <Campo rotulo={t('agenda.campos.pacote')}>{a.pacoteNome}</Campo>}
+          <Campo rotulo={t('agenda.detalhe.confirmacao')}>
+            {t(`agenda.confirmacao.${a.confirmacao}`, {
+              defaultValue: AGENDAMENTO_CONFIRMACAO_ROTULOS[a.confirmacao],
+            })}
+            {a.confirmadoEm && ` · ${formatarData(diaLocal(a.confirmadoEm))}`}
+          </Campo>
+          {a.recorrenciaId && (
+            <Campo rotulo={t('agenda.recorrencia.titulo')}>{t('agenda.detalhe.emSerie')}</Campo>
+          )}
         </dl>
 
         {a.observacoes && (

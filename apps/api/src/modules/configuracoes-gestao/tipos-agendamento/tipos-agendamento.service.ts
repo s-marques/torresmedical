@@ -39,7 +39,12 @@ export class TiposAgendamentoService extends EntidadeLookupService<
   }
 
   protected toItem(tipo: TipoAgendamento): LookupItem {
-    return { id: tipo.id, label: tipo.nome, descricao: `${tipo.duracaoMinutos} min` };
+    return {
+      id: tipo.id,
+      label: tipo.nome,
+      descricao: `${tipo.duracaoMinutos} min`,
+      meta: { permiteProcedimento: tipo.permiteProcedimento, permitePacote: tipo.permitePacote },
+    };
   }
 
   list(query: ListTiposAgendamentoQuery): Promise<Page<TipoAgendamento>> {

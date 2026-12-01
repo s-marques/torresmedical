@@ -32,6 +32,7 @@ export const LOOKUP_ENTIDADES = [
   'canais-whatsapp',
   'usuarios',
   'negocios',
+  'pacotes',
 ] as const;
 
 export type LookupEntidade = (typeof LOOKUP_ENTIDADES)[number];
@@ -46,6 +47,8 @@ export const lookupItemSchema = z.object({
   id: z.uuid(),
   label: z.string(),
   descricao: z.string().nullable(),
+  /** Características da entidade que a tela usa (ex.: o tipo de agendamento permite pacote). */
+  meta: z.record(z.string(), z.boolean()).optional(),
 });
 
 export type LookupItem = z.infer<typeof lookupItemSchema>;
@@ -95,6 +98,8 @@ export const lookupQuerySchemas = {
     finalidade: z
       .enum(FINALIDADES_PAGAMENTO, { error: 'Finalidade deve ser receber ou pagar' })
       .optional(),
+    /** `true`: só Convênio e Permuta (campo "Convênio" do agendamento, #287). */
+    convenios: z.literal('true', { error: 'Valor inválido' }).optional(),
   }),
   'centros-custo': lookupQuerySchema({}),
   'tipos-agendamento': lookupQuerySchema({}),
@@ -104,6 +109,8 @@ export const lookupQuerySchemas = {
   'canais-whatsapp': lookupQuerySchema({}),
   usuarios: lookupQuerySchema({}),
   negocios: lookupQuerySchema({}),
+  /** Pacotes ativos do paciente (campo "Pacote" do agendamento, #287). */
+  pacotes: lookupQuerySchema({ pacienteId: z.uuid({ error: 'Paciente inválido' }).optional() }),
 } satisfies Record<LookupEntidade, z.ZodType>;
 
 export type LookupQuery<E extends LookupEntidade = LookupEntidade> = z.infer<
@@ -173,6 +180,7 @@ const PRODUTO = telas(
   'comercial-atendimento.vendas-pdv',
   'comercial-atendimento.orcamentos',
   'comercial-atendimento.pacotes',
+  'comercial-atendimento.agenda',
 );
 
 const FUNCIONARIO = telas(
@@ -208,6 +216,7 @@ export const LOOKUP_PERMISSOES: Readonly<Record<LookupEntidade, PermissoesLookup
     'comercial-atendimento.vendas-pdv',
     'gestao-profissionais.receita-profissionais',
     'gestao-profissionais.salas',
+    'comercial-atendimento.agenda',
   ),
   /** Centro de custo da conta a pagar (issue #163). */
   'centros-custo': telas('financeiro.contas-pagar'),
@@ -237,4 +246,6 @@ export const LOOKUP_PERMISSOES: Readonly<Record<LookupEntidade, PermissoesLookup
   usuarios: telas('comercial-atendimento.whatsapp', 'configuracoes-gestao.usuarios'),
   /** Negócios abertos do CRM: campo "Negócio" da Nova Atividade. */
   negocios: telas('comercial-atendimento.atividades'),
+  /** Pacote do agendamento (#287). */
+  pacotes: telas('comercial-atendimento.agenda', 'comercial-atendimento.pacotes'),
 };

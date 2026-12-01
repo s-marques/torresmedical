@@ -41,6 +41,83 @@ export const AGENDAMENTO_STATUS_ROTULOS: Record<AgendamentoStatus, string> = {
   EM_ATENDIMENTO: 'Em Atendimento',
 };
 
+/**
+ * Confirmação da presença, independente do status (issue #287). Vem do campo `confirmado` do
+ * legado e preserva "confirmou, mas faltou".
+ */
+export const AGENDAMENTO_CONFIRMACAO = [
+  'PENDENTE',
+  'CONFIRMADO',
+  'REAGENDAR',
+  'CANCELADO',
+] as const;
+export const agendamentoConfirmacaoSchema = z.enum(AGENDAMENTO_CONFIRMACAO, {
+  error: 'Confirmação inválida',
+});
+export type AgendamentoConfirmacao = z.infer<typeof agendamentoConfirmacaoSchema>;
+
+export const AGENDAMENTO_CONFIRMACAO_ROTULOS: Record<AgendamentoConfirmacao, string> = {
+  PENDENTE: 'Pendente',
+  CONFIRMADO: 'Confirmado',
+  REAGENDAR: 'Reagendar',
+  CANCELADO: 'Cancelado',
+};
+
+/**
+ * Mapa de status do legado (`agendamentos.status`) para o novo, usado pela migração (#178).
+ * `realizado` vira `ATENDIDO` (decisão do dev na #287).
+ */
+export const AGENDAMENTO_STATUS_LEGADO: Record<string, AgendamentoStatus> = {
+  agendado: 'AGENDADO',
+  confirmado: 'CONFIRMADO',
+  aguardando: 'AGUARDANDO',
+  em_atendimento: 'EM_ATENDIMENTO',
+  atendido: 'ATENDIDO',
+  realizado: 'ATENDIDO',
+  faltou: 'FALTOU',
+  cancelado: 'CANCELADO',
+  reagendar: 'REAGENDAR',
+};
+
+/** Mapa de `agendamentos.confirmado` do legado para a confirmação nova. */
+export const AGENDAMENTO_CONFIRMACAO_LEGADO: Record<string, AgendamentoConfirmacao> = {
+  pendente: 'PENDENTE',
+  confirmado: 'CONFIRMADO',
+  reagendar: 'REAGENDAR',
+  cancelado: 'CANCELADO',
+};
+
+/** Recorrência do modal "Agendamento recorrente" (issue #287). */
+export const RECORRENCIA_FREQUENCIAS = ['SEMANAL', 'QUINZENAL'] as const;
+export const recorrenciaFrequenciaSchema = z.enum(RECORRENCIA_FREQUENCIAS, {
+  error: 'Frequência inválida',
+});
+export type RecorrenciaFrequencia = z.infer<typeof recorrenciaFrequenciaSchema>;
+
+export const RECORRENCIA_FREQUENCIA_DIAS: Record<RecorrenciaFrequencia, number> = {
+  SEMANAL: 7,
+  QUINZENAL: 14,
+};
+
+/** Total de agendamentos da série (o primeiro inclusive). */
+export const RECORRENCIA_OCORRENCIAS_MIN = 2;
+export const RECORRENCIA_OCORRENCIAS_MAX = 52;
+
+export const recorrenciaSchema = z.strictObject({
+  frequencia: recorrenciaFrequenciaSchema,
+  ocorrencias: z
+    .number({ error: 'Informe a quantidade de agendamentos da série' })
+    .int({ error: 'A quantidade deve ser um número inteiro' })
+    .min(RECORRENCIA_OCORRENCIAS_MIN, {
+      error: `A série deve ter pelo menos ${RECORRENCIA_OCORRENCIAS_MIN} agendamentos`,
+    })
+    .max(RECORRENCIA_OCORRENCIAS_MAX, {
+      error: `A série deve ter no máximo ${RECORRENCIA_OCORRENCIAS_MAX} agendamentos`,
+    }),
+});
+
+export type Recorrencia = z.infer<typeof recorrenciaSchema>;
+
 /** Situações em que o agendamento ainda pode ser cancelado (issue #162). */
 export const AGENDAMENTO_STATUS_CANCELAVEIS: readonly AgendamentoStatus[] = [
   'AGENDADO',
@@ -90,6 +167,12 @@ const horaSchema = z
 
 const salaSchema = z.uuid({ error: erroObrigatorio('Sala', 'f') });
 
+const idOpcional = (mensagem: string) =>
+  z
+    .union([z.literal(''), z.uuid({ error: mensagem })])
+    .nullish()
+    .transform((valor) => valor || null);
+
 /** `POST /api/comercial-atendimento/agendamentos`: campos do modal "Novo Agendamento". */
 export const createAgendamentoSchema = z.strictObject({
   pacienteId: uuidObrigatorio(MSG_PACIENTE),
@@ -105,6 +188,14 @@ export const createAgendamentoSchema = z.strictObject({
     .transform((valor) => valor || null),
   valor: valorOpcional,
   convenio: z.boolean({ error: 'Valor inválido' }).default(false),
+  /** Procedimento (#287); só quando o tipo permite procedimento. */
+  produtoId: idOpcional('Procedimento inválido'),
+  /** Qual convênio ou permuta (#287); implica `convenio` verdadeiro. */
+  convenioFormaPagamentoId: idOpcional('Convênio inválido'),
+  /** Pacote do paciente (#287); só quando o tipo permite pacote. */
+  pacoteId: idOpcional('Pacote inválido'),
+  /** "Agendamento recorrente" (#287): repete o agendamento na mesma hora e dia da semana. */
+  recorrencia: recorrenciaSchema.nullish().transform((valor) => valor ?? null),
   observacoes: z
     .string()
     .trim()
@@ -199,6 +290,17 @@ export const agendamentoSchema = z.object({
   convenio: z.boolean(),
   observacoes: z.string().nullable(),
   status: agendamentoStatusSchema,
+  confirmacao: agendamentoConfirmacaoSchema,
+  /** Data da confirmação (ISO 8601, UTC). */
+  confirmadoEm: z.iso.datetime().nullable(),
+  produtoId: z.uuid().nullable(),
+  produtoNome: z.string().nullable(),
+  convenioFormaPagamentoId: z.uuid().nullable(),
+  convenioNome: z.string().nullable(),
+  /** Agrupador da série recorrente; `null` = agendamento avulso. */
+  recorrenciaId: z.uuid().nullable(),
+  pacoteId: z.uuid().nullable(),
+  pacoteNome: z.string().nullable(),
 });
 
 export type Agendamento = z.infer<typeof agendamentoSchema>;

@@ -159,6 +159,28 @@ describe('Agenda matricial (e2e)', () => {
       });
     });
 
+    it('agendamento migrado, sem sala, não derruba a matriz nem ocupa nenhuma sala (#287)', async () => {
+      const sala = await criarSala('Sala 1');
+      const ana = await criarProfissional('Dra. Ana Teste');
+      await contrato(sala.id, ana.id, [[4, '08:00', '12:00']]);
+      const paciente = await criarPaciente();
+      await prisma.agendamento.create({
+        data: {
+          pacienteId: paciente.id,
+          profissionalId: ana.id,
+          inicio: new Date(as0900),
+          duracaoMinutos: 60,
+          salaId: null,
+          status: 'ATENDIDO',
+          confirmacao: 'CONFIRMADO',
+        },
+      });
+
+      const m = await consultar({ visao: 'dia', data: DIA });
+
+      expect(celula(m, 'Sala 1', '09:00')).toMatchObject({ status: 'CONTRATADO', semUso: true });
+    });
+
     it('agendamento cancelado libera o horário e o status do agendamento aparece no item', async () => {
       const sala = await criarSala('Sala 1');
       const ana = await criarProfissional('Dra. Ana Teste');

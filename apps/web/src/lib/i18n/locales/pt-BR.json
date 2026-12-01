@@ -1003,7 +1003,10 @@
       "sala": "Sala",
       "data": "Data",
       "hora": "Hora",
-      "duracao": "Duração (min)"
+      "duracao": "Duração (min)",
+      "procedimento": "Procedimento",
+      "convenioQual": "Qual convênio",
+      "pacote": "Pacote"
     },
     "sala": {
       "placeholder": "Buscar sala…",
@@ -1011,7 +1014,10 @@
       "semSala": "Sem sala"
     },
     "detalhe": {
-      "editar": "Editar"
+      "editar": "Editar",
+      "convenioSim": "Sim",
+      "confirmacao": "Confirmação",
+      "emSerie": "Faz parte de uma série"
     },
     "editar": {
       "titulo": "Editar Agendamento #{{numero}}",
@@ -1078,6 +1084,23 @@
       "valorMensal": "Valor mensal do contrato: {{valor}}",
       "livre": "Horário livre: nada contratado, agendado ou bloqueado.",
       "agendar": "Agendar neste horário"
+    },
+    "pacote": {
+      "semPaciente": "Escolha o paciente para ver os pacotes ativos dele."
+    },
+    "recorrencia": {
+      "titulo": "Agendamento recorrente",
+      "frequencia": "Frequência",
+      "semanal": "Semanal",
+      "quinzenal": "Quinzenal",
+      "ocorrencias": "Quantidade de agendamentos",
+      "ajuda": "Total da série, o primeiro inclusive: de {{min}} a {{max}}. Mesma hora e dia da semana."
+    },
+    "confirmacao": {
+      "PENDENTE": "Pendente",
+      "CONFIRMADO": "Confirmado",
+      "REAGENDAR": "Reagendar",
+      "CANCELADO": "Cancelado"
     }
   },
   "alvarasLicencas": {

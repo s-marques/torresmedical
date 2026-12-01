@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGENDAMENTO_CONFIRMACAO_LEGADO,
+  AGENDAMENTO_STATUS,
+  AGENDAMENTO_STATUS_LEGADO,
+  RECORRENCIA_FREQUENCIA_DIAS,
   createAgendamentoSchema,
   listAgendamentosQuerySchema,
   salaSugeridaQuerySchema,
@@ -36,6 +40,10 @@ describe('createAgendamentoSchema', () => {
       tipoAgendamentoId: null,
       valor: null,
       convenio: false,
+      produtoId: null,
+      convenioFormaPagamentoId: null,
+      pacoteId: null,
+      recorrencia: null,
       observacoes: null,
     });
   });
@@ -128,5 +136,92 @@ describe('listAgendamentosQuerySchema', () => {
     expect(
       listAgendamentosQuerySchema.safeParse({ inicio: '2026-10-01', fim: '2026-11-15' }).success,
     ).toBe(false);
+  });
+});
+
+describe('createAgendamentoSchema: campos do legado (#287)', () => {
+  const base = {
+    pacienteId: ID,
+    profissionalId: ID,
+    salaId: ID,
+    data: '2026-10-22',
+    hora: '16:00',
+  };
+
+  it('procedimento, convênio, pacote e recorrência são opcionais e viram null', () => {
+    const r = createAgendamentoSchema.parse({
+      ...base,
+      produtoId: '',
+      convenioFormaPagamentoId: null,
+    });
+    expect(r).toMatchObject({
+      produtoId: null,
+      convenioFormaPagamentoId: null,
+      pacoteId: null,
+      recorrencia: null,
+    });
+  });
+
+  it('aceita os ids e a recorrência semanal ou quinzenal', () => {
+    for (const frequencia of ['SEMANAL', 'QUINZENAL']) {
+      const r = createAgendamentoSchema.safeParse({
+        ...base,
+        produtoId: ID,
+        convenioFormaPagamentoId: ID,
+        pacoteId: ID,
+        recorrencia: { frequencia, ocorrencias: 10 },
+      });
+      expect(r.success).toBe(true);
+    }
+  });
+
+  it('recusa ids inválidos, frequência desconhecida e quantidade fora de 2 a 52', () => {
+    const invalidas = [
+      { produtoId: 'abc' },
+      { convenioFormaPagamentoId: 'abc' },
+      { pacoteId: 'abc' },
+      { recorrencia: { frequencia: 'MENSAL', ocorrencias: 3 } },
+      { recorrencia: { frequencia: 'SEMANAL', ocorrencias: 1 } },
+      { recorrencia: { frequencia: 'SEMANAL', ocorrencias: 53 } },
+      { recorrencia: { frequencia: 'SEMANAL', ocorrencias: 2.5 } },
+      { recorrencia: { frequencia: 'SEMANAL', ocorrencias: 3, extra: 1 } },
+    ];
+    for (const extra of invalidas) {
+      expect(createAgendamentoSchema.safeParse({ ...base, ...extra }).success).toBe(false);
+    }
+  });
+});
+
+describe('mapas do legado (#287)', () => {
+  it('os 9 status do legado têm destino no enum novo; realizado vira atendido', () => {
+    const legado = [
+      'agendado',
+      'confirmado',
+      'aguardando',
+      'em_atendimento',
+      'atendido',
+      'realizado',
+      'faltou',
+      'cancelado',
+      'reagendar',
+    ];
+    expect(Object.keys(AGENDAMENTO_STATUS_LEGADO).sort()).toEqual([...legado].sort());
+    for (const destino of Object.values(AGENDAMENTO_STATUS_LEGADO)) {
+      expect(AGENDAMENTO_STATUS).toContain(destino);
+    }
+    expect(AGENDAMENTO_STATUS_LEGADO.realizado).toBe('ATENDIDO');
+  });
+
+  it('os 4 valores de confirmado do legado têm destino', () => {
+    expect(AGENDAMENTO_CONFIRMACAO_LEGADO).toEqual({
+      pendente: 'PENDENTE',
+      confirmado: 'CONFIRMADO',
+      reagendar: 'REAGENDAR',
+      cancelado: 'CANCELADO',
+    });
+  });
+
+  it('a recorrência semanal soma 7 dias e a quinzenal, 14', () => {
+    expect(RECORRENCIA_FREQUENCIA_DIAS).toEqual({ SEMANAL: 7, QUINZENAL: 14 });
   });
 });

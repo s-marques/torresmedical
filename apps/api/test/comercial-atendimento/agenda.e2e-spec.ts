@@ -892,6 +892,226 @@ describe('Agenda (e2e)', () => {
     });
   });
 
+  describe('Campos do legado: procedimento, convênio, pacote e recorrência (#287)', () => {
+    const criarProduto = () =>
+      prisma.produto.create({ data: { nome: 'Drenagem', tipo: 'SERVICO', precoVenda: 100 } });
+    const criarForma = (tipo: 'CONVENIO' | 'PERMUTA' | 'PIX', nome = 'Convênio Fictício') =>
+      prisma.formaPagamento.create({
+        data: { nome, finalidade: 'RECEBER', tipo, movimentaContaBancaria: false },
+      });
+    const criarPacote = (pacienteId: string, extra = {}) =>
+      prisma.pacote.create({
+        data: { pacienteId, nome: 'Pacote Fictício', valorTotal: 100, sessoesTotal: 5, ...extra },
+      });
+    const tipoCom = (extra: Record<string, boolean>) =>
+      prisma.tipoAgendamento.create({
+        data: { nome: 'Procedimento', duracaoMinutos: 60, ...extra },
+      });
+
+    it('grava procedimento, convênio e pacote, devolve os nomes e audita', async () => {
+      const c = await cenario();
+      const tipo = await tipoCom({ permiteProcedimento: true, permitePacote: true });
+      const produto = await criarProduto();
+      const forma = await criarForma('PERMUTA', 'Permuta (agenda)');
+      const pacote = await criarPacote(c.paciente.id);
+
+      const res = await http()
+        .post(BASE)
+        .send(
+          corpo(c, {
+            tipoAgendamentoId: tipo.id,
+            produtoId: produto.id,
+            convenioFormaPagamentoId: forma.id,
+            pacoteId: pacote.id,
+          }),
+        )
+        .expect(201);
+
+      const criado = agendamentoSchema.parse(res.body);
+      expect(criado).toMatchObject({
+        convenio: true,
+        confirmacao: 'PENDENTE',
+        confirmadoEm: null,
+        produtoId: produto.id,
+        produtoNome: 'Drenagem',
+        convenioFormaPagamentoId: forma.id,
+        convenioNome: 'Permuta (agenda)',
+        pacoteId: pacote.id,
+        pacoteNome: 'Pacote Fictício',
+        recorrenciaId: null,
+      });
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: ENTITY,
+        entityId: criado.id,
+        before: null,
+        after: { produtoId: produto.id, convenioFormaPagamentoId: forma.id, pacoteId: pacote.id },
+        userId: usuario.id,
+      });
+    });
+
+    it('400 quando o tipo não permite procedimento nem pacote, sem gravar nem auditar', async () => {
+      const c = await cenario();
+      const tipo = await tipoCom({});
+      const produto = await criarProduto();
+      const pacote = await criarPacote(c.paciente.id);
+
+      const proc = await http()
+        .post(BASE)
+        .send(corpo(c, { tipoAgendamentoId: tipo.id, produtoId: produto.id }))
+        .expect(400);
+      expect(proc.body.details).toEqual([expect.objectContaining({ field: 'produtoId' })]);
+      const pac = await http()
+        .post(BASE)
+        .send(corpo(c, { tipoAgendamentoId: tipo.id, pacoteId: pacote.id }))
+        .expect(400);
+      expect(pac.body.details).toEqual([expect.objectContaining({ field: 'pacoteId' })]);
+      await http()
+        .post(BASE)
+        .send(corpo(c, { produtoId: produto.id }))
+        .expect(400);
+
+      expect(await prisma.agendamento.count()).toBe(0);
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+
+    it('400 com pacote de outro paciente ou cancelado e 404 com procedimento inexistente', async () => {
+      const c = await cenario();
+      const tipo = await tipoCom({ permiteProcedimento: true, permitePacote: true });
+      const outro = await criarPaciente('Outro Paciente');
+      const doOutro = await criarPacote(outro.id);
+      const cancelado = await criarPacote(c.paciente.id, { status: 'CANCELADO' });
+
+      for (const pacoteId of [doOutro.id, cancelado.id]) {
+        const res = await http()
+          .post(BASE)
+          .send(corpo(c, { tipoAgendamentoId: tipo.id, pacoteId }))
+          .expect(400);
+        expect(res.body.details).toEqual([expect.objectContaining({ field: 'pacoteId' })]);
+      }
+      await http()
+        .post(BASE)
+        .send(corpo(c, { tipoAgendamentoId: tipo.id, produtoId: INEXISTENTE }))
+        .expect(404);
+      expect(await prisma.agendamento.count()).toBe(0);
+    });
+
+    it('400 quando a forma não é Convênio nem Permuta; Convênio e Permuta passam', async () => {
+      const c = await cenario();
+      const pix = await criarForma('PIX', 'PIX');
+      const convenio = await criarForma('CONVENIO');
+
+      const res = await http()
+        .post(BASE)
+        .send(corpo(c, { convenioFormaPagamentoId: pix.id }))
+        .expect(400);
+      expect(res.body.details).toEqual([
+        expect.objectContaining({ field: 'convenioFormaPagamentoId' }),
+      ]);
+      await http()
+        .post(BASE)
+        .send(corpo(c, { convenioFormaPagamentoId: convenio.id }))
+        .expect(201);
+    });
+
+    it('recorrência semanal cria a série inteira com o mesmo recorrenciaId e audita cada uma', async () => {
+      const c = await cenario();
+
+      const res = await http()
+        .post(BASE)
+        .send(corpo(c, { recorrencia: { frequencia: 'SEMANAL', ocorrencias: 3 } }))
+        .expect(201);
+
+      const primeiro = agendamentoSchema.parse(res.body);
+      expect(primeiro.recorrenciaId).toEqual(expect.any(String));
+      const serie = await prisma.agendamento.findMany({ orderBy: { inicio: 'asc' } });
+      expect(serie.map((a) => a.inicio.toISOString())).toEqual([
+        ISO_1600,
+        '2026-10-29T19:00:00.000Z',
+        '2026-11-05T19:00:00.000Z',
+      ]);
+      expect(new Set(serie.map((a) => a.recorrenciaId))).toEqual(new Set([primeiro.recorrenciaId]));
+      expect(serie[0]?.id).toBe(primeiro.id);
+      for (const a of serie) {
+        await expectAudit(prisma, {
+          action: 'CREATE',
+          entity: ENTITY,
+          entityId: a.id,
+          before: null,
+          after: { recorrenciaId: primeiro.recorrenciaId, status: 'AGENDADO' },
+          userId: usuario.id,
+        });
+      }
+    });
+
+    it('recorrência quinzenal repete a cada 14 dias', async () => {
+      const c = await cenario();
+
+      await http()
+        .post(BASE)
+        .send(corpo(c, { recorrencia: { frequencia: 'QUINZENAL', ocorrencias: 2 } }))
+        .expect(201);
+
+      const serie = await prisma.agendamento.findMany({ orderBy: { inicio: 'asc' } });
+      expect(serie.map((a) => a.inicio.toISOString())).toEqual([
+        ISO_1600,
+        '2026-11-05T19:00:00.000Z',
+      ]);
+    });
+
+    it('conflito numa data da série: 409, nada é gravado nem auditado', async () => {
+      const c = await cenario();
+      const outro = await criarPaciente('Outro Paciente');
+      await agendar(outro.id, c.prof.id, '2026-10-29T19:00:00Z', { salaId: c.sala.id });
+      const antes = await prisma.auditLog.count();
+
+      await http()
+        .post(BASE)
+        .send(corpo(c, { recorrencia: { frequencia: 'SEMANAL', ocorrencias: 3 } }))
+        .expect(409);
+
+      expect(await prisma.agendamento.count()).toBe(1);
+      expect(await prisma.auditLog.count()).toBe(antes);
+    });
+
+    it('400 para recorrência com menos de 2 ou mais de 52 ocorrências ou frequência inválida', async () => {
+      const c = await cenario();
+      for (const recorrencia of [
+        { frequencia: 'SEMANAL', ocorrencias: 1 },
+        { frequencia: 'SEMANAL', ocorrencias: 53 },
+        { frequencia: 'MENSAL', ocorrencias: 3 },
+      ]) {
+        await http().post(BASE).send(corpo(c, { recorrencia })).expect(400);
+      }
+      expect(await prisma.agendamento.count()).toBe(0);
+    });
+
+    it('agendamento migrado, sem sala e com a confirmação do legado, aparece no calendário e no detalhe', async () => {
+      const paciente = await criarPaciente();
+      const prof = await criarProfissional();
+      const migrado = await agendar(paciente.id, prof.id, '2026-10-21T11:00:00Z', {
+        status: 'FALTOU',
+        confirmacao: 'CONFIRMADO',
+        confirmadoEm: new Date('2026-10-20T12:00:00Z'),
+      });
+
+      const lista = await http()
+        .get(BASE)
+        .query({ inicio: '2026-10-19', fim: '2026-10-25' })
+        .expect(200);
+      expect(agendamentoListaSchema.parse(lista.body).data).toEqual([
+        expect.objectContaining({
+          id: migrado.id,
+          salaId: null,
+          status: 'FALTOU',
+          confirmacao: 'CONFIRMADO',
+          confirmadoEm: '2026-10-20T12:00:00.000Z',
+        }),
+      ]);
+      await http().get(`${BASE}/${migrado.id}`).expect(200);
+    });
+  });
+
   describe('PATCH (reagendamento)', () => {
     /** Agendamento criado pela API em 16:00–16:30 na sala do cenário. */
     async function existente() {

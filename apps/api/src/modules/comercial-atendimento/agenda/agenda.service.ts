@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   AGENDAMENTO_STATUS_CANCELAVEIS,
+  RECORRENCIA_FREQUENCIA_DIAS,
   mensagemObrigatoria,
   type Agendamento as AgendamentoDto,
   type AgendaProfissional,
@@ -14,6 +16,7 @@ import {
   type UpdateAgendamentoInput,
 } from '@torres/shared';
 import type { Agendamento, Prisma } from '../../../generated/prisma/client';
+import { AuditService } from '../../../common/audit/audit.service';
 import { CancelamentosService } from '../../../common/cancelamentos/cancelamentos.service';
 import { EscopoDadosService } from '../../../common/auth/escopo-dados.service';
 import { isUuid } from '../../../common/auth/tokens';
@@ -21,10 +24,14 @@ import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { intervaloDoPeriodo } from '../../../common/relatorios/periodo';
+import { ProdutosService } from '../../compras-estoque/produtos/produtos.service';
+import { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
 import { TiposAgendamentoService } from '../../configuracoes-gestao/tipos-agendamento/tipos-agendamento.service';
 import { ProfissionaisService } from '../../gestao-profissionais/profissionais/profissionais.service';
 import { SalasService } from '../../gestao-profissionais/salas/salas.service';
 import { PacientesService } from '../pacientes/pacientes.service';
+import { PacotesService } from '../pacotes/pacotes.service';
+import { somarDias } from '../confirmacoes/envio-confirmacao.service';
 import { AgendaConflitosService } from './agenda-conflitos.service';
 import { dataHoraLocal, instanteDeInicio } from './agenda-tempo';
 
@@ -35,6 +42,9 @@ const COM_RELACOES = {
   profissional: { select: { nome: true, corCalendario: true } },
   tipoAgendamento: { select: { nome: true } },
   sala: { select: { nome: true } },
+  produto: { select: { nome: true } },
+  convenioFormaPagamento: { select: { nome: true } },
+  pacote: { select: { nome: true } },
 } as const;
 
 type AgendamentoComRelacoes = Prisma.AgendamentoGetPayload<{ include: typeof COM_RELACOES }>;
@@ -59,6 +69,15 @@ export function toAgendamentoDto(a: AgendamentoComRelacoes): AgendamentoDto {
     convenio: a.convenio,
     observacoes: a.observacoes,
     status: a.status,
+    confirmacao: a.confirmacao,
+    confirmadoEm: a.confirmadoEm?.toISOString() ?? null,
+    produtoId: a.produtoId,
+    produtoNome: a.produto?.nome ?? null,
+    convenioFormaPagamentoId: a.convenioFormaPagamentoId,
+    convenioNome: a.convenioFormaPagamento?.nome ?? null,
+    recorrenciaId: a.recorrenciaId,
+    pacoteId: a.pacoteId,
+    pacoteNome: a.pacote?.nome ?? null,
   };
 }
 
@@ -74,6 +93,10 @@ export class AgendaService {
     private readonly salas: SalasService,
     private readonly conflitos: AgendaConflitosService,
     private readonly cancelamentos: CancelamentosService,
+    private readonly audit: AuditService,
+    private readonly produtos: ProdutosService,
+    private readonly formasPagamento: FormasPagamentoService,
+    private readonly pacotes: PacotesService,
   ) {}
 
   /** Agendamentos do período (dias inteiros, inclusive), por data e hora. Cancelados continuam (legenda). */
@@ -118,38 +141,107 @@ export class AgendaService {
    * Cria como `AGENDADO`. Paciente, profissional, sala e tipo precisam existir (404 caso
    * contrário). Usuário restrito só agenda para os profissionais vinculados (403). Recusa com
    * 409 o horário em que a sala ou o profissional já estão ocupados, o profissional não atende
-   * ou a sala está bloqueada (issue #136).
+   * ou a sala está bloqueada (issue #136). Procedimento e pacote só se o tipo permitir; o
+   * convênio precisa ser uma forma de pagamento Convênio ou Permuta (#287). Com `recorrencia`,
+   * cria a série inteira (mesma hora, a cada 7 ou 14 dias) numa transação: um conflito em
+   * qualquer data não cria nenhum. Devolve o primeiro agendamento da série.
    */
   async create(input: CreateAgendamentoInput): Promise<AgendamentoDto> {
     this.escopo.garantirProfissional(input.profissionalId);
     await this.pacientes.findById(input.pacienteId);
     await this.profissionais.garantirExiste(input.profissionalId);
-    if (input.tipoAgendamentoId) await this.tipos.findById(input.tipoAgendamentoId);
+    const tipo = input.tipoAgendamentoId
+      ? await this.tipos.findById(input.tipoAgendamentoId)
+      : null;
+    await this.validarComplementos(input, tipo);
 
-    const inicio = instanteDeInicio(input.data, input.hora);
-    await this.conflitos.garantirLivre({
-      salaId: input.salaId,
-      profissionalId: input.profissionalId,
-      data: input.data,
-      hora: input.hora,
-      inicio,
-      duracaoMinutos: input.duracaoMinutos,
-    });
+    const recorrenciaId = input.recorrencia ? randomUUID() : null;
+    const passo = input.recorrencia ? RECORRENCIA_FREQUENCIA_DIAS[input.recorrencia.frequencia] : 0;
+    const total = input.recorrencia?.ocorrencias ?? 1;
 
-    const criado: Agendamento = await this.txHost.tx.agendamento.create({
-      data: {
-        pacienteId: input.pacienteId,
-        profissionalId: input.profissionalId,
+    let primeiroId = '';
+    for (let i = 0; i < total; i++) {
+      const data = somarDias(input.data, i * passo);
+      const inicio = instanteDeInicio(data, input.hora);
+      await this.conflitos.garantirLivre({
         salaId: input.salaId,
-        tipoAgendamentoId: input.tipoAgendamentoId,
+        profissionalId: input.profissionalId,
+        data,
+        hora: input.hora,
         inicio,
         duracaoMinutos: input.duracaoMinutos,
-        valor: input.valor,
-        convenio: input.convenio,
-        observacoes: input.observacoes,
-      },
+      });
+      const criado: Agendamento = await this.txHost.tx.agendamento.create({
+        data: {
+          pacienteId: input.pacienteId,
+          profissionalId: input.profissionalId,
+          salaId: input.salaId,
+          tipoAgendamentoId: input.tipoAgendamentoId,
+          inicio,
+          duracaoMinutos: input.duracaoMinutos,
+          valor: input.valor,
+          convenio: input.convenio || input.convenioFormaPagamentoId !== null,
+          produtoId: input.produtoId,
+          convenioFormaPagamentoId: input.convenioFormaPagamentoId,
+          pacoteId: input.pacoteId,
+          recorrenciaId,
+          observacoes: input.observacoes,
+        },
+      });
+      if (i === 0) primeiroId = criado.id;
+      // O interceptor audita o primeiro (o devolvido); as demais ocorrências são auditadas aqui.
+      if (i > 0) {
+        await this.audit.record({
+          action: 'CREATE',
+          entity: 'Agendamento',
+          entityId: criado.id,
+          before: null,
+          after: criado,
+        });
+      }
+    }
+    return this.findById(primeiroId);
+  }
+
+  /** Procedimento, convênio e pacote (#287): existem, o tipo permite e o pacote é do paciente. */
+  private async validarComplementos(
+    input: CreateAgendamentoInput,
+    tipo: { permiteProcedimento: boolean; permitePacote: boolean } | null,
+  ): Promise<void> {
+    if (input.produtoId) {
+      if (!tipo?.permiteProcedimento) {
+        throw this.campoInvalido('produtoId', 'Este tipo de agendamento não permite procedimento');
+      }
+      await this.produtos.findById(input.produtoId);
+    }
+    if (input.pacoteId) {
+      if (!tipo?.permitePacote) {
+        throw this.campoInvalido('pacoteId', 'Este tipo de agendamento não permite pacote');
+      }
+      const pacote = await this.pacotes.findById(input.pacoteId);
+      if (pacote.pacienteId !== input.pacienteId) {
+        throw this.campoInvalido('pacoteId', 'O pacote não é do paciente do agendamento');
+      }
+      if (pacote.status !== 'ATIVO') {
+        throw this.campoInvalido('pacoteId', 'O pacote não está ativo');
+      }
+    }
+    if (input.convenioFormaPagamentoId) {
+      const forma = await this.formasPagamento.findById(input.convenioFormaPagamentoId);
+      if (forma.tipo !== 'CONVENIO' && forma.tipo !== 'PERMUTA') {
+        throw this.campoInvalido(
+          'convenioFormaPagamentoId',
+          'Selecione uma forma de pagamento do tipo Convênio ou Permuta',
+        );
+      }
+    }
+  }
+
+  private campoInvalido(field: string, message: string): BusinessException {
+    return new BusinessException(ErrorCode.VALIDATION_ERROR, message, {
+      status: 400,
+      details: [{ field, message }],
     });
-    return this.findById(criado.id);
   }
 
   /**

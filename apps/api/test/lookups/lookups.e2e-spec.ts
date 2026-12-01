@@ -133,6 +133,22 @@ function configs(prisma: PrismaService, empresaId: string): Record<LookupEntidad
         });
       },
     },
+    // Só pacote ativo é selecionável; o cancelado faz o papel de "inativo".
+    pacotes: {
+      criar: async ({ nome, ativo, deletedAt }) => {
+        const paciente = await prisma.paciente.create({ data: { nome: `Cliente ${nome}` } });
+        return prisma.pacote.create({
+          data: {
+            pacienteId: paciente.id,
+            nome,
+            valorTotal: 100,
+            sessoesTotal: 5,
+            deletedAt,
+            ...(ativo === false && { status: 'CANCELADO' as const }),
+          },
+        });
+      },
+    },
   };
 }
 
