@@ -4700,3 +4700,21 @@ model SkuCoworkingPreco {
   @@unique([skuId, vigenciaInicio])
   @@map("skus_coworking_precos")
 }
+
+/// Dono: common (ferramenta de migração do legado, #299). De-para entre o id inteiro do banco do
+/// legado (DrIntelli) e o uuid do registro no sistema novo: torna a migração (#178) idempotente e
+/// resolve FKs entre entidades. `entidade` é a tabela legada; `novoModelo`, o delegate do Prisma
+/// que recebeu o registro. `legadoId` é bigint porque algumas tabelas do legado usam id bigint.
+/// Mantida depois do corte, para rastreio.
+model MigracaoLegadoId {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entidade   String
+  legadoId   BigInt   @map("legado_id")
+  novoModelo String   @map("novo_modelo")
+  novoId     String   @map("novo_id") @db.Uuid
+  migradoEm  DateTime @default(now()) @map("migrado_em") @db.Timestamptz(3)
+
+  @@unique([entidade, legadoId])
+  @@index([entidade, novoId])
+  @@map("migracao_legado_ids")
+}

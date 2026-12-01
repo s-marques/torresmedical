@@ -123,6 +123,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'mensalidade_titulos',
       'mensalidades',
       'metas_comercial',
+      'migracao_legado_ids',
       'modelos_confirmacao',
       'modelos_prontuario',
       'modelos_prontuario_versoes',
