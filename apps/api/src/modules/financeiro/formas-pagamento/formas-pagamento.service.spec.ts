@@ -16,9 +16,18 @@ const FORMA = {
   tipo: 'BOLETO',
   prazoRecebimentoDias: 2,
   maxParcelas: 3,
+  taxaPercentual: '0',
   movimentaContaBancaria: true,
+  sistema: false,
   ativo: true,
   deletedAt: null,
+};
+const SISTEMA = {
+  ...FORMA,
+  nome: 'PERMUTA',
+  finalidade: 'RECEBER',
+  tipo: 'PERMUTA',
+  sistema: true,
 };
 
 function setup() {
@@ -114,6 +123,7 @@ describe('FormasPagamentoService', () => {
       tipo: 'pix',
       prazoRecebimentoDias: 0,
       maxParcelas: 1,
+      taxaPercentual: 3.5,
       movimentaContaBancaria: true,
     };
 
@@ -140,6 +150,59 @@ describe('FormasPagamentoService', () => {
       expect(formaPagamento.update).toHaveBeenNthCalledWith(2, {
         where: { id: ID },
         data: { tipo: 'PERMUTA', movimentaContaBancaria: false, finalidade: undefined },
+      });
+    });
+
+    describe('forma de sistema', () => {
+      it('remove é recusado (422) e não grava', async () => {
+        const { service, formaPagamento } = setup();
+        formaPagamento.findFirst.mockResolvedValue(SISTEMA);
+
+        await expect(service.remove(ID)).rejects.toMatchObject({
+          status: 422,
+          code: 'FORMA_PAGAMENTO_SISTEMA_PROTEGIDA',
+        });
+        expect(formaPagamento.update).not.toHaveBeenCalled();
+      });
+
+      it('update recusa nome, tipo, finalidade e movimentação diferentes dos atuais', async () => {
+        const { service, formaPagamento } = setup();
+        formaPagamento.findFirst.mockResolvedValue(SISTEMA);
+
+        await expect(
+          service.update(ID, { nome: 'Outro', tipo: 'pix', movimentaContaBancaria: false }),
+        ).rejects.toMatchObject({
+          code: 'FORMA_PAGAMENTO_SISTEMA_PROTEGIDA',
+          details: [
+            { field: 'nome', message: 'Campo protegido' },
+            { field: 'tipo', message: 'Campo protegido' },
+            { field: 'movimentaContaBancaria', message: 'Campo protegido' },
+          ],
+        });
+        expect(formaPagamento.update).not.toHaveBeenCalled();
+      });
+
+      it('update aceita ativar/desativar, taxa e os mesmos valores protegidos', async () => {
+        const { service, formaPagamento } = setup();
+        formaPagamento.findFirst.mockResolvedValue(SISTEMA);
+
+        await service.update(ID, {
+          ativo: false,
+          taxaPercentual: 2,
+          nome: 'PERMUTA',
+          tipo: 'permuta',
+        });
+
+        expect(formaPagamento.update).toHaveBeenCalledWith({
+          where: { id: ID },
+          data: {
+            ativo: false,
+            taxaPercentual: 2,
+            nome: 'PERMUTA',
+            tipo: 'PERMUTA',
+            finalidade: undefined,
+          },
+        });
       });
     });
 

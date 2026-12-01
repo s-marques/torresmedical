@@ -1400,8 +1400,12 @@ model FormaPagamento {
   /// Dias até o dinheiro entrar (0 = à vista).
   prazoRecebimentoDias   Int                 @default(0) @map("prazo_recebimento_dias")
   maxParcelas            Int                 @default(1) @map("max_parcelas")
+  /// Taxa cobrada sobre o valor (ex.: 3,50 = 3,5%). Fallback quando não há taxa por bandeira.
+  taxaPercentual         Decimal             @default(0) @map("taxa_percentual") @db.Decimal(5, 2)
   /// Desmarcado para Permuta, Cortesia e Convênio, que não movimentam dinheiro.
   movimentaContaBancaria Boolean             @default(true) @map("movimenta_conta_bancaria")
+  /// Forma protegida (Permuta e Cortesia): não exclui nem muda nome, tipo, finalidade e movimentação.
+  sistema                Boolean             @default(false)
   ativo                  Boolean             @default(true)
   createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)

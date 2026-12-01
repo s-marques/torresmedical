@@ -55,6 +55,8 @@ describe('Formas de Pagamento (e2e)', () => {
       tipo: 'DINHEIRO' | 'PIX' | 'BOLETO' | 'CARTAO_CREDITO';
       prazoRecebimentoDias: number;
       maxParcelas: number;
+      taxaPercentual: number;
+      sistema: boolean;
       ativo: boolean;
       deletedAt: Date;
     }> = {},
@@ -153,7 +155,9 @@ describe('Formas de Pagamento (e2e)', () => {
         tipo: 'DINHEIRO',
         prazoRecebimentoDias: 0,
         maxParcelas: 1,
+        taxaPercentual: '0',
         movimentaContaBancaria: true,
+        sistema: false,
         ativo: true,
       });
       await expectAudit(prisma, {
@@ -175,11 +179,13 @@ describe('Formas de Pagamento (e2e)', () => {
           tipo: 'convenio',
           prazoRecebimentoDias: 30,
           maxParcelas: 6,
+          taxaPercentual: 3.5,
           movimentaContaBancaria: false,
         })
         .expect(201);
 
       expect(res.body).toMatchObject({
+        taxaPercentual: '3.5',
         finalidade: 'PAGAR',
         tipo: 'CONVENIO',
         prazoRecebimentoDias: 30,
@@ -275,6 +281,47 @@ describe('Formas de Pagamento (e2e)', () => {
       for (const id of [INEXISTENTE, excluida.id]) {
         await http().patch(`${BASE}/${id}`).send({ nome: 'Y' }).expect(404);
       }
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+  });
+
+  describe('forma de sistema', () => {
+    it('PATCH 422 ao mudar nome ou tipo, sem auditar; 200 ao desativar e mudar a taxa', async () => {
+      const forma = await criarNoBanco('PERMUTA', { sistema: true });
+      const antes = await prisma.auditLog.count();
+
+      const res = await http().patch(`${BASE}/${forma.id}`).send({ nome: 'Outra' }).expect(422);
+      expect(res.body.code).toBe('FORMA_PAGAMENTO_SISTEMA_PROTEGIDA');
+      await http().patch(`${BASE}/${forma.id}`).send({ tipo: 'pix' }).expect(422);
+      expect(await prisma.auditLog.count()).toBe(antes);
+
+      await http()
+        .patch(`${BASE}/${forma.id}`)
+        .send({ ativo: false, taxaPercentual: 2 })
+        .expect(200);
+      const depois = await prisma.formaPagamento.findUniqueOrThrow({ where: { id: forma.id } });
+      expect(depois).toMatchObject({ ativo: false, sistema: true });
+      expect(depois.taxaPercentual.toString()).toBe('2');
+    });
+
+    it('DELETE 422, sem excluir nem auditar', async () => {
+      const forma = await criarNoBanco('CORTESIA', { sistema: true });
+
+      const res = await http().delete(`${BASE}/${forma.id}`).expect(422);
+
+      expect(res.body.code).toBe('FORMA_PAGAMENTO_SISTEMA_PROTEGIDA');
+      expect(
+        (await prisma.formaPagamento.findUniqueOrThrow({ where: { id: forma.id } })).deletedAt,
+      ).toBeNull();
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+
+    it('POST e PATCH rejeitam `sistema` e taxa fora de 0 a 100 (400)', async () => {
+      await http().post(BASE).send({ nome: 'X', sistema: true }).expect(400);
+      await http().post(BASE).send({ nome: 'X', taxaPercentual: 100.5 }).expect(400);
+      await http().post(BASE).send({ nome: 'X', taxaPercentual: -1 }).expect(400);
+      const forma = await criarNoBanco('Y');
+      await http().patch(`${BASE}/${forma.id}`).send({ sistema: true }).expect(400);
       await expectNoAudit(prisma, { entity: ENTITY });
     });
   });

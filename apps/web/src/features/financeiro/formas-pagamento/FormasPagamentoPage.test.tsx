@@ -10,6 +10,7 @@ const API = '/api/financeiro/formas-pagamento';
 const API_BANDEIRAS = '/api/financeiro/bandeiras';
 const ID_1 = '00000000-0000-4000-8000-0000000000c1';
 const ID_2 = '00000000-0000-4000-8000-0000000000c2';
+const ID_3 = '00000000-0000-4000-8000-0000000000c4';
 
 function forma(parcial: Partial<FormaPagamento>): FormaPagamento {
   return {
@@ -19,7 +20,9 @@ function forma(parcial: Partial<FormaPagamento>): FormaPagamento {
     tipo: 'DINHEIRO',
     prazoRecebimentoDias: 0,
     maxParcelas: 1,
+    taxaPercentual: '0.00',
     movimentaContaBancaria: true,
+    sistema: false,
     ativo: true,
     createdAt: '2026-10-14T12:00:00.000Z',
     updatedAt: '2026-10-14T12:00:00.000Z',
@@ -35,7 +38,15 @@ const FORMAS = [
     tipo: 'CARTAO_CREDITO',
     prazoRecebimentoDias: 30,
     maxParcelas: 12,
+    taxaPercentual: '3.50',
     ativo: false,
+  }),
+  forma({
+    id: ID_3,
+    nome: 'PERMUTA',
+    tipo: 'PERMUTA',
+    movimentaContaBancaria: false,
+    sistema: true,
   }),
 ];
 
@@ -94,6 +105,7 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
       'Tipo',
       'Prazo',
       'Max. Parcelas',
+      'Taxa',
       'Status',
       'Ações',
     ]);
@@ -103,11 +115,13 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
     expect(within(teste).getByText('Dinheiro')).toBeVisible();
     expect(within(teste).getByText('0 dias')).toBeVisible();
     expect(within(teste).getByText('1x')).toBeVisible();
+    expect(within(teste).getByText('0%')).toBeVisible();
     expect(within(teste).getByText('Ativo')).toBeVisible();
     const cartao = linha('Cartão');
     expect(within(cartao).getByText('Cartão de Crédito')).toBeVisible();
     expect(within(cartao).getByText('30 dias')).toBeVisible();
     expect(within(cartao).getByText('12x')).toBeVisible();
+    expect(within(cartao).getByText('3,5%')).toBeVisible();
     expect(within(cartao).getByText('Inativo')).toBeVisible();
     expect(screen.getByPlaceholderText('Buscar formas de pagamento...')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Nova Forma de Pagamento' })).toBeVisible();
@@ -126,6 +140,7 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
       Tipo: 'tipo',
       Prazo: 'prazoRecebimentoDias',
       'Max. Parcelas': 'maxParcelas',
+      Taxa: 'taxaPercentual',
       Status: 'ativo',
     };
     for (const [titulo, campo] of Object.entries(colunas)) {
@@ -158,6 +173,7 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
     expect(within(modal).getByRole('combobox', { name: 'Tipo' })).toHaveTextContent('Dinheiro');
     expect(within(modal).getByLabelText('Prazo Recebimento (dias)')).toHaveValue(0);
     expect(within(modal).getByLabelText('Max. Parcelas')).toHaveValue(1);
+    expect(within(modal).getByLabelText('Taxa (%)')).toHaveValue(0);
     expect(within(modal).getByText('Ex: 12 para até 12x')).toBeVisible();
     expect(within(modal).getByRole('checkbox', { name: 'Movimenta conta bancária' })).toBeChecked();
     expect(within(modal).getByRole('button', { name: 'Cancelar' })).toBeVisible();
@@ -203,6 +219,7 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
       tipo: 'dinheiro',
       prazoRecebimentoDias: 0,
       maxParcelas: 1,
+      taxaPercentual: 0,
       movimentaContaBancaria: true,
     });
     expect(
@@ -246,6 +263,7 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
       tipo: 'convenio',
       prazoRecebimentoDias: 30,
       maxParcelas: 6,
+      taxaPercentual: 0,
       movimentaContaBancaria: false,
     });
   });
@@ -284,6 +302,7 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
     );
     expect(within(modal).getByLabelText('Prazo Recebimento (dias)')).toHaveValue(30);
     expect(within(modal).getByLabelText('Max. Parcelas')).toHaveValue(12);
+    expect(within(modal).getByLabelText('Taxa (%)')).toHaveValue(3.5);
     await user.clear(nome);
     await user.type(nome, 'Cartão X');
     await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
@@ -295,6 +314,7 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
       tipo: 'cartao_credito',
       prazoRecebimentoDias: 30,
       maxParcelas: 12,
+      taxaPercentual: 3.5,
       movimentaContaBancaria: true,
     });
   });
@@ -368,13 +388,30 @@ describe('Formas de Pagamento (/formas-pgto)', () => {
     await waitFor(() => expect(excluidas).toBe(1));
   });
 
+  it('forma de sistema: badge, Excluir desabilitado e modal com nome, tipo e finalidade travados', async () => {
+    const { user } = renderTela();
+    await screen.findByText('PERMUTA');
+
+    const permuta = linha('PERMUTA');
+    expect(within(permuta).getByText('Sistema')).toBeVisible();
+    expect(within(permuta).getByRole('button', { name: 'Excluir PERMUTA' })).toBeDisabled();
+    expect(within(linha('teste')).queryByText('Sistema')).not.toBeInTheDocument();
+
+    await user.click(within(permuta).getByRole('button', { name: 'Editar PERMUTA' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar Forma de Pagamento' });
+    expect(within(modal).getByLabelText(/Nome/)).toBeDisabled();
+    expect(within(modal).getByRole('combobox', { name: 'Tipo' })).toBeDisabled();
+    expect(within(modal).getByRole('combobox', { name: 'Finalidade' })).toBeDisabled();
+    expect(within(modal).getByLabelText('Taxa (%)')).toBeEnabled();
+  });
+
   it('Colunas: Nome, Tipo, Prazo, Max. Parcelas e Status podem ser ocultadas', async () => {
     const { user } = renderTela();
     await screen.findByText('teste');
 
     await user.click(screen.getByRole('button', { name: 'Colunas' }));
 
-    for (const nome of ['Nome', 'Tipo', 'Prazo', 'Max. Parcelas', 'Status']) {
+    for (const nome of ['Nome', 'Tipo', 'Prazo', 'Max. Parcelas', 'Taxa', 'Status']) {
       expect(await screen.findByRole('menuitemcheckbox', { name: nome })).toBeVisible();
     }
     expect(screen.queryByRole('menuitemcheckbox', { name: 'Finalidade' })).not.toBeInTheDocument();
