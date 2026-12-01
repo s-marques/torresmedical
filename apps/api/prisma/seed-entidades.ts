@@ -44,11 +44,11 @@ const CATEGORIAS: [string, TipoItem][] = [
   ['Consultas', 'SERVICO'],
   ['Procedimentos', 'SERVICO'],
 ];
-const FORMAS_PAGAMENTO: [string, FinalidadePagamento, TipoFormaPagamento][] = [
+const FORMAS_PAGAMENTO: [string, FinalidadePagamento, TipoFormaPagamento, number?][] = [
   ['Dinheiro', 'RECEBER', 'DINHEIRO'],
   ['PIX', 'RECEBER', 'PIX'],
-  ['Cartão de Crédito', 'RECEBER', 'CARTAO_CREDITO'],
-  ['Cartão de Débito', 'RECEBER', 'CARTAO_DEBITO'],
+  ['Cartão de Crédito', 'RECEBER', 'CARTAO_CREDITO', 3.5],
+  ['Cartão de Débito', 'RECEBER', 'CARTAO_DEBITO', 1.5],
   ['Boleto', 'RECEBER', 'BOLETO'],
   ['Convênio', 'RECEBER', 'CONVENIO'],
   ['Boleto', 'PAGAR', 'PAGAMENTO'],
@@ -153,12 +153,15 @@ export function buildSeedEntidades(dominioEmail: string): SeedEntidades {
     cargoId: faker.helpers.arrayElement(cargos).id,
     ativo: inativoACada(4)(i),
   }));
-  const formasPagamento = FORMAS_PAGAMENTO.map(([nome, finalidade, tipo]) => ({
-    id: faker.string.uuid(),
-    nome,
-    finalidade,
-    tipo,
-  }));
+  const formasPagamento: ComId<Prisma.FormaPagamentoUncheckedCreateInput>[] = FORMAS_PAGAMENTO.map(
+    ([nome, finalidade, tipo, taxaPercentual]) => ({
+      id: faker.string.uuid(),
+      nome,
+      finalidade,
+      tipo,
+      taxaPercentual,
+    }),
+  );
   const tiposAgendamento = TIPOS_AGENDAMENTO.map(([nome, duracaoMinutos]) => ({
     id: faker.string.uuid(),
     nome,
@@ -172,6 +175,28 @@ export function buildSeedEntidades(dominioEmail: string): SeedEntidades {
     codigo,
     ordem: i + 1,
   }));
+  // Formas de sistema (protegidas): geradas depois de tudo, para não mudar os ids anteriores.
+  formasPagamento.push(
+    {
+      id: faker.string.uuid(),
+      nome: 'PERMUTA',
+      finalidade: 'RECEBER',
+      tipo: 'PERMUTA',
+      taxaPercentual: undefined,
+      movimentaContaBancaria: false,
+      sistema: true,
+    },
+    {
+      id: faker.string.uuid(),
+      nome: 'CORTESIA',
+      finalidade: 'RECEBER',
+      tipo: 'CORTESIA',
+      taxaPercentual: undefined,
+      movimentaContaBancaria: false,
+      sistema: true,
+      ativo: false,
+    },
+  );
 
   return {
     especialidades,

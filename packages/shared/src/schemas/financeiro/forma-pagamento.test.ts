@@ -17,6 +17,7 @@ describe('createFormaPagamentoSchema', () => {
       tipo: 'dinheiro',
       prazoRecebimentoDias: 0,
       maxParcelas: 1,
+      taxaPercentual: 0,
       movimentaContaBancaria: true,
     });
   });
@@ -41,6 +42,32 @@ describe('createFormaPagamentoSchema', () => {
     expect(createFormaPagamentoSchema.safeParse({ ...base, finalidade: 'x' }).success).toBe(false);
     expect(createFormaPagamentoSchema.safeParse({ ...base, tipo: 'x' }).success).toBe(false);
     expect(createFormaPagamentoSchema.safeParse({ ...base, extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('taxaPercentual', () => {
+  it('aceita de 0 a 100 com até 2 casas e rejeita o resto', () => {
+    const base = { nome: 'X' };
+    for (const taxa of [0, 1.5, 3.5, 12.25, 100]) {
+      expect(createFormaPagamentoSchema.safeParse({ ...base, taxaPercentual: taxa }).success).toBe(
+        true,
+      );
+    }
+    expect(
+      mensagens(createFormaPagamentoSchema.safeParse({ ...base, taxaPercentual: -1 })),
+    ).toEqual(['A taxa não pode ser negativa']);
+    expect(
+      mensagens(createFormaPagamentoSchema.safeParse({ ...base, taxaPercentual: 100.01 })),
+    ).toEqual(['A taxa deve ser de no máximo 100%']);
+    expect(
+      mensagens(createFormaPagamentoSchema.safeParse({ ...base, taxaPercentual: 1.234 })),
+    ).toEqual(['A taxa deve ter no máximo 2 casas decimais']);
+    expect(updateFormaPagamentoSchema.safeParse({ taxaPercentual: 3.5 }).success).toBe(true);
+  });
+
+  it('sistema não é aceito na entrada', () => {
+    expect(createFormaPagamentoSchema.safeParse({ nome: 'X', sistema: true }).success).toBe(false);
+    expect(updateFormaPagamentoSchema.safeParse({ sistema: false }).success).toBe(false);
   });
 });
 

@@ -60,6 +60,7 @@
   "CONTA_PAGAR_NAO_APROVADA": "The payable must be approved before it is paid",
   "CONTA_PAGAR_APROVADOR_IGUAL_LANCADOR": "Whoever entered the payable cannot approve or reject it",
   "CONTA_PAGAR_APROVACAO_INVALIDA": "Only a pending payable awaiting approval can be approved or rejected",
+  "FORMA_PAGAMENTO_SISTEMA_PROTEGIDA": "This payment method is used by the system: it can only be activated or deactivated, and cannot be deleted",
   "MOTIVO_CANCELAMENTO_SISTEMA": "This reason is used by the system and cannot be changed, deactivated or deleted",
   "MOTIVO_CANCELAMENTO_AUSENTE": "The \"Contract ended or canceled\" reason is not registered",
   "AGENDAMENTO_NAO_CANCELAVEL": "Only a scheduled, confirmed or to-reschedule appointment can be canceled",

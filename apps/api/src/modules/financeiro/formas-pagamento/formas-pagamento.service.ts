@@ -1,8 +1,10 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
+  FORMA_PAGAMENTO_CAMPOS_PROTEGIDOS,
   FORMA_PAGAMENTO_ROTULO_FINALIDADE,
   FORMA_PAGAMENTO_ROTULO_TIPO,
+  FORMA_PAGAMENTO_SISTEMA_PROTEGIDA,
   type CreateFormaPagamentoInput,
   type ExportFormasPagamentoQuery,
   type FinalidadePagamento,
@@ -19,6 +21,7 @@ import type {
   Prisma,
   TipoFormaPagamento,
 } from '../../../generated/prisma/client';
+import { BusinessException } from '../../../common/errors/api.exception';
 import { ExportService, selectColumns } from '../../../common/export/export.service';
 import type { ExportColumn, ExportFile } from '../../../common/export/export.types';
 import {
@@ -69,6 +72,12 @@ export const FORMA_PAGAMENTO_EXPORT_DEFINITIONS: readonly ExportColumn<
     value: (f) => f.prazoRecebimentoDias,
   },
   { key: 'maxParcelas', header: 'Max. Parcelas', type: 'number', value: (f) => f.maxParcelas },
+  {
+    key: 'taxaPercentual',
+    header: 'Taxa (%)',
+    type: 'number',
+    value: (f) => Number(f.taxaPercentual),
+  },
   { key: 'ativo', header: 'Status', value: (f) => (f.ativo ? 'Ativo' : 'Inativo') },
 ];
 
@@ -110,13 +119,20 @@ export class FormasPagamentoService extends EntidadeLookupService<
 
   /** Também serve ao botão Ativar/Desativar da linha (`{ ativo }`). */
   async update(id: string, input: UpdateFormaPagamentoInput): Promise<FormaPagamento> {
-    await this.findById(id);
+    const atual = await this.findById(id);
+    if (atual.sistema) this.garantirCamposLivres(atual, input);
     return this.txHost.tx.formaPagamento.update({ where: { id }, data: this.dados(input) });
   }
 
   /** Exclusão lógica: a forma pode estar em vendas e contas já lançadas. */
   async remove(id: string): Promise<FormaPagamento> {
-    await this.findById(id);
+    const atual = await this.findById(id);
+    if (atual.sistema) {
+      throw new BusinessException(
+        FORMA_PAGAMENTO_SISTEMA_PROTEGIDA,
+        `A forma de pagamento "${atual.nome}" é do sistema e não pode ser excluída. Desative-a, se necessário.`,
+      );
+    }
     return this.txHost.tx.formaPagamento.update({
       where: { id },
       data: { deletedAt: new Date() },
@@ -149,6 +165,26 @@ export class FormasPagamentoService extends EntidadeLookupService<
       tipo: query.tipo ? TIPO[query.tipo] : undefined,
       ...searchWhere(query.search, ['nome']),
     };
+  }
+
+  /** Forma de sistema: aceita `ativo`, prazo, parcelas e taxa; nome, tipo e finalidade ficam como estão. */
+  private garantirCamposLivres(atual: FormaPagamento, input: UpdateFormaPagamentoInput): void {
+    const valoresAtuais: Record<(typeof FORMA_PAGAMENTO_CAMPOS_PROTEGIDOS)[number], unknown> = {
+      nome: atual.nome,
+      finalidade: atual.finalidade === 'PAGAR' ? 'pagar' : 'receber',
+      tipo: atual.tipo.toLowerCase(),
+      movimentaContaBancaria: atual.movimentaContaBancaria,
+    };
+    const alterados = FORMA_PAGAMENTO_CAMPOS_PROTEGIDOS.filter(
+      (campo) => input[campo] !== undefined && input[campo] !== valoresAtuais[campo],
+    );
+    if (alterados.length > 0) {
+      throw new BusinessException(
+        FORMA_PAGAMENTO_SISTEMA_PROTEGIDA,
+        `A forma de pagamento "${atual.nome}" é do sistema: só é possível ativá-la ou desativá-la.`,
+        { details: alterados.map((field) => ({ field, message: 'Campo protegido' })) },
+      );
+    }
   }
 
   private dados(input: UpdateFormaPagamentoInput): Prisma.FormaPagamentoUncheckedUpdateInput {

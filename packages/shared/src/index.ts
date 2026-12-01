@@ -86,6 +86,7 @@ export * from './schemas/financeiro/conta-bancaria';
 export * from './schemas/financeiro/conta-pagar';
 export * from './schemas/financeiro/conta-receber';
 export * from './schemas/financeiro/forma-pagamento';
+export * from './schemas/financeiro/forma-pagamento-legado';
 export * from './schemas/financeiro/inadimplencia';
 export * from './schemas/financeiro/indicadores';
 export * from './schemas/financeiro/plano-conta';

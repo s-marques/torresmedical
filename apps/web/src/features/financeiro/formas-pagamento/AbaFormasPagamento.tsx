@@ -56,6 +56,7 @@ export function AbaFormasPagamento({ criando, onFecharCriar }: Readonly<AbaForma
             <CreditCardIcon className="size-4" />
           </span>
           <span className="font-medium">{forma.nome}</span>
+          {forma.sistema && <StatusBadge tom="neutro">Sistema</StatusBadge>}
         </div>
       ),
     },
@@ -92,6 +93,13 @@ export function AbaFormasPagamento({ criando, onFecharCriar }: Readonly<AbaForma
       ordenavel: true,
       exportavel: true,
       celula: (forma) => `${forma.maxParcelas}x`,
+    },
+    {
+      id: 'taxaPercentual',
+      titulo: 'Taxa',
+      ordenavel: true,
+      exportavel: true,
+      celula: (forma) => `${Number(forma.taxaPercentual).toLocaleString('pt-BR')}%`,
     },
     {
       id: 'ativo',
@@ -134,12 +142,13 @@ export function AbaFormasPagamento({ criando, onFecharCriar }: Readonly<AbaForma
             </SePermitido>
             <SePermitido permissao="financeiro.formas-pagamento.excluir">
               <Button
+                disabled={forma.sistema}
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 className="text-destructive hover:text-destructive"
                 aria-label={`Excluir ${forma.nome}`}
-                title="Excluir"
+                title={forma.sistema ? 'Forma do sistema não pode ser excluída' : 'Excluir'}
                 onClick={() => setExcluindo(forma)}
               >
                 <Trash2Icon aria-hidden />

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ativoStatusSchema, exportQuerySchema, listQuerySchema } from '../common/list-query';
 import { paginatedResponseSchema } from '../common/pagination';
 import { FINALIDADES_PAGAMENTO } from '../lookups/lookup';
+import { decimal } from './conta-financeira';
 
 export const FORMA_PAGAMENTO_NOME_MAX = 120;
 export const FORMA_PAGAMENTO_PRAZO_MAX = 365;
@@ -50,6 +51,14 @@ const maxParcelas = z
     error: `O máximo de parcelas deve ser de no máximo ${FORMA_PAGAMENTO_PARCELAS_MAX}`,
   });
 
+const taxaPercentual = z
+  .number({ error: 'Informe a taxa em percentual' })
+  .min(0, { error: 'A taxa não pode ser negativa' })
+  .max(100, { error: 'A taxa deve ser de no máximo 100%' })
+  .refine((valor) => Math.abs(valor * 100 - Math.round(valor * 100)) < 1e-6, {
+    error: 'A taxa deve ter no máximo 2 casas decimais',
+  });
+
 const movimentaContaBancaria = z.boolean({ error: 'Valor inválido' });
 
 /** `POST /api/financeiro/formas-pagamento`. Só o nome é obrigatório; o resto tem o padrão do modal. */
@@ -59,6 +68,7 @@ export const createFormaPagamentoSchema = z.strictObject({
   tipo: tipo.default('dinheiro'),
   prazoRecebimentoDias: prazoRecebimentoDias.default(0),
   maxParcelas: maxParcelas.default(1),
+  taxaPercentual: taxaPercentual.default(0),
   movimentaContaBancaria: movimentaContaBancaria.default(true),
 });
 
@@ -73,6 +83,7 @@ export const updateFormaPagamentoSchema = z
     tipo: tipo.optional(),
     prazoRecebimentoDias: prazoRecebimentoDias.optional(),
     maxParcelas: maxParcelas.optional(),
+    taxaPercentual: taxaPercentual.optional(),
     movimentaContaBancaria: movimentaContaBancaria.optional(),
     ativo: z.boolean({ error: 'Valor inválido' }).optional(),
   })
@@ -87,6 +98,7 @@ export const FORMA_PAGAMENTO_SORT_FIELDS = [
   'tipo',
   'prazoRecebimentoDias',
   'maxParcelas',
+  'taxaPercentual',
   'ativo',
 ] as const;
 
@@ -109,6 +121,7 @@ export const FORMA_PAGAMENTO_EXPORT_COLUMNS = [
   'tipo',
   'prazoRecebimentoDias',
   'maxParcelas',
+  'taxaPercentual',
   'ativo',
 ] as const;
 export type FormaPagamentoExportColumn = (typeof FORMA_PAGAMENTO_EXPORT_COLUMNS)[number];
@@ -139,7 +152,11 @@ export const formaPagamentoSchema = z.object({
   ]),
   prazoRecebimentoDias: z.number().int(),
   maxParcelas: z.number().int(),
+  /** Texto decimal (ex.: `"3.50"`), em percentual. */
+  taxaPercentual: decimal,
   movimentaContaBancaria: z.boolean(),
+  /** Forma protegida (Permuta e Cortesia): só pode ser ativada ou desativada. */
+  sistema: z.boolean(),
   ativo: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -150,6 +167,17 @@ export type FormaPagamento = z.infer<typeof formaPagamentoSchema>;
 export const formaPagamentoPageSchema = paginatedResponseSchema(formaPagamentoSchema);
 
 export type FormaPagamentoPage = z.infer<typeof formaPagamentoPageSchema>;
+
+/** Código do 422 ao excluir ou alterar os dados de uma forma de sistema. */
+export const FORMA_PAGAMENTO_SISTEMA_PROTEGIDA = 'FORMA_PAGAMENTO_SISTEMA_PROTEGIDA';
+
+/** Campos que uma forma de sistema não aceita alterar (só `ativo` e os valores numéricos de prazo, parcelas e taxa). */
+export const FORMA_PAGAMENTO_CAMPOS_PROTEGIDOS = [
+  'nome',
+  'finalidade',
+  'tipo',
+  'movimentaContaBancaria',
+] as const;
 
 /** Rótulos do grid e da exportação (valor do banco → texto). */
 export const FORMA_PAGAMENTO_ROTULO_TIPO: Readonly<Record<FormaPagamento['tipo'], string>> = {

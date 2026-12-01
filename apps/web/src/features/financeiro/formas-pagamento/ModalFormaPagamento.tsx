@@ -21,6 +21,7 @@ function valoresIniciais(forma?: FormaPagamento): FormaPagamentoFormulario {
     tipo: (forma?.tipo.toLowerCase() as FormaPagamentoTipo | undefined) ?? 'dinheiro',
     prazoRecebimentoDias: forma?.prazoRecebimentoDias ?? 0,
     maxParcelas: forma?.maxParcelas ?? 1,
+    taxaPercentual: Number(forma?.taxaPercentual ?? 0),
     movimentaContaBancaria: forma?.movimentaContaBancaria ?? true,
   };
 }
@@ -34,6 +35,7 @@ export interface ModalFormaPagamentoProps {
 export function ModalFormaPagamento({ forma, onFechar }: Readonly<ModalFormaPagamentoProps>) {
   const criar = useCriarForma();
   const editar = useEditarForma(forma?.id ?? '');
+  const protegida = forma?.sistema === true;
   const form = useFormulario(createFormaPagamentoSchema, {
     defaultValues: valoresIniciais(forma),
   });
@@ -68,9 +70,22 @@ export function ModalFormaPagamento({ forma, onFechar }: Readonly<ModalFormaPaga
           obrigatorio
           placeholder="Nome da forma de pagamento"
           className="sm:col-span-2"
+          disabled={protegida}
         />
-        <FormField name="finalidade" label="Finalidade" tipo="select" opcoes={OPCOES_FINALIDADE} />
-        <FormField name="tipo" label="Tipo" tipo="select" opcoes={OPCOES_TIPO} />
+        <FormField
+          name="finalidade"
+          label="Finalidade"
+          tipo="select"
+          opcoes={OPCOES_FINALIDADE}
+          disabled={protegida}
+        />
+        <FormField
+          name="tipo"
+          label="Tipo"
+          tipo="select"
+          opcoes={OPCOES_TIPO}
+          disabled={protegida}
+        />
         <FormField name="prazoRecebimentoDias" label="Prazo Recebimento (dias)" tipo="numero" />
         <FormField
           name="maxParcelas"
@@ -79,11 +94,18 @@ export function ModalFormaPagamento({ forma, onFechar }: Readonly<ModalFormaPaga
           descricao="Ex: 12 para até 12x"
         />
         <FormField
+          name="taxaPercentual"
+          label="Taxa (%)"
+          tipo="numero"
+          descricao="Percentual cobrado sobre o valor. Ex: 3,5 para 3,5%."
+        />
+        <FormField
           name="movimentaContaBancaria"
           label="Movimenta conta bancária"
           tipo="checkbox"
           descricao="Desmarque para formas como Permuta, Cortesia ou Convênio que não movimentam dinheiro."
           className="sm:col-span-2"
+          disabled={protegida}
         />
       </FormLayout>
     </Modal>
