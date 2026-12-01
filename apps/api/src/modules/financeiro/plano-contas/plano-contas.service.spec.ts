@@ -11,6 +11,7 @@ function conta(id: string, codigo: string, nivel: number, contaPaiId: string | n
     codigo,
     nome: `Conta ${codigo}`,
     tipo: 'DESPESA' as const,
+    natureza: 'DEVEDORA' as const,
     nivel,
     contaPaiId,
     ativo: true,
@@ -70,15 +71,59 @@ describe('PlanoContasService', () => {
 
   it('cria conta raiz no nível 1', async () => {
     const { service, planoConta } = setup();
-    await service.create({ codigo: '7', tipo: 'receita', nome: 'Receitas', contaPaiId: null });
+    await service.create({
+      codigo: '7',
+      tipo: 'receita',
+      nome: 'Receitas',
+      natureza: null,
+      contaPaiId: null,
+    });
     expect(planoConta.create).toHaveBeenCalledWith({
-      data: { codigo: '7', nome: 'Receitas', tipo: 'RECEITA', contaPaiId: null, nivel: 1 },
+      data: {
+        codigo: '7',
+        nome: 'Receitas',
+        tipo: 'RECEITA',
+        natureza: null,
+        contaPaiId: null,
+        nivel: 1,
+      },
+    });
+  });
+
+  it.each([
+    ['custo', 'CUSTO', 'devedora', 'DEVEDORA'],
+    ['apuracao', 'APURACAO', 'credora', 'CREDORA'],
+  ] as const)('cria conta do tipo %s com natureza %s', async (tipo, esperado, natureza, banco) => {
+    const { service, planoConta } = setup();
+    await service.create({ codigo: '5', tipo, nome: 'X', natureza, contaPaiId: null });
+    expect(planoConta.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ tipo: esperado, natureza: banco }),
+    });
+  });
+
+  it('altera e limpa a natureza', async () => {
+    const { service, planoConta } = setup();
+    await service.update(RAIZ.id, { natureza: 'credora' });
+    expect(planoConta.update).toHaveBeenLastCalledWith({
+      where: { id: RAIZ.id },
+      data: { tipo: undefined, natureza: 'CREDORA' },
+    });
+    await service.update(RAIZ.id, { natureza: null });
+    expect(planoConta.update).toHaveBeenLastCalledWith({
+      where: { id: RAIZ.id },
+      data: { tipo: undefined, natureza: null },
     });
   });
 
   it('cria subconta no nível do pai + 1', async () => {
     const { service, planoConta } = setup();
-    await service.create({ codigo: '6.2', tipo: 'despesa', nome: 'X', contaPaiId: RAIZ.id });
+    await service.create({
+      codigo: '6.2',
+      tipo: 'despesa',
+      nome: 'X',
+      natureza: null,
+      contaPaiId: RAIZ.id,
+    });
     expect(planoConta.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ contaPaiId: RAIZ.id, nivel: 2 }),
     });
@@ -91,6 +136,7 @@ describe('PlanoContasService', () => {
         codigo: '9',
         tipo: 'ativo',
         nome: 'X',
+        natureza: null,
         contaPaiId: '99999999-9999-4999-8999-999999999999',
       }),
     ).rejects.toMatchObject({ status: 404 });
@@ -103,7 +149,7 @@ describe('PlanoContasService', () => {
     expect(planoConta.update).toHaveBeenCalledTimes(1);
     expect(planoConta.update).toHaveBeenCalledWith({
       where: { id: RAIZ.id },
-      data: { ativo: false, tipo: undefined },
+      data: { ativo: false, tipo: undefined, natureza: undefined },
     });
   });
 
@@ -157,9 +203,11 @@ describe('PlanoContasService', () => {
   });
 
   it('rótulos de exportação', () => {
-    const [codigo, , tipo, , ativo] = PLANO_CONTA_EXPORT_DEFINITIONS;
+    const [codigo, , tipo, natureza, , ativo] = PLANO_CONTA_EXPORT_DEFINITIONS;
     expect(codigo?.value(RAIZ)).toBe('6');
     expect(tipo?.value(RAIZ)).toBe('Despesa');
+    expect(natureza?.value(RAIZ)).toBe('Devedora');
+    expect(natureza?.value({ ...RAIZ, natureza: null })).toBe('');
     expect(ativo?.value(RAIZ)).toBe('Sim');
   });
 });

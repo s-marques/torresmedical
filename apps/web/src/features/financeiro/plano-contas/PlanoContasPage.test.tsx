@@ -15,6 +15,7 @@ function conta(parcial: Partial<PlanoConta> & Pick<PlanoConta, 'id' | 'codigo'>)
   return {
     nome: `CONTA ${parcial.codigo}`,
     tipo: 'DESPESA',
+    natureza: 'DEVEDORA',
     nivel: parcial.codigo.split('.').length,
     contaPaiId: null,
     ativo: true,
@@ -61,6 +62,7 @@ describe('Plano de Contas (/plano-contas)', () => {
       'Código',
       'Nome',
       'Tipo',
+      'Natureza',
       'Nível',
       'Ativo',
       'Ações',
@@ -98,11 +100,30 @@ describe('Plano de Contas (/plano-contas)', () => {
 
     await user.clear(screen.getByLabelText('Buscar'));
     await user.click(screen.getByRole('combobox', { name: 'Tipo' }));
-    for (const rotulo of ['Todos', 'Receita', 'Despesa', 'Ativo', 'Passivo']) {
+    for (const rotulo of ['Todos', 'Receita', 'Despesa', 'Ativo', 'Passivo', 'Custo', 'Apuração']) {
       expect(await screen.findByRole('option', { name: rotulo })).toBeVisible();
     }
     await user.click(screen.getByRole('option', { name: 'Receita' }));
     await waitFor(() => expect(parametros(fetchMock)).toMatchObject({ tipo: 'receita' }));
+
+    await user.click(screen.getByRole('combobox', { name: 'Tipo' }));
+    await user.click(await screen.findByRole('option', { name: 'Custo' }));
+    await waitFor(() => expect(parametros(fetchMock)).toMatchObject({ tipo: 'custo' }));
+  });
+
+  it('exibe Custo e Apuração com a natureza, e traço quando a conta não tem natureza', async () => {
+    const contas = [
+      conta({ id: ID_6, codigo: '5', nome: 'CUSTOS', tipo: 'CUSTO' }),
+      conta({ id: ID_61, codigo: '7', nome: 'APURACAO', tipo: 'APURACAO', natureza: null }),
+    ];
+    renderTela(apiFalsa({ rotas: { [API]: () => lista(contas) } }));
+
+    const custos = await screen.findByTestId('conta-5');
+    expect(within(custos).getByText('Custo')).toBeVisible();
+    expect(within(custos).getByText('Devedora')).toBeVisible();
+    const apuracao = screen.getByTestId('conta-7');
+    expect(within(apuracao).getByText('Apuração')).toBeVisible();
+    expect(within(apuracao).getByText('—')).toBeVisible();
   });
 
   it('interruptor desativa e, ao clicar de novo, ativa, sem confirmação', async () => {
@@ -164,7 +185,76 @@ describe('Plano de Contas (/plano-contas)', () => {
     await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(corpo).toEqual({ codigo: '7', tipo: 'despesa', nome: 'teste', contaPaiId: null });
+    expect(corpo).toEqual({
+      codigo: '7',
+      tipo: 'despesa',
+      nome: 'teste',
+      natureza: null,
+      contaPaiId: null,
+    });
+  });
+
+  it('Nova Conta: o tipo sugere a natureza, que pode ser trocada e é enviada', async () => {
+    let corpo: Record<string, unknown> = {};
+    const fetchMock = apiFalsa({
+      rotas: {
+        [API]: (init) => {
+          if (init?.method !== 'POST') return lista();
+          corpo = JSON.parse(String(init.body));
+          return json(conta({ id: '00000000-0000-4000-8000-0000000000aa', codigo: '5' }), 201);
+        },
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await screen.findByText('DESPESAS');
+
+    await user.click(screen.getByRole('button', { name: 'Nova Conta' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova Conta' });
+    const natureza = within(modal).getByRole('combobox', { name: /Natureza/ });
+    expect(natureza).toHaveTextContent('Não informada');
+
+    await user.click(within(modal).getByRole('combobox', { name: /Tipo/ }));
+    await user.click(await screen.findByRole('option', { name: 'Custo' }));
+    expect(natureza).toHaveTextContent('Devedora');
+
+    await user.click(within(modal).getByRole('combobox', { name: /Tipo/ }));
+    await user.click(await screen.findByRole('option', { name: 'Receita' }));
+    expect(natureza).toHaveTextContent('Credora');
+
+    await user.click(natureza);
+    await user.click(await screen.findByRole('option', { name: 'Devedora' }));
+    await user.type(within(modal).getByLabelText(/Código/), '5');
+    await user.type(within(modal).getByLabelText(/Nome/), 'teste');
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({ tipo: 'receita', natureza: 'devedora' });
+  });
+
+  it('Editar Conta: mantém a natureza da conta ao abrir e permite limpar', async () => {
+    let corpo: Record<string, unknown> = {};
+    const fetchMock = apiFalsa({
+      rotas: {
+        [`${API}/${ID_6}`]: (init) => {
+          corpo = JSON.parse(String(init?.body));
+          return json(conta({ id: ID_6, codigo: '6', natureza: null }));
+        },
+        [API]: () => lista(),
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await screen.findByText('DESPESAS');
+
+    await user.click(within(linha('6')).getByRole('button', { name: 'Editar 6' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar Conta' });
+    const natureza = within(modal).getByRole('combobox', { name: /Natureza/ });
+    expect(natureza).toHaveTextContent('Devedora');
+
+    await user.click(natureza);
+    await user.click(await screen.findByRole('option', { name: 'Não informada' }));
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({ natureza: null });
   });
 
   it('Editar Conta: abre com os dados e o combo de pai lista "código - nome", sem a própria conta', async () => {

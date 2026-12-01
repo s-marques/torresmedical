@@ -46,7 +46,8 @@ describe('Plano de Contas (e2e)', () => {
     codigo: string,
     extra: Partial<{
       nome: string;
-      tipo: 'RECEITA' | 'DESPESA' | 'ATIVO' | 'PASSIVO';
+      tipo: 'RECEITA' | 'DESPESA' | 'ATIVO' | 'PASSIVO' | 'CUSTO' | 'APURACAO';
+      natureza: 'DEVEDORA' | 'CREDORA';
       nivel: number;
       contaPaiId: string;
       ativo: boolean;
@@ -74,6 +75,15 @@ describe('Plano de Contas (e2e)', () => {
       expect(ativos.body.data.map((c: { codigo: string }) => c.codigo)).toEqual(['1']);
       const busca = await http().get(BASE).query({ search: 'ativo' }).expect(200);
       expect(busca.body.data).toHaveLength(1);
+      await criarNoBanco('5', { tipo: 'CUSTO', nome: 'Custos', natureza: 'DEVEDORA' });
+      await criarNoBanco('7', { tipo: 'APURACAO', nome: 'Apuração' });
+      for (const [tipo, codigo] of [
+        ['custo', '5'],
+        ['apuracao', '7'],
+      ]) {
+        const res = await http().get(BASE).query({ tipo }).expect(200);
+        expect(res.body.data.map((c: { codigo: string }) => c.codigo)).toEqual([codigo]);
+      }
       await http().get(BASE).query({ tipo: 'x' }).expect(400);
     });
 
@@ -116,6 +126,36 @@ describe('Plano de Contas (e2e)', () => {
         after: { codigo: '7', tipo: 'RECEITA' },
         userId: usuario.id,
       });
+    });
+
+    it.each([
+      ['custo', 'CUSTO', 'devedora', 'DEVEDORA'],
+      ['apuracao', 'APURACAO', null, null],
+    ] as const)(
+      '201: conta do tipo %s, natureza %s; audita CREATE com a natureza',
+      async (tipo, esperado, natureza, banco) => {
+        const res = await http()
+          .post(BASE)
+          .send({ codigo: '5', tipo, nome: 'Custos', natureza })
+          .expect(201);
+        expect(planoContaSchema.parse(res.body)).toMatchObject({ tipo: esperado, natureza: banco });
+        await expectAudit(prisma, {
+          action: 'CREATE',
+          entity: ENTITY,
+          entityId: res.body.id,
+          before: null,
+          after: { codigo: '5', tipo: esperado, natureza: banco },
+          userId: usuario.id,
+        });
+      },
+    );
+
+    it('400 com natureza inválida, sem auditar', async () => {
+      await http()
+        .post(BASE)
+        .send({ codigo: '5', tipo: 'custo', nome: 'X', natureza: 'neutra' })
+        .expect(400);
+      await expectNoAudit(prisma, { entity: ENTITY });
     });
 
     it('201: subconta fica no nível do pai + 1', async () => {
@@ -165,6 +205,20 @@ describe('Plano de Contas (e2e)', () => {
         entityId: conta.id,
         before: { nome: 'Conta 6', tipo: 'DESPESA' },
         after: { nome: 'Despesas', tipo: 'PASSIVO' },
+        userId: usuario.id,
+      });
+    });
+
+    it('200: altera e limpa a natureza, auditando before/after', async () => {
+      const conta = await criarNoBanco('6', { natureza: 'CREDORA' });
+      const res = await http().patch(`${BASE}/${conta.id}`).send({ natureza: null }).expect(200);
+      expect(res.body.natureza).toBeNull();
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: conta.id,
+        before: { natureza: 'CREDORA' },
+        after: { natureza: null },
         userId: usuario.id,
       });
     });

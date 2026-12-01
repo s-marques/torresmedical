@@ -1,16 +1,19 @@
 import {
   compararCodigosConta,
   createPlanoContaSchema,
+  naturezaSugerida,
+  PLANO_CONTA_NATUREZAS,
   type PlanoConta,
   type PlanoContaTipo,
 } from '@torres/shared';
+import { useEffect, useRef } from 'react';
 import { z } from 'zod';
 import { FormAcoes } from '@/components/shared/form/FormAcoes';
 import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
-import { OPCOES_TIPO } from './opcoes';
+import { OPCOES_NATUREZA, OPCOES_TIPO, SEM_NATUREZA } from './opcoes';
 import { useCriarConta, useEditarConta } from './use-plano-contas';
 
 const ID_FORMULARIO = 'form-plano-conta';
@@ -19,6 +22,10 @@ const ID_FORMULARIO = 'form-plano-conta';
 const RAIZ = 'raiz';
 
 const formularioSchema = createPlanoContaSchema.extend({
+  natureza: z
+    .string()
+    .transform((valor) => (valor === SEM_NATUREZA ? null : valor))
+    .pipe(z.enum(PLANO_CONTA_NATUREZAS, { error: 'Natureza inválida' }).nullable()),
   contaPaiId: z
     .string()
     .transform((valor) => (valor === RAIZ ? null : valor))
@@ -58,9 +65,19 @@ export function ModalPlanoConta({ conta, contas, onFechar }: Readonly<ModalPlano
       codigo: conta?.codigo ?? '',
       tipo: (conta?.tipo.toLowerCase() as PlanoContaTipo | undefined) ?? 'despesa',
       nome: conta?.nome ?? '',
+      natureza: conta?.natureza?.toLowerCase() ?? SEM_NATUREZA,
       contaPaiId: conta?.contaPaiId ?? RAIZ,
     },
   });
+
+  // Ao trocar o tipo, sugere a natureza (o usuário pode trocar). Ao abrir, mantém a da conta.
+  const tipoEscolhido = form.watch('tipo');
+  const tipoAnterior = useRef(tipoEscolhido);
+  useEffect(() => {
+    if (tipoAnterior.current === tipoEscolhido) return;
+    tipoAnterior.current = tipoEscolhido;
+    form.setValue('natureza', naturezaSugerida(tipoEscolhido));
+  }, [tipoEscolhido, form]);
 
   const bloqueados = idsBloqueados(conta, contas);
   const opcoesPai = [
@@ -93,6 +110,7 @@ export function ModalPlanoConta({ conta, contas, onFechar }: Readonly<ModalPlano
         <FormField name="codigo" label="Código" obrigatorio />
         <FormField name="tipo" label="Tipo" tipo="select" opcoes={OPCOES_TIPO} obrigatorio />
         <FormField name="nome" label="Nome" obrigatorio className="sm:col-span-2" />
+        <FormField name="natureza" label="Natureza" tipo="select" opcoes={OPCOES_NATUREZA} />
         <FormField
           name="contaPaiId"
           label="Conta Pai"

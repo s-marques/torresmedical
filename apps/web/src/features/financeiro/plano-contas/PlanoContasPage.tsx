@@ -1,4 +1,9 @@
-import { PLANO_CONTA_ROTULO_TIPO, type PlanoConta, type PlanoContaTipo } from '@torres/shared';
+import {
+  PLANO_CONTA_ROTULO_NATUREZA,
+  PLANO_CONTA_ROTULO_TIPO,
+  type PlanoConta,
+  type PlanoContaTipo,
+} from '@torres/shared';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -52,6 +57,8 @@ const TOM_TIPO: Record<PlanoConta['tipo'], TomStatus> = {
   DESPESA: 'perigo',
   ATIVO: 'info',
   PASSIVO: 'alerta',
+  CUSTO: 'neutro',
+  APURACAO: 'neutro',
 };
 
 /**
@@ -191,6 +198,7 @@ export default function PlanoContasPage() {
                 <TableHead>Código</TableHead>
                 <TableHead>Nome</TableHead>
                 <TableHead>Tipo</TableHead>
+                <TableHead>Natureza</TableHead>
                 <TableHead>Nível</TableHead>
                 <TableHead>Ativo</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
@@ -235,6 +243,9 @@ export default function PlanoContasPage() {
                       <StatusBadge tom={TOM_TIPO[conta.tipo]}>
                         {PLANO_CONTA_ROTULO_TIPO[conta.tipo]}
                       </StatusBadge>
+                    </TableCell>
+                    <TableCell>
+                      {conta.natureza ? PLANO_CONTA_ROTULO_NATUREZA[conta.natureza] : '—'}
                     </TableCell>
                     <TableCell>{conta.nivel}</TableCell>
                     <TableCell>
