@@ -197,7 +197,7 @@ export class VendasService {
       };
     }
     const r = await this.protocolos.list(
-      listProtocolosQuerySchema.parse({ page, pageSize, search }),
+      listProtocolosQuerySchema.parse({ page, pageSize, search, status: 'ativo' }),
     );
     return {
       ...r,

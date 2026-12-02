@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import {
   PROTOCOLO_NOME_DUPLICADO,
   PROTOCOLO_NOME_MAX,
-  sessoesDoProtocolo,
   type CreateProtocoloInput,
   type ListProtocolosQuery,
   type Protocolo as ProtocoloDto,
@@ -21,7 +20,10 @@ import { ProdutosService } from '../../compras-estoque/produtos/produtos.service
 
 const INCLUIR = {
   profissional: { select: { nome: true } },
-  itens: { select: { produtoId: true, quantidade: true }, orderBy: { id: 'asc' } },
+  itens: {
+    select: { produtoId: true, quantidade: true, valorUnitario: true },
+    orderBy: [{ posicao: 'asc' }, { id: 'asc' }],
+  },
 } satisfies Prisma.ProtocoloInclude;
 
 type ProtocoloCompleto = Prisma.ProtocoloGetPayload<{ include: typeof INCLUIR }>;
@@ -51,12 +53,15 @@ function toDto(
     profissionalNome: protocolo.profissional?.nome ?? null,
     totalSemanas: protocolo.totalSemanas,
     valorTotal: Number(protocolo.valorTotal),
-    sessoes: sessoesDoProtocolo(protocolo.itens),
+    sessoes: protocolo.sessoes,
+    valorSessao: Number(protocolo.valorSessao),
+    ativo: protocolo.ativo,
     observacoes: protocolo.observacoes,
     itens: protocolo.itens.map((item) => ({
       produtoId: item.produtoId,
       produtoNome: nomes.get(item.produtoId) ?? '',
       quantidade: item.quantidade,
+      valorUnitario: Number(item.valorUnitario),
     })),
     emUso,
     createdAt: protocolo.createdAt.toISOString(),
@@ -78,6 +83,7 @@ export class ProtocolosService {
       ...NAO_EXCLUIDOS,
       categoria: query.categoria,
       profissionalId: query.profissionalId,
+      ativo: query.status ? query.status === 'ativo' : undefined,
       ...searchWhere(query.search, ['nome']),
     };
     const orderBy = [{ categoria: 'asc' as const }, ...toOrderBy(query.sort)];
@@ -138,10 +144,18 @@ export class ProtocolosService {
         categoria: original.categoria,
         profissionalId: original.profissionalId,
         totalSemanas: original.totalSemanas,
+        sessoes: original.sessoes,
+        valorSessao: original.valorSessao,
         valorTotal: original.valorTotal,
+        ativo: original.ativo,
         observacoes: original.observacoes,
         itens: {
-          create: original.itens.map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade })),
+          create: original.itens.map((i, posicao) => ({
+            produtoId: i.produtoId,
+            quantidade: i.quantidade,
+            valorUnitario: i.valorUnitario,
+            posicao,
+          })),
         },
       },
       include: INCLUIR,
@@ -170,9 +184,12 @@ export class ProtocolosService {
       categoria: input.categoria,
       profissionalId: input.profissionalId,
       totalSemanas: input.totalSemanas,
+      sessoes: input.sessoes,
+      valorSessao: input.valorSessao,
       valorTotal: input.valorTotal,
+      ativo: input.ativo,
       observacoes: input.observacoes,
-      itens: { create: input.itens },
+      itens: { create: input.itens.map((item, posicao) => ({ ...item, posicao })) },
     };
   }
 

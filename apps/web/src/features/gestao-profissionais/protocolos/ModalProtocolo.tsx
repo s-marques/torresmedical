@@ -6,8 +6,8 @@ import {
   type ProtocoloFormulario,
 } from '@torres/shared';
 import { PackageIcon, XIcon } from 'lucide-react';
-import { useState } from 'react';
-import { Controller, useFieldArray, useFormContext } from 'react-hook-form';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { EntitySelect } from '@/components/shared/EntitySelect';
 import { FormAcoes } from '@/components/shared/form/FormAcoes';
 import { FormField } from '@/components/shared/form/FormField';
@@ -32,11 +32,26 @@ function valoresIniciais(protocolo?: Protocolo): ProtocoloFormulario {
     categoria: protocolo?.categoria ?? 'Geral',
     profissionalId: protocolo?.profissionalId ?? null,
     totalSemanas: protocolo?.totalSemanas ?? 1,
+    sessoes: protocolo?.sessoes ?? 1,
+    valorSessao: protocolo?.valorSessao ?? 0,
     valorTotal: protocolo?.valorTotal ?? 0,
+    ativo: protocolo?.ativo ?? true,
     observacoes: protocolo?.observacoes ?? '',
     itens:
-      protocolo?.itens.map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade })) ?? [],
+      protocolo?.itens.map((i) => ({
+        produtoId: i.produtoId,
+        quantidade: i.quantidade,
+        valorUnitario: i.valorUnitario,
+      })) ?? [],
   };
+}
+
+/** Total sugerido: sessões × valor por sessão, em centavos exatos. */
+function totalSugerido(sessoes: unknown, valorSessao: unknown): number | null {
+  const n = Number(sessoes);
+  const v = Number(valorSessao);
+  if (!Number.isFinite(n) || !Number.isFinite(v) || n < 1 || v <= 0) return null;
+  return Math.round(n * v * 100) / 100;
 }
 
 interface ItensProtocoloProps {
@@ -67,7 +82,7 @@ function ItensProtocolo({ nomes, onNome }: Readonly<ItensProtocoloProps>) {
           if (!id || !item) return;
           onNome(id, item.label);
           if (!fields.some((campo) => campo.produtoId === id)) {
-            append({ produtoId: id, quantidade: 1 });
+            append({ produtoId: id, quantidade: 1, valorUnitario: 0 });
           }
         }}
       />
@@ -77,6 +92,7 @@ function ItensProtocolo({ nomes, onNome }: Readonly<ItensProtocoloProps>) {
             <tr>
               <th className="px-3 py-2 font-medium">Produto/Serviço</th>
               <th className="w-28 px-3 py-2 text-center font-medium">Qtd</th>
+              <th className="w-36 px-3 py-2 text-center font-medium">Valor unit. (R$)</th>
               <th className="w-10" />
             </tr>
           </thead>
@@ -96,6 +112,28 @@ function ItensProtocolo({ nomes, onNome }: Readonly<ItensProtocoloProps>) {
                           min={1}
                           className="h-8 text-center"
                           aria-label={`Quantidade de ${nome}`}
+                          value={field.value ?? ''}
+                          onChange={(evento) =>
+                            field.onChange(
+                              evento.target.value === '' ? null : Number(evento.target.value),
+                            )
+                          }
+                          onBlur={field.onBlur}
+                        />
+                      )}
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <Controller
+                      control={control}
+                      name={`itens.${indice}.valorUnitario`}
+                      render={({ field }) => (
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          className="h-8 text-center"
+                          aria-label={`Valor unitário de ${nome}`}
                           value={field.value ?? ''}
                           onChange={(evento) =>
                             field.onChange(
@@ -144,6 +182,19 @@ export function ModalProtocolo({ protocolo, onFechar }: Readonly<ModalProtocoloP
   const criar = useCriarProtocolo();
   const alterar = useAlterarProtocolo(protocolo?.id ?? '');
   const form = useFormulario(createProtocoloSchema, { defaultValues: valoresIniciais(protocolo) });
+  const [sessoes, valorSessao] = useWatch({
+    control: form.control,
+    name: ['sessoes', 'valorSessao'],
+  });
+  const anterior = useRef({ sessoes, valorSessao });
+  // Sugere o total quando sessões ou valor por sessão mudam; o usuário pode alterar o total depois.
+  useEffect(() => {
+    if (anterior.current.sessoes === sessoes && anterior.current.valorSessao === valorSessao)
+      return;
+    anterior.current = { sessoes, valorSessao };
+    const total = totalSugerido(sessoes, valorSessao);
+    if (total !== null) form.setValue('valorTotal', total, { shouldDirty: true });
+  }, [sessoes, valorSessao, form]);
   const [nomes, setNomes] = useState<Record<string, string>>(() =>
     Object.fromEntries(protocolo?.itens.map((i) => [i.produtoId, i.produtoNome]) ?? []),
   );
@@ -178,7 +229,10 @@ export function ModalProtocolo({ protocolo, onFechar }: Readonly<ModalProtocoloP
           entidade="profissionais"
         />
         <FormField name="totalSemanas" label="Total de Semanas" tipo="numero" />
+        <FormField name="sessoes" label="Sessões" tipo="numero" />
+        <FormField name="valorSessao" label="Valor por Sessão (R$)" tipo="moeda" />
         <FormField name="valorTotal" label="Valor Total do Protocolo (R$)" tipo="moeda" />
+        <FormField name="ativo" label="Ativo" tipo="switch" />
         <div className="col-span-full">
           <ItensProtocolo
             nomes={nomes}

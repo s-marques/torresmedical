@@ -23,8 +23,10 @@ function protocolo(parcial: Partial<Protocolo>): Protocolo {
     profissionalId: PROF_A,
     profissionalNome: 'Dra. Ana Teste',
     totalSemanas: 1,
+    valorSessao: 0,
     valorTotal: 250,
     sessoes: 1,
+    ativo: true,
     observacoes: 'Parcelamento em até 6x',
     itens: [],
     emUso: false,
@@ -44,7 +46,10 @@ const PROTOCOLOS = [
     totalSemanas: 4,
     sessoes: 2,
     observacoes: null,
-    itens: [{ produtoId: PROD_1, produtoNome: 'Glow Face Massage', quantidade: 2 }],
+    itens: [
+      { produtoId: PROD_1, produtoNome: 'Glow Face Massage', quantidade: 2, valorUnitario: 12.5 },
+    ],
+    valorSessao: 302.5,
     emUso: true,
   }),
 ];
@@ -129,7 +134,7 @@ describe('Protocolos (/protocolos)', () => {
     await user.click(screen.getByRole('button', { name: 'Detalhar Método Lipo' }));
     const lipo = card('Método Lipo');
     expect(within(lipo).getByText('Sessões:')).toBeVisible();
-    expect(within(lipo).getByText('Glow Face Massage x2')).toBeVisible();
+    expect(within(lipo).getByText(/Glow Face Massage x2/)).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Detalhar Limpeza de pele' }));
     expect(
@@ -163,6 +168,81 @@ describe('Protocolos (/protocolos)', () => {
     await waitFor(() => {
       const ultima = chamadasPara(fetchMock, API).at(-1)?.[0] ?? '';
       expect(new URL(ultima, 'http://x').searchParams.get('profissionalId')).toBe(PROF_A);
+    });
+  });
+
+  it('filtro Status consulta a API com ativo/inativo', async () => {
+    const fetchMock = api();
+    const { user } = renderTela(fetchMock);
+    await screen.findByText('Método Lipo');
+
+    await user.click(screen.getByRole('combobox', { name: 'Status' }));
+    await user.click(await screen.findByRole('option', { name: 'Inativos' }));
+    await waitFor(() => {
+      const ultima = chamadasPara(fetchMock, API).at(-1)?.[0] ?? '';
+      expect(new URL(ultima, 'http://x').searchParams.get('status')).toBe('inativo');
+    });
+    // A primeira carga (Todos) não envia o filtro.
+    expect(
+      new URL(chamadasPara(fetchMock, API)[0]?.[0] ?? '', 'http://x').searchParams.has('status'),
+    ).toBe(false);
+  });
+
+  it('card mostra o selo Inativo, o valor por sessão e o valor unitário do item', async () => {
+    const { user } = renderTela(
+      api({
+        rotas: {
+          [API]: () => pagina([protocolo({ ativo: false }), PROTOCOLOS[1] as Protocolo]),
+        },
+      }),
+    );
+    await screen.findByText('Método Lipo');
+
+    expect(within(card('Limpeza de pele')).getByText('Inativo')).toBeVisible();
+    expect(within(card('Método Lipo')).queryByText('Inativo')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Detalhar Método Lipo' }));
+    const lipo = card('Método Lipo');
+    expect(within(lipo).getByText('Valor por sessão:')).toBeVisible();
+    expect(within(lipo).getByText(/Glow Face Massage x2/)).toHaveTextContent(/12,50/);
+  });
+
+  it('Novo Protocolo sugere o total (sessões × valor por sessão), que continua editável', async () => {
+    let corpo: Record<string, unknown> = {};
+    const { user } = renderTela(
+      api({
+        rotas: {
+          [API]: (init) => {
+            if (ehLeitura(init)) return pagina(PROTOCOLOS);
+            corpo = corpoDe(init);
+            return json(protocolo({ nome: 'Novo' }), 201);
+          },
+        },
+      }),
+    );
+    await screen.findByText('Método Lipo');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Protocolo' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Protocolo' });
+    await user.type(within(modal).getByLabelText(/Nome/), 'Lipo Flow');
+    await user.clear(within(modal).getByLabelText('Sessões'));
+    await user.type(within(modal).getByLabelText('Sessões'), '4');
+    await user.clear(within(modal).getByLabelText(/Valor por Sessão/));
+    await user.type(within(modal).getByLabelText(/Valor por Sessão/), '30250');
+    await waitFor(() =>
+      expect(within(modal).getByLabelText(/Valor Total do Protocolo/)).toHaveDisplayValue(
+        /1.210,00/,
+      ),
+    );
+    await user.click(within(modal).getByRole('switch', { name: 'Ativo' }));
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({
+      nome: 'Lipo Flow',
+      sessoes: 4,
+      valorSessao: 302.5,
+      valorTotal: 1210,
+      ativo: false,
     });
   });
 
@@ -223,9 +303,12 @@ describe('Protocolos (/protocolos)', () => {
       categoria: 'Geral',
       profissionalId: null,
       totalSemanas: 1,
+      sessoes: 1,
+      valorSessao: 0,
       valorTotal: 0,
+      ativo: true,
       observacoes: null,
-      itens: [{ produtoId: PROD_1, quantidade: 3 }],
+      itens: [{ produtoId: PROD_1, quantidade: 3, valorUnitario: 0 }],
     });
   });
 
@@ -285,8 +368,11 @@ describe('Protocolos (/protocolos)', () => {
     expect(corpo).toMatchObject({
       nome: 'Método Lipo 2',
       totalSemanas: 4,
+      sessoes: 2,
+      valorSessao: 302.5,
       valorTotal: 1210,
-      itens: [{ produtoId: PROD_1, quantidade: 2 }],
+      ativo: true,
+      itens: [{ produtoId: PROD_1, quantidade: 2, valorUnitario: 12.5 }],
     });
   });
 

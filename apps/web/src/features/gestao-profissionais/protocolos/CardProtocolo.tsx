@@ -33,6 +33,7 @@ export function CardProtocolo({
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-medium">{nome}</h3>
             <Badge variant="destructive">{PROTOCOLO_TIPO_ROTULOS[protocolo.tipo]}</Badge>
+            {!protocolo.ativo && <Badge variant="outline">Inativo</Badge>}
             {protocolo.itens.length > 0 && (
               <Badge variant="secondary">
                 <PackageIcon aria-hidden />
@@ -123,6 +124,12 @@ export function CardProtocolo({
               <dt>Sessões:</dt>
               <dd>{protocolo.sessoes}</dd>
             </div>
+            {protocolo.valorSessao > 0 && (
+              <div className="flex gap-1">
+                <dt>Valor por sessão:</dt>
+                <dd>{formatarMoeda(protocolo.valorSessao)}</dd>
+              </div>
+            )}
             {temValor && (
               <div className="flex gap-1">
                 <dt>Valor total:</dt>
@@ -145,6 +152,7 @@ export function CardProtocolo({
                 {protocolo.itens.map((item) => (
                   <li key={item.produtoId} className="rounded bg-background px-2 py-1">
                     {item.produtoNome} x{item.quantidade}
+                    {item.valorUnitario > 0 && ` (${formatarMoeda(item.valorUnitario)})`}
                   </li>
                 ))}
               </ul>

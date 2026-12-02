@@ -37,6 +37,13 @@ const BREADCRUMB = [
 
 const DEBOUNCE_BUSCA_MS = 300;
 const TODAS = '__todas__';
+const STATUS_OPCOES = [
+  { valor: TODAS, rotulo: 'Todos' },
+  { valor: 'ativo', rotulo: 'Ativos' },
+  { valor: 'inativo', rotulo: 'Inativos' },
+] as const;
+
+type StatusFiltro = 'ativo' | 'inativo' | null;
 
 const ABAS = [
   { id: 'protocolos', rotulo: 'Protocolos', novo: 'Novo Protocolo' },
@@ -62,6 +69,8 @@ interface FiltrosProps {
   onCategoria: (valor: string | null) => void;
   profissionalId: string | null;
   onProfissional: (valor: string | null) => void;
+  status: StatusFiltro;
+  onStatus: (valor: StatusFiltro) => void;
 }
 
 function Filtros({
@@ -71,6 +80,8 @@ function Filtros({
   onCategoria,
   profissionalId,
   onProfissional,
+  status,
+  onStatus,
 }: Readonly<FiltrosProps>) {
   const categorias = useCategoriasProtocolo();
   return (
@@ -121,6 +132,24 @@ function Filtros({
           className="w-64"
         />
       </div>
+      <div className="grid gap-1.5">
+        <Label id="rotulo-status-protocolo">Status</Label>
+        <Select
+          value={status ?? TODAS}
+          onValueChange={(valor) => onStatus(valor === TODAS ? null : (valor as StatusFiltro))}
+        >
+          <SelectTrigger className="w-36" aria-labelledby="rotulo-status-protocolo">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUS_OPCOES.map(({ valor, rotulo }) => (
+              <SelectItem key={valor} value={valor}>
+                {rotulo}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   );
 }
@@ -129,6 +158,7 @@ interface AbaProtocolosProps {
   search: string;
   categoria: string | null;
   profissionalId: string | null;
+  status: StatusFiltro;
   pagina: number;
   onPagina: (pagina: number) => void;
 }
@@ -137,12 +167,13 @@ function AbaProtocolos({
   search,
   categoria,
   profissionalId,
+  status,
   pagina,
   onPagina,
 }: Readonly<AbaProtocolosProps>) {
   const [editando, setEditando] = useState<Protocolo | null>(null);
   const [excluindo, setExcluindo] = useState<Protocolo | null>(null);
-  const protocolos = useProtocolos({ search, categoria, profissionalId, page: pagina });
+  const protocolos = useProtocolos({ search, categoria, profissionalId, status, page: pagina });
   const duplicar = useDuplicarProtocolo();
   const excluir = useExcluirProtocolo();
   const dados = protocolos.data;
@@ -241,6 +272,7 @@ export default function ProtocolosPage() {
   const [busca, setBusca] = useState('');
   const [categoria, setCategoria] = useState<string | null>(null);
   const [profissionalId, setProfissionalId] = useState<string | null>(null);
+  const [status, setStatus] = useState<StatusFiltro>(null);
   const [pagina, setPagina] = useState(1);
   const [criando, setCriando] = useState(false);
   const search = useDebounce(busca.trim(), DEBOUNCE_BUSCA_MS);
@@ -313,6 +345,11 @@ export default function ProtocolosPage() {
               setProfissionalId(valor);
               setPagina(1);
             }}
+            status={status}
+            onStatus={(valor) => {
+              setStatus(valor);
+              setPagina(1);
+            }}
           />
         )}
         {aba === 'protocolos' && (
@@ -320,6 +357,7 @@ export default function ProtocolosPage() {
             search={search}
             categoria={categoria}
             profissionalId={profissionalId}
+            status={status}
             pagina={pagina}
             onPagina={setPagina}
           />
