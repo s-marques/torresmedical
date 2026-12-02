@@ -5,11 +5,14 @@ import {
   type Atendimento,
   type AtendimentoAnexo,
   type AtendimentoDocumento,
+  type Evolucao,
+  type Receita,
   type AtendimentoVersao,
   type PacienteResumoProntuario,
   type Prontuario,
 } from '@torres/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { formatarDataHora } from '@/lib/formatar';
 import { aplicarIdioma } from '@/lib/i18n';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
@@ -99,6 +102,27 @@ const DOCUMENTO: AtendimentoDocumento = {
   createdAt: '2026-11-20T10:00:00.000Z',
 };
 
+const EVOLUCAO: Evolucao = {
+  id: '00000000-0000-4000-8000-0000000000a3',
+  atendimentoId: ID_ATENDIMENTO,
+  tipo: 'EVOLUCAO',
+  texto: 'Paciente evoluiu bem.\nManter conduta.',
+  profissionalNome: 'Dra. Ana Teste',
+  createdAt: '2026-06-24T12:11:21.946Z',
+};
+
+const RECEITA: Receita = {
+  id: '00000000-0000-4000-8000-0000000000a2',
+  atendimentoId: ID_ATENDIMENTO,
+  tipo: 'PRESCRICAO',
+  controlada: false,
+  validadeDias: 30,
+  texto: 'Zinco 30 mg, 1x ao dia',
+  observacoes: null,
+  profissionalNome: 'Dra. Ana Teste',
+  createdAt: '2026-06-24T12:15:45.055Z',
+};
+
 const SNAPSHOT = {
   tipo: 'CONSULTA',
   queixa: 'Dor de cabeça',
@@ -161,6 +185,8 @@ function api(registro: Atendimento, rotas: Rotas = {}, idioma?: 'en') {
       [`${BASE}/anexos`]: () => json({ data: [ANEXO] }),
       [`${BASE}/documentos`]: () => json({ data: [DOCUMENTO] }),
       [`${BASE}/versoes`]: () => json({ data: VERSOES }),
+      [`${BASE}/evolucoes`]: () => json({ data: [EVOLUCAO] }),
+      [`${BASE}/receitas`]: () => json({ data: [RECEITA] }),
       ...rotas,
     },
   });
@@ -361,6 +387,43 @@ describe('Atendimento: exames, anexos, documentos, assinatura e versões (#151)'
     await waitFor(() => expect(corpo).toMatchObject({ queixa: 'Nova queixa', conduta: 'Repouso' }));
   });
 
+  it('migrado do legado: mostra evoluções e receitas com a data e o profissional originais (#290)', async () => {
+    const migrado = atendimento({ status: 'FINALIZADO', createdAt: '2026-07-08T11:00:00.000Z' });
+    const { dialogo } = await abrirDetalhe(api(migrado));
+
+    const evolucoes = await within(dialogo).findByRole('region', { name: 'Evoluções' });
+    expect(within(evolucoes).getByText(/Paciente evoluiu bem\./)).toBeVisible();
+    expect(within(evolucoes).getByText('Evolução/Anotação')).toBeVisible();
+    expect(within(evolucoes).getByText(formatarDataHora(EVOLUCAO.createdAt))).toBeVisible();
+    expect(within(evolucoes).getByText('Dra. Ana Teste')).toBeVisible();
+
+    const receitas = await within(dialogo).findByRole('region', { name: 'Receitas' });
+    expect(within(receitas).getByText('Zinco 30 mg, 1x ao dia')).toBeVisible();
+    expect(within(receitas).getByText('Simples')).toBeVisible();
+    expect(within(receitas).getByText('Validade: 30 dias')).toBeVisible();
+    expect(within(receitas).getByText(formatarDataHora(RECEITA.createdAt))).toBeVisible();
+    // Somente leitura: sem botão de criar evolução ou receita.
+    expect(within(evolucoes).queryByRole('button')).toBeNull();
+    expect(within(receitas).queryByRole('button')).toBeNull();
+  });
+
+  it('atendimento assinado também lista evoluções e receitas', async () => {
+    const { dialogo } = await abrirDetalhe(api(ASSINADO));
+    expect(await within(dialogo).findByText(/Paciente evoluiu bem\./)).toBeVisible();
+    expect(await within(dialogo).findByText('Zinco 30 mg, 1x ao dia')).toBeVisible();
+  });
+
+  it('sem evolução nem receita: mostra o estado vazio', async () => {
+    const { dialogo } = await abrirDetalhe(
+      api(atendimento(), {
+        [`${BASE}/evolucoes`]: () => json({ data: [] }),
+        [`${BASE}/receitas`]: () => json({ data: [] }),
+      }),
+    );
+    expect(await within(dialogo).findByText('Nenhuma evolução registrada.')).toBeVisible();
+    expect(await within(dialogo).findByText('Nenhuma receita registrada.')).toBeVisible();
+  });
+
   it('em inglês, os textos do detalhe são traduzidos', async () => {
     const user = userEvent.setup();
     renderApp('/prontuarios', api(ASSINADO, {}, 'en'));
@@ -374,5 +437,8 @@ describe('Atendimento: exames, anexos, documentos, assinatura e versões (#151)'
     expect(await within(dialogo).findByText('Exams and attachments')).toBeVisible();
     expect(within(dialogo).getByText('Issued documents')).toBeVisible();
     expect(await within(dialogo).findByText('Version 2: Addendum')).toBeVisible();
+    expect(await within(dialogo).findByText('Progress notes')).toBeVisible();
+    expect(await within(dialogo).findByText('Prescriptions')).toBeVisible();
+    expect(await within(dialogo).findByText('Valid for 30 days')).toBeVisible();
   });
 });
