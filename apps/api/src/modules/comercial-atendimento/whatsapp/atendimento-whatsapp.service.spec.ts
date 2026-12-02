@@ -44,6 +44,8 @@ function conversa(parcial: Record<string, unknown> = {}) {
     },
     canal: { id: 'n1', nome: 'Recepção' },
     tags: [],
+    anuncios: [],
+    _count: { anuncios: 0 },
     ...parcial,
   };
 }
@@ -126,6 +128,16 @@ describe('AtendimentoWhatsappService', () => {
           anuncioOrigem: 'Facebook',
           anuncioTitulo: 'Título',
           anuncioUrl: 'https://example.com',
+          anuncios: [
+            {
+              anuncioId: '120250455763930738',
+              corpo: 'Texto',
+              midiaUrl: '',
+              fonteConversao: 'FB_Ads',
+              cliqueEm: DATA,
+            },
+          ],
+          _count: { anuncios: 2 },
           tags: [
             { tag: { id: 't2', nome: 'Beta', cor: '#000000', deletedAt: null } },
             { tag: { id: 't1', nome: 'Alfa', cor: '#111111', deletedAt: null } },
@@ -151,6 +163,12 @@ describe('AtendimentoWhatsappService', () => {
         origem: 'Facebook',
         titulo: 'Título',
         url: 'https://example.com',
+        anuncioId: '120250455763930738',
+        corpo: 'Texto',
+        midiaUrl: null,
+        conversionSource: 'FB_Ads',
+        cliqueEm: DATA,
+        cliques: 2,
       });
       expect(detalhe.tags.map((t) => t.nome)).toEqual(['Alfa', 'Beta']);
     });

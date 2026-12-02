@@ -561,6 +561,12 @@ describe('Painel da conversa (/atendimento)', () => {
               origem: 'Facebook',
               titulo: 'Anúncio de teste',
               url: 'https://example.com/a',
+              anuncioId: null,
+              corpo: null,
+              midiaUrl: null,
+              conversionSource: null,
+              cliqueEm: null,
+              cliques: 1,
             },
           },
         }),
@@ -578,7 +584,19 @@ describe('Painel da conversa (/atendimento)', () => {
     it('link que não é http(s) não vira ligação', async () => {
       await abrir(
         api({
-          conversa: { anuncio: { origem: 'Instagram', titulo: null, url: 'javascript:alert(1)' } },
+          conversa: {
+            anuncio: {
+              origem: 'Instagram',
+              titulo: null,
+              url: 'javascript:alert(1)',
+              anuncioId: null,
+              corpo: null,
+              midiaUrl: null,
+              conversionSource: null,
+              cliqueEm: null,
+              cliques: 1,
+            },
+          },
         }),
       );
 

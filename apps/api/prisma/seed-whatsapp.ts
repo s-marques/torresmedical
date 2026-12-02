@@ -19,6 +19,7 @@ export interface SeedWhatsapp {
   conversasWhatsapp: ComId<Prisma.ConversaWhatsappUncheckedCreateInput>[];
   mensagensWhatsapp: ComId<Prisma.MensagemWhatsappUncheckedCreateInput>[];
   tagsAtendimento: ComId<Prisma.TagAtendimentoUncheckedCreateInput>[];
+  anunciosOrigemWhatsapp: ComId<Prisma.AnuncioOrigemWhatsappUncheckedCreateInput>[];
 }
 
 const CANAIS = ['Recepção', 'Gerência', 'Consultório 1', 'Consultório 2'];
@@ -79,6 +80,7 @@ export function buildSeedWhatsapp(
   });
 
   const mensagensWhatsapp: SeedWhatsapp['mensagensWhatsapp'] = [];
+  const anunciosOrigemWhatsapp: SeedWhatsapp['anunciosOrigemWhatsapp'] = [];
   const conversasWhatsapp = contatosWhatsapp.map((contato, i) => {
     const id = faker.string.uuid();
     const status = STATUS[i % STATUS.length] ?? 'AGUARDANDO';
@@ -125,6 +127,27 @@ export function buildSeedWhatsapp(
       }
     }
     const comAnuncio = i % 4 === 0;
+    if (comAnuncio) {
+      // Dois anúncios fictícios; a primeira conversa tem 2 cliques, como no legado.
+      const anuncio = i % 8 === 0 ? 0 : 1;
+      const cliques = i === 0 ? 2 : 1;
+      for (let c = 0; c < cliques; c++) {
+        anunciosOrigemWhatsapp.push({
+          id: faker.string.uuid(),
+          conversaId: id,
+          idExternoMensagem: `seed-anuncio-${i}-${c}`,
+          origemApp: anuncio === 0 ? 'facebook' : 'instagram',
+          tipo: 'ad',
+          anuncioId: `1202500000000000${anuncio}`,
+          url: 'https://example.com/anuncio',
+          titulo: 'Anúncio de consultórios (fictício)',
+          corpo: 'Texto do anúncio (fictício).',
+          ctwaClid: `seed-ctwa-${i}-${c}`,
+          fonteConversao: 'FB_Ads',
+          cliqueEm: new Date(ultima.getTime() - c * 60 * 60 * 1000),
+        });
+      }
+    }
     return {
       id,
       contatoId: contato.id,
@@ -145,6 +168,7 @@ export function buildSeedWhatsapp(
     conversasWhatsapp,
     mensagensWhatsapp,
     tagsAtendimento,
+    anunciosOrigemWhatsapp,
   };
 }
 
@@ -166,6 +190,7 @@ export async function applySeedWhatsapp(
   await upsertPorId(dados.contatosWhatsapp, (a) => tx.contatoWhatsapp.upsert(a));
   await upsertPorId(dados.conversasWhatsapp, (a) => tx.conversaWhatsapp.upsert(a));
   await upsertPorId(dados.mensagensWhatsapp, (a) => tx.mensagemWhatsapp.upsert(a));
+  await upsertPorId(dados.anunciosOrigemWhatsapp, (a) => tx.anuncioOrigemWhatsapp.upsert(a));
   // Uma tag em cada 3 conversas, para a busca por tag do modal "Buscar Conversas".
   await tx.conversaTag.createMany({
     data: dados.conversasWhatsapp
