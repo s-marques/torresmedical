@@ -34,6 +34,8 @@ const campos = {
   permiteProcedimento: z.boolean({ error: 'Valor inválido' }),
   permitePacote: z.boolean({ error: 'Valor inválido' }),
   soroterapia: z.boolean({ error: 'Valor inválido' }),
+  /** A IA de primeiro atendimento pode oferecer este tipo ao paciente (issue #175). */
+  agendavelIa: z.boolean({ error: 'Valor inválido' }),
 };
 
 /** `POST /api/configuracoes-gestao/tipos-agendamento`. Valores padrão do modal "Novo Tipo". */
@@ -44,6 +46,7 @@ export const createTipoAgendamentoSchema = z.strictObject({
   permiteProcedimento: campos.permiteProcedimento.default(false),
   permitePacote: campos.permitePacote.default(false),
   soroterapia: campos.soroterapia.default(false),
+  agendavelIa: campos.agendavelIa.default(false),
 });
 
 export type CreateTipoAgendamentoInput = z.infer<typeof createTipoAgendamentoSchema>;
@@ -58,6 +61,7 @@ export const updateTipoAgendamentoSchema = z
     permiteProcedimento: campos.permiteProcedimento.optional(),
     permitePacote: campos.permitePacote.optional(),
     soroterapia: campos.soroterapia.optional(),
+    agendavelIa: campos.agendavelIa.optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     error: 'Informe ao menos um campo para alterar',
@@ -84,6 +88,7 @@ export const tipoAgendamentoSchema = z.object({
   permiteProcedimento: z.boolean(),
   permitePacote: z.boolean(),
   soroterapia: z.boolean(),
+  agendavelIa: z.boolean(),
   ativo: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

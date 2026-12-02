@@ -64,6 +64,14 @@ export const AGENDAMENTO_CONFIRMACAO_ROTULOS: Record<AgendamentoConfirmacao, str
 };
 
 /**
+ * De onde veio o agendamento (issue #175): a recepção (tela Agenda e demais telas) ou a IA de
+ * primeiro atendimento no WhatsApp. O selo "IA/WhatsApp" aparece na Agenda e na Recepção.
+ */
+export const AGENDAMENTO_ORIGENS = ['RECEPCAO', 'IA_WHATSAPP'] as const;
+export const agendamentoOrigemSchema = z.enum(AGENDAMENTO_ORIGENS);
+export type AgendamentoOrigem = z.infer<typeof agendamentoOrigemSchema>;
+
+/**
  * Mapa de status do legado (`agendamentos.status`) para o novo, usado pela migração (#178).
  * `realizado` vira `ATENDIDO` (decisão do dev na #287).
  */
@@ -243,6 +251,76 @@ export const salaSugeridaSchema = z.object({
 
 export type SalaSugerida = z.infer<typeof salaSugeridaSchema>;
 
+/** Faixa do dia pedida pelo paciente: manhã (antes das 12h), tarde (12h–18h) e noite (18h em diante). */
+export const PERIODOS_DO_DIA = ['MANHA', 'TARDE', 'NOITE'] as const;
+export const periodoDoDiaSchema = z.enum(PERIODOS_DO_DIA, { error: 'Período inválido' });
+export type PeriodoDoDia = z.infer<typeof periodoDoDiaSchema>;
+
+/** Quantos dias à frente a busca de horários livres olha, no máximo. */
+export const HORARIOS_LIVRES_DIAS_MAX = 31;
+export const HORARIOS_LIVRES_LIMITE_MAX = 50;
+
+/**
+ * `GET /api/comercial-atendimento/agendamentos/horarios-livres` (issue #175): horários em que o
+ * profissional atende e a sala do contrato dele está livre, com a duração do tipo (ou a informada).
+ */
+export const horariosLivresQuerySchema = z
+  .strictObject({
+    profissionalId: z.uuid({ error: 'Profissional inválido' }),
+    tipoAgendamentoId: z.uuid({ error: 'Tipo de agendamento inválido' }).optional(),
+    duracaoMinutos: z.coerce
+      .number({ error: 'Duração inválida' })
+      .int({ error: 'Duração inválida' })
+      .min(1, { error: 'Duração inválida' })
+      .max(AGENDAMENTO_DURACAO_MAX, { error: 'Duração inválida' })
+      .optional(),
+    de: z.iso.date({ error: erroObrigatorio('Data inicial', 'f') }),
+    ate: z.iso.date({ error: 'Data final inválida' }).optional(),
+    periodo: periodoDoDiaSchema.optional(),
+    limite: z.coerce
+      .number({ error: 'Limite inválido' })
+      .int({ error: 'Limite inválido' })
+      .min(1, { error: 'Limite inválido' })
+      .max(HORARIOS_LIVRES_LIMITE_MAX, { error: 'Limite inválido' })
+      .default(10),
+  })
+  .superRefine((q, ctx) => {
+    if (!q.ate) return;
+    const dias = (Date.parse(q.ate) - Date.parse(q.de)) / 86_400_000;
+    if (dias < 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ate'],
+        message: 'A data final deve ser igual ou posterior à inicial',
+      });
+    } else if (dias >= HORARIOS_LIVRES_DIAS_MAX) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ate'],
+        message: `O período deve ter no máximo ${HORARIOS_LIVRES_DIAS_MAX} dias`,
+      });
+    }
+  });
+
+export type HorariosLivresQuery = z.infer<typeof horariosLivresQuerySchema>;
+
+export const horarioLivreSchema = z.object({
+  /** Dia (`AAAA-MM-DD`) e hora (`HH:MM`) no fuso da clínica. */
+  data: z.iso.date(),
+  hora: z.string(),
+  /** Instante de início (ISO 8601, UTC). */
+  inicio: z.iso.datetime(),
+  duracaoMinutos: z.number().int(),
+  salaId: z.uuid(),
+  salaNome: z.string(),
+});
+
+export type HorarioLivre = z.infer<typeof horarioLivreSchema>;
+
+export const horariosLivresSchema = z.object({ data: z.array(horarioLivreSchema) });
+
+export type HorariosLivres = z.infer<typeof horariosLivresSchema>;
+
 /** `GET /api/comercial-atendimento/agendamentos`: intervalo do calendário (inclusive) e profissional. */
 export const listAgendamentosQuerySchema = z
   .strictObject({
@@ -301,6 +379,7 @@ export const agendamentoSchema = z.object({
   recorrenciaId: z.uuid().nullable(),
   pacoteId: z.uuid().nullable(),
   pacoteNome: z.string().nullable(),
+  origem: agendamentoOrigemSchema,
 });
 
 export type Agendamento = z.infer<typeof agendamentoSchema>;

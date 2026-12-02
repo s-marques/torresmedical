@@ -1519,6 +1519,8 @@ model TipoAgendamento {
   permitePacote       Boolean   @default(false) @map("permite_pacote")
   /// Soroterapia tem agenda separada.
   soroterapia         Boolean   @default(false)
+  /// A IA de primeiro atendimento pode oferecer este tipo ao paciente (issue #175).
+  agendavelIa         Boolean   @default(false) @map("agendavel_ia")
   ativo               Boolean   @default(true)
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -1680,6 +1682,7 @@ model ConversaWhatsapp {
   mensagens     MensagemWhatsapp[]
   tags          ConversaTag[]
   decisoesIa    DecisaoIaWhatsapp[]
+  propostasIa   PropostaAgendaIa[]
   negocios      Negocio[]
   anuncios      AnuncioOrigemWhatsapp[]
 
@@ -1812,6 +1815,10 @@ enum DecisaoIa {
   RESPONDEU
   TRANSFERIU
   RISCO
+  OFERECEU_HORARIO
+  AGENDOU
+  REAGENDOU
+  CANCELOU
 
   @@map("decisao_ia")
 }
@@ -1824,6 +1831,9 @@ enum MotivoTransferenciaIa {
   RESPOSTA_INVALIDA
   NUMERO_EM_BYPASS
   RISCO_CLINICO
+  PACIENTE_NAO_IDENTIFICADO
+  SEM_HORARIO_DISPONIVEL
+  AGENDAMENTO_NAO_ENCONTRADO
 
   @@map("motivo_transferencia_ia")
 }
@@ -1843,6 +1853,8 @@ model DecisaoIaWhatsapp {
   servico              String?
   /// Negócio criado quando a intenção é lead de profissional.
   negocioId            String?                @map("negocio_id") @db.Uuid
+  /// Agendamento criado, remarcado ou cancelado pela agenda automática (#175).
+  agendamentoId        String?                @map("agendamento_id") @db.Uuid
   createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
 
   conversa ConversaWhatsapp @relation(fields: [conversaId], references: [id], onDelete: Cascade)
@@ -1851,6 +1863,60 @@ model DecisaoIaWhatsapp {
   @@index([conversaId, createdAt])
   @@index([decisao, createdAt])
   @@map("decisoes_ia_whatsapp")
+}
+
+/// Dono: comercial-atendimento. O que a agenda automática da IA propõe numa conversa (#175).
+enum PropostaAgendaIaAcao {
+  AGENDAR
+  REMARCAR
+  CANCELAR
+
+  @@map("proposta_agenda_ia_acao")
+}
+
+enum PropostaAgendaIaStatus {
+  /// Aguardando o "sim" da pessoa. Em AGENDAR/REMARCAR, reserva o horário até `expiraEm`.
+  OFERECIDA
+  /// A pessoa aceitou e o agendamento foi gravado.
+  CONFIRMADA
+  /// A pessoa recusou, ou o horário foi ocupado antes da confirmação.
+  LIBERADA
+
+  @@map("proposta_agenda_ia_status")
+}
+
+/// Dono: comercial-atendimento. Horário oferecido pela IA no WhatsApp, reservado por alguns minutos
+/// para não ser oferecido a outra conversa (#175), ou o cancelamento à espera da confirmação.
+/// A reserva vale só entre conversas da IA: a recepção continua podendo agendar no horário.
+model PropostaAgendaIa {
+  id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversaId        String                 @map("conversa_id") @db.Uuid
+  acao              PropostaAgendaIaAcao
+  status            PropostaAgendaIaStatus @default(OFERECIDA)
+  pacienteId        String                 @map("paciente_id") @db.Uuid
+  /// Agendamento remarcado/cancelado, ou o criado depois da confirmação.
+  agendamentoId     String?                @map("agendamento_id") @db.Uuid
+  /// Profissional, sala e tipo (módulos donos, sem FK). Nulos no cancelamento.
+  profissionalId    String?                @map("profissional_id") @db.Uuid
+  salaId            String?                @map("sala_id") @db.Uuid
+  tipoAgendamentoId String?                @map("tipo_agendamento_id") @db.Uuid
+  /// Intervalo oferecido `[inicio, fim)` (UTC). Nulos no cancelamento.
+  inicio            DateTime?              @db.Timestamptz(3)
+  fim               DateTime?              @db.Timestamptz(3)
+  /// Faixa do dia pedida (`PeriodoDoDia`), para buscar o próximo horário se a pessoa recusar.
+  periodo           String?
+  expiraEm          DateTime               @map("expira_em") @db.Timestamptz(3)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  conversa    ConversaWhatsapp @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+  agendamento Agendamento?     @relation(fields: [agendamentoId], references: [id], onDelete: SetNull)
+
+  @@index([conversaId, createdAt])
+  @@index([status, expiraEm])
+  @@index([salaId, inicio])
+  @@index([profissionalId, inicio])
+  @@map("propostas_agenda_ia")
 }
 
 /// Dono: comercial-atendimento. Etiqueta das conversas (modal "Gerenciar Tags").
@@ -1934,6 +2000,14 @@ enum AgendamentoStatus {
 
 /// Confirmação da presença, separada do `status` (issue #287). Vem do legado (`confirmado`) e
 /// preserva "confirmou, mas faltou". Preenchida pelo fluxo de Confirmações e pela migração.
+/// Dono: comercial-atendimento. Origem do agendamento (issue #175).
+enum AgendamentoOrigem {
+  RECEPCAO
+  IA_WHATSAPP
+
+  @@map("agendamento_origem")
+}
+
 enum AgendamentoConfirmacao {
   PENDENTE
   CONFIRMADO
@@ -1982,6 +2056,8 @@ model Agendamento {
   chegadaEm                DateTime?              @map("chegada_em") @db.Timestamptz(3)
   entradaEm                DateTime?              @map("entrada_em") @db.Timestamptz(3)
   finalizadoEm             DateTime?              @map("finalizado_em") @db.Timestamptz(3)
+  /// Quem agendou: a recepção ou a IA do WhatsApp (issue #175).
+  origem                   AgendamentoOrigem      @default(RECEPCAO)
   createdAt                DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt                DateTime?              @map("deleted_at") @db.Timestamptz(3)
@@ -1998,6 +2074,7 @@ model Agendamento {
   recebimentos           AgendamentoRecebimento[]
   receitasProfissional   ContaReceber[]
   enviosConfirmacao      EnvioConfirmacao[]
+  propostasAgendaIa      PropostaAgendaIa[]
   respostasConfirmacao   RespostaConfirmacao[]
 
   @@index([recorrenciaId])
