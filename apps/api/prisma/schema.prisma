@@ -2005,7 +2005,10 @@ model Protocolo {
   categoria      String        @default("Geral")
   profissionalId String?       @map("profissional_id") @db.Uuid
   totalSemanas   Int           @default(1) @map("total_semanas")
+  sessoes        Int           @default(1)
+  valorSessao    Decimal       @default(0) @map("valor_sessao") @db.Decimal(12, 2)
   valorTotal     Decimal       @default(0) @map("valor_total") @db.Decimal(12, 2)
+  ativo          Boolean       @default(true)
   observacoes    String?
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -2026,6 +2029,10 @@ model ProtocoloItem {
   protocoloId String @map("protocolo_id") @db.Uuid
   produtoId   String @map("produto_id") @db.Uuid
   quantidade  Int    @default(1)
+  /// Preço do item no protocolo (informativo: não compõe o total do protocolo).
+  valorUnitario Decimal @default(0) @map("valor_unitario") @db.Decimal(12, 2)
+  /// Ordem do item na composição (0 = primeiro).
+  posicao       Int     @default(0)
 
   protocolo Protocolo @relation(fields: [protocoloId], references: [id], onDelete: Cascade)
   produto   Produto   @relation(fields: [produtoId], references: [id], onDelete: Restrict)

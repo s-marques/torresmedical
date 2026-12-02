@@ -271,7 +271,7 @@ export class OrcamentosService {
     }
     if (query.tipo === 'protocolo') {
       const r = await this.protocolos.list(
-        listProtocolosQuerySchema.parse({ page, pageSize, search }),
+        listProtocolosQuerySchema.parse({ page, pageSize, search, status: 'ativo' }),
       );
       return {
         ...r,

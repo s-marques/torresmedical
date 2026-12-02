@@ -57,7 +57,13 @@ function SemanasProtocoloMae() {
   const { control, setValue, getValues } = useFormContext<ProtocoloMaeFormulario>();
   const total = useWatch({ control, name: 'totalSemanas' });
   const semanas = useWatch({ control, name: 'semanas' }) ?? [];
-  const protocolos = useProtocolos({ search: '', categoria: null, profissionalId: null, page: 1 });
+  const protocolos = useProtocolos({
+    search: '',
+    categoria: null,
+    profissionalId: null,
+    status: null,
+    page: 1,
+  });
   const quantidade =
     typeof total === 'number' && Number.isInteger(total)
       ? Math.min(Math.max(total, 0), PROTOCOLO_SEMANAS_MAX)

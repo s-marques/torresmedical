@@ -27,12 +27,19 @@ export interface FiltrosProtocolos {
   search: string;
   categoria: string | null;
   profissionalId: string | null;
+  status: 'ativo' | 'inativo' | null;
   page: number;
 }
 
-export function useProtocolos({ search, categoria, profissionalId, page }: FiltrosProtocolos) {
+export function useProtocolos({
+  search,
+  categoria,
+  profissionalId,
+  status,
+  page,
+}: FiltrosProtocolos) {
   return useQuery({
-    queryKey: [...CHAVE, 'lista', { search, categoria, profissionalId, page }],
+    queryKey: [...CHAVE, 'lista', { search, categoria, profissionalId, status, page }],
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) =>
       apiFetch(URL_PROTOCOLOS, {
@@ -43,6 +50,7 @@ export function useProtocolos({ search, categoria, profissionalId, page }: Filtr
           search: search || undefined,
           categoria: categoria ?? undefined,
           profissionalId: profissionalId ?? undefined,
+          status: status ?? undefined,
         },
         schema: protocoloPageSchema,
         signal,

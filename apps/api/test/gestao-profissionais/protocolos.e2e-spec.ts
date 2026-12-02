@@ -38,7 +38,10 @@ describe('Protocolos (e2e)', () => {
 
   const http = () => comUsuario(app, usuario);
 
-  function criarNoBanco(nome: string, extra: { categoria?: string; deletedAt?: Date } = {}) {
+  function criarNoBanco(
+    nome: string,
+    extra: { categoria?: string; deletedAt?: Date; ativo?: boolean; sessoes?: number } = {},
+  ) {
     return prisma.protocolo.create({ data: { nome, profissionalId, ...extra } });
   }
 
@@ -65,6 +68,19 @@ describe('Protocolos (e2e)', () => {
       expect(doProfissional.body.data.map((p: { nome: string }) => p.nome)).toEqual(['Outro']);
     });
 
+    it('filtra por status ativo/inativo e devolve os campos novos', async () => {
+      await criarNoBanco('Ativo A', { sessoes: 4 });
+      await criarNoBanco('Inativo B', { ativo: false });
+
+      const ativos = await http().get(BASE).query({ status: 'ativo' }).expect(200);
+      expect(ativos.body.data.map((p: { nome: string }) => p.nome)).toEqual(['Ativo A']);
+      expect(ativos.body.data[0]).toMatchObject({ sessoes: 4, valorSessao: 0, ativo: true });
+      const inativos = await http().get(BASE).query({ status: 'inativo' }).expect(200);
+      expect(inativos.body.data.map((p: { nome: string }) => p.nome)).toEqual(['Inativo B']);
+      expect((await http().get(BASE).expect(200)).body.meta.total).toBe(2);
+      await http().get(BASE).query({ status: 'outro' }).expect(400);
+    });
+
     it('lista as categorias em uso', async () => {
       await criarNoBanco('A', { categoria: 'Estética' });
       await criarNoBanco('B');
@@ -82,17 +98,26 @@ describe('Protocolos (e2e)', () => {
   });
 
   describe('GET /:id', () => {
-    it('200 com itens e sessões, 404 e 400', async () => {
-      const protocolo = await criarNoBanco('Dia D');
-      await prisma.protocoloItem.create({
-        data: { protocoloId: protocolo.id, produtoId, quantidade: 2 },
+    it('200 com itens (por posição), sessões salvas, 404 e 400', async () => {
+      const protocolo = await criarNoBanco('Dia D', { sessoes: 2 });
+      const segundo = await prisma.produto.create({
+        data: { nome: 'Gaze Teste', tipo: 'PRODUTO' },
+      });
+      await prisma.protocoloItem.createMany({
+        data: [
+          { protocoloId: protocolo.id, produtoId: segundo.id, quantidade: 1, posicao: 0 },
+          { protocoloId: protocolo.id, produtoId, quantidade: 2, posicao: 1, valorUnitario: 12.5 },
+        ],
       });
 
       const ok = await http().get(`${BASE}/${protocolo.id}`).expect(200);
       expect(protocoloSchema.parse(ok.body)).toMatchObject({
         nome: 'Dia D',
         sessoes: 2,
-        itens: [{ produtoId, produtoNome: 'Máscara Teste', quantidade: 2 }],
+        itens: [
+          { produtoId: segundo.id, produtoNome: 'Gaze Teste', quantidade: 1, valorUnitario: 0 },
+          { produtoId, produtoNome: 'Máscara Teste', quantidade: 2, valorUnitario: 12.5 },
+        ],
       });
       await http().get(`${BASE}/${INEXISTENTE}`).expect(404);
       await http().get(`${BASE}/abc`).expect(400);
@@ -111,9 +136,12 @@ describe('Protocolos (e2e)', () => {
         tipo: 'procedimento',
         categoria: 'Geral',
         totalSemanas: 1,
+        sessoes: 1,
+        valorSessao: 0,
         valorTotal: 0,
+        ativo: true,
         profissionalNome: 'Dra. Ana Teste',
-        itens: [{ produtoId, quantidade: 3 }],
+        itens: [{ produtoId, quantidade: 3, valorUnitario: 0 }],
       });
       await expectAudit(prisma, {
         action: 'CREATE',
@@ -123,6 +151,65 @@ describe('Protocolos (e2e)', () => {
         after: { id: res.body.id, nome: 'Limpeza de pele' },
         userId: usuario.id,
       });
+    });
+
+    it('201 grava sessões, valor por sessão, ativo e a posição e o valor dos itens', async () => {
+      const segundo = await prisma.produto.create({
+        data: { nome: 'Gaze Teste', tipo: 'PRODUTO' },
+      });
+      const res = await http()
+        .post(BASE)
+        .send({
+          nome: 'Lipo Flow',
+          sessoes: 4,
+          valorSessao: 302.5,
+          valorTotal: 1210,
+          ativo: false,
+          itens: [
+            { produtoId: segundo.id, quantidade: 4, valorUnitario: 10 },
+            { produtoId, quantidade: 1 },
+          ],
+        })
+        .expect(201);
+
+      expect(res.body).toMatchObject({
+        sessoes: 4,
+        valorSessao: 302.5,
+        valorTotal: 1210,
+        ativo: false,
+      });
+      const itens = await prisma.protocoloItem.findMany({
+        where: { protocoloId: res.body.id },
+        orderBy: { posicao: 'asc' },
+      });
+      expect(itens.map((i) => [i.produtoId, i.posicao, Number(i.valorUnitario)])).toEqual([
+        [segundo.id, 0, 10],
+        [produtoId, 1, 0],
+      ]);
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: 'Protocolo',
+        entityId: res.body.id,
+        before: null,
+        after: { nome: 'Lipo Flow', sessoes: 4, ativo: false },
+        userId: usuario.id,
+      });
+    });
+
+    it('400 para sessões, valor por sessão ou valor do item inválidos, sem auditar', async () => {
+      const res = await http()
+        .post(BASE)
+        .send({
+          nome: 'X',
+          sessoes: 0,
+          valorSessao: -1,
+          itens: [{ produtoId, quantidade: 1, valorUnitario: -2 }],
+        })
+        .expect(400);
+      expect(res.body.details.map((d: { field: string }) => d.field)).toEqual(
+        expect.arrayContaining(['sessoes', 'valorSessao', 'itens.0.valorUnitario']),
+      );
+      await expectNoAudit(prisma, { entity: 'Protocolo' });
     });
 
     it('400: nome é obrigatório e campos extras são recusados, sem auditar', async () => {
@@ -183,15 +270,19 @@ describe('Protocolos (e2e)', () => {
 
   describe('POST /:id/duplicar', () => {
     it('cria "Cópia de", copia os itens e evita nome repetido', async () => {
-      const original = await criarNoBanco('Dia D');
+      const original = await criarNoBanco('Dia D', { sessoes: 4, ativo: false });
+      await prisma.protocolo.update({ where: { id: original.id }, data: { valorSessao: 100 } });
       await prisma.protocoloItem.create({
-        data: { protocoloId: original.id, produtoId, quantidade: 2 },
+        data: { protocoloId: original.id, produtoId, quantidade: 2, valorUnitario: 7.5 },
       });
 
       const primeira = await http().post(`${BASE}/${original.id}/duplicar`).expect(201);
       expect(primeira.body).toMatchObject({
         nome: 'Cópia de Dia D',
-        itens: [{ produtoId, quantidade: 2 }],
+        sessoes: 4,
+        valorSessao: 100,
+        ativo: false,
+        itens: [{ produtoId, quantidade: 2, valorUnitario: 7.5 }],
       });
       const segunda = await http().post(`${BASE}/${original.id}/duplicar`).expect(201);
       expect(segunda.body.nome).toBe('Cópia de Dia D (2)');
@@ -225,6 +316,50 @@ describe('Protocolos (e2e)', () => {
         entityId: protocolo.id,
         before: { nome: 'Limpeza' },
         after: { nome: 'Limpeza 2', totalSemanas: 2 },
+        userId: usuario.id,
+      });
+    });
+
+    it('200 altera sessões, valor por sessão e ativo e reordena os itens', async () => {
+      const protocolo = await criarNoBanco('Lipo');
+      const segundo = await prisma.produto.create({
+        data: { nome: 'Gaze Teste', tipo: 'PRODUTO' },
+      });
+      await prisma.protocoloItem.create({
+        data: { protocoloId: protocolo.id, produtoId, quantidade: 1, posicao: 0 },
+      });
+
+      const res = await http()
+        .patch(`${BASE}/${protocolo.id}`)
+        .send({
+          nome: 'Lipo',
+          sessoes: 16,
+          valorSessao: 65.62,
+          valorTotal: 1050,
+          ativo: false,
+          itens: [
+            { produtoId: segundo.id, quantidade: 1 },
+            { produtoId, quantidade: 1, valorUnitario: 9 },
+          ],
+        })
+        .expect(200);
+
+      expect(res.body).toMatchObject({
+        sessoes: 16,
+        valorSessao: 65.62,
+        valorTotal: 1050,
+        ativo: false,
+      });
+      expect(res.body.itens.map((i: { produtoId: string }) => i.produtoId)).toEqual([
+        segundo.id,
+        produtoId,
+      ]);
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: 'Protocolo',
+        entityId: protocolo.id,
+        before: { sessoes: 1, ativo: true },
+        after: { sessoes: 16, ativo: false },
         userId: usuario.id,
       });
     });

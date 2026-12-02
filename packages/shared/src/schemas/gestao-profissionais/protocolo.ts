@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { listQuerySchema } from '../common/list-query';
+import { ativoStatusSchema, listQuerySchema } from '../common/list-query';
 import { erroObrigatorio, textoObrigatorio } from '../common/obrigatorio';
 import { paginatedResponseSchema } from '../common/pagination';
 
@@ -11,6 +11,7 @@ export const PROTOCOLO_SEMANAS_MAX = 520;
 export const PROTOCOLO_ITENS_MAX = 100;
 export const PROTOCOLO_QUANTIDADE_MAX = 999;
 export const PROTOCOLO_VALOR_MAX = 9_999_999.99;
+export const PROTOCOLO_SESSOES_MAX = 999;
 
 /** Opções do select "Tipo" do modal. Só "Procedimento" aparece nos prints. */
 export const PROTOCOLO_TIPOS = ['procedimento', 'produto'] as const;
@@ -49,6 +50,15 @@ export const totalSemanasSchema = z
   })
   .default(1);
 
+export const sessoesProtocoloSchema = z
+  .number({ error: 'Informe o número de sessões' })
+  .int({ error: 'O número de sessões deve ser um inteiro' })
+  .min(1, { error: 'O número de sessões deve ser de pelo menos 1' })
+  .max(PROTOCOLO_SESSOES_MAX, {
+    error: `O número de sessões deve ser de no máximo ${PROTOCOLO_SESSOES_MAX}`,
+  })
+  .default(1);
+
 export const textoLongoProtocoloSchema = (rotulo: string) =>
   z
     .string({ error: `${rotulo} inválida` })
@@ -69,6 +79,8 @@ export const protocoloItemInputSchema = z.strictObject({
     .max(PROTOCOLO_QUANTIDADE_MAX, {
       error: `A quantidade deve ser de no máximo ${PROTOCOLO_QUANTIDADE_MAX}`,
     }),
+  /** Preço do item no protocolo (informativo: não compõe o total do protocolo). */
+  valorUnitario: valorProtocoloSchema,
 });
 export type ProtocoloItemInput = z.infer<typeof protocoloItemInputSchema>;
 
@@ -86,7 +98,10 @@ export const protocoloInputSchema = z.strictObject({
     .nullish()
     .transform((valor) => valor ?? null),
   totalSemanas: totalSemanasSchema,
+  sessoes: sessoesProtocoloSchema,
+  valorSessao: valorProtocoloSchema,
   valorTotal: valorProtocoloSchema,
+  ativo: z.boolean({ error: 'Informe se o protocolo fica ativo' }).default(true),
   observacoes: textoLongoProtocoloSchema('Observação'),
   itens: z
     .array(protocoloItemInputSchema)
@@ -117,6 +132,7 @@ export const listProtocolosQuerySchema = listQuerySchema({
       .optional()
       .transform((valor) => valor || undefined),
     profissionalId: z.uuid({ error: 'Profissional inválido' }).optional(),
+    status: ativoStatusSchema.optional(),
   },
 });
 export type ListProtocolosQuery = z.infer<typeof listProtocolosQuerySchema>;
@@ -125,6 +141,7 @@ export const protocoloItemSchema = z.object({
   produtoId: z.uuid(),
   produtoNome: z.string(),
   quantidade: z.number().int(),
+  valorUnitario: z.number(),
 });
 export type ProtocoloItem = z.infer<typeof protocoloItemSchema>;
 
@@ -136,9 +153,10 @@ export const protocoloSchema = z.object({
   profissionalId: z.uuid().nullable(),
   profissionalNome: z.string().nullable(),
   totalSemanas: z.number().int(),
-  valorTotal: z.number(),
-  /** Soma das quantidades dos itens, no mínimo 1 (detalhe "Sessões"). */
   sessoes: z.number().int(),
+  valorSessao: z.number(),
+  valorTotal: z.number(),
+  ativo: z.boolean(),
   observacoes: z.string().nullable(),
   itens: z.array(protocoloItemSchema),
   /** Usado em semana de protocolo mãe: não pode ser excluído. */
@@ -158,12 +176,4 @@ export type ProtocoloCategorias = z.infer<typeof protocoloCategoriasSchema>;
 /** Valor por semana exibido no card: valor total ÷ semanas. */
 export function valorPorSemana(valorTotal: number, totalSemanas: number): number {
   return Math.round((valorTotal / Math.max(totalSemanas, 1)) * 100) / 100;
-}
-
-/** "Sessões" do detalhe: soma das quantidades dos itens, no mínimo 1. */
-export function sessoesDoProtocolo(itens: readonly { quantidade: number }[]): number {
-  return Math.max(
-    1,
-    itens.reduce((soma, item) => soma + item.quantidade, 0),
-  );
 }
