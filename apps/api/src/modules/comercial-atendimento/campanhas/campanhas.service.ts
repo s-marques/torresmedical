@@ -169,7 +169,9 @@ export class CampanhasService {
       }),
       tx.mensagemAutomatica.count({ where: NAO_EXCLUIDAS }),
       tx.mensagemAutomatica.count({ where: { ...NAO_EXCLUIDAS, ativa: true } }),
-      tx.envioCampanha.count({ where: { ...daAutomacao, status: 'ENFILEIRADO' } }),
+      tx.envioCampanha.count({
+        where: { ...daAutomacao, status: { in: ['ENFILEIRADO', 'ENVIADO'] } },
+      }),
     ]);
     return {
       totalCampanhas,

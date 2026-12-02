@@ -355,6 +355,33 @@ describe('Campanhas (e2e)', () => {
       expect(lista[0]).toMatchObject({ totalEnviados: 1 });
       expect(lista[0]?.ultimoEnvioEm).not.toBeNull();
     });
+
+    it('histórico migrado do legado (ENVIADO) conta no total e impede reenvio no mesmo dia', async () => {
+      const hoje = agoraNaClinica();
+      const ana = await paciente('Ana Teste', {
+        dataNascimento: new Date(`1985-${hoje.dia.slice(5)}T00:00:00.000Z`),
+      });
+      const { id } = mensagemAutomaticaSchema.parse(
+        (await http().post(AUTO).send(automacao()).expect(201)).body,
+      );
+      await prisma.envioCampanha.create({
+        data: {
+          mensagemAutomaticaId: id,
+          pacienteId: ana.id,
+          dia: new Date(`${hoje.dia}T00:00:00.000Z`),
+          programadoPara: new Date(),
+          enfileiradoEm: new Date(),
+          status: 'ENVIADO',
+        },
+      });
+
+      await ciclo((e) => e.prepararAutomacao(id, hoje.dia, hoje));
+      await ciclo((e) => e.enfileirar(agoraNaClinica(new Date(Date.now() + 60_000))));
+
+      expect(await prisma.envioCampanha.count({ where: { mensagemAutomaticaId: id } })).toBe(1);
+      const lista = mensagemAutomaticaListaSchema.parse((await http().get(AUTO).expect(200)).body);
+      expect(lista[0]).toMatchObject({ totalEnviados: 1 });
+    });
   });
 
   describe('acesso', () => {

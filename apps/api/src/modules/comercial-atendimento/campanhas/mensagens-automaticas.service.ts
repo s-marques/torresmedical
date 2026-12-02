@@ -5,7 +5,7 @@ import type {
   MensagemAutomatica,
   MensagemAutomaticaInput,
 } from '@torres/shared';
-import type { Prisma } from '../../../generated/prisma/client';
+import type { EnvioCampanhaStatus, Prisma } from '../../../generated/prisma/client';
 import { isUuid } from '../../../common/auth/tokens';
 import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
@@ -17,6 +17,8 @@ import { camposDoFiltro, INCLUDE, validarReferencias } from './campanhas.service
 type AutomacaoCompleta = Prisma.MensagemAutomaticaGetPayload<{ include: typeof INCLUDE }>;
 
 const NAO_EXCLUIDAS = { deletedAt: null } as const;
+/** Envios que já saíram: os do sistema novo (enfileirados) e o histórico migrado do legado. */
+const ENVIADOS: EnvioCampanhaStatus[] = ['ENFILEIRADO', 'ENVIADO'];
 
 /** Mensagens Automáticas (aba da tela Campanhas): mensagens recorrentes por dia e horário. */
 @Injectable()
@@ -132,7 +134,7 @@ export class MensagensAutomaticasService {
         ? []
         : await this.txHost.tx.envioCampanha.groupBy({
             by: ['mensagemAutomaticaId'],
-            where: { mensagemAutomaticaId: { in: ids }, status: 'ENFILEIRADO' },
+            where: { mensagemAutomaticaId: { in: ids }, status: { in: ENVIADOS } },
             _count: { _all: true },
           });
     const enviados = new Map(grupos.map((g) => [g.mensagemAutomaticaId, g._count._all]));
