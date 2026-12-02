@@ -59,6 +59,7 @@ export * from './schemas/compras-estoque/baixa-insumos';
 export * from './schemas/compras-estoque/categoria';
 export * from './schemas/compras-estoque/compra';
 export * from './schemas/compras-estoque/estoque';
+export * from './schemas/compras-estoque/estoque-legado';
 export * from './schemas/compras-estoque/fornecedor';
 export * from './schemas/compras-estoque/lote';
 export * from './schemas/compras-estoque/pedido-compra';
