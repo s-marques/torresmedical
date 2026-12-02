@@ -3069,5 +3069,11 @@
       "trocarLogo": "Change logo",
       "logoAlt": "Company logo"
     }
+  },
+  "entradaCompras": {
+    "formaPagamento": "Payment Method",
+    "formaPagamentoPlaceholder": "Select (optional)",
+    "chaveNf": "Invoice Key",
+    "chaveNfPlaceholder": "44 digits (optional)"
   }
 }

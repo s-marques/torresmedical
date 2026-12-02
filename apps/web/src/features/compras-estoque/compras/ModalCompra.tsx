@@ -10,6 +10,7 @@ import {
 } from '@torres/shared';
 import { PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { EntitySelect } from '@/components/shared/EntitySelect';
@@ -54,6 +55,8 @@ function valoresIniciais(compra?: Compra, previa?: CompraXmlPrevia): CompraFormu
       fornecedorId: compra.fornecedorId,
       numeroNf: compra.numeroNf ?? '',
       serieNf: compra.serieNf ?? '',
+      chaveNf: compra.chaveNf ?? '',
+      formaPagamentoId: compra.formaPagamentoId,
       dataEmissao: compra.dataEmissao ?? '',
       dataEntrada: compra.dataEntrada,
       frete: Number(compra.frete),
@@ -73,6 +76,8 @@ function valoresIniciais(compra?: Compra, previa?: CompraXmlPrevia): CompraFormu
     fornecedorId: previa?.fornecedorId ?? '',
     numeroNf: previa?.numeroNf ?? '',
     serieNf: previa?.serieNf ?? '',
+    chaveNf: previa?.chaveNf ?? '',
+    formaPagamentoId: null,
     dataEmissao: previa?.dataEmissao ?? '',
     dataEntrada: hoje(),
     frete: previa?.frete ?? 0,
@@ -309,6 +314,7 @@ function TotalCompra() {
 
 /** Modal "Nova Compra (Entrada)" e edição da compra. */
 export function ModalCompra({ compra, previa, onFechar }: Readonly<ModalCompraProps>) {
+  const { t } = useTranslation();
   const [novoProduto, setNovoProduto] = useState(false);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -403,6 +409,21 @@ export function ModalCompra({ compra, previa, onFechar }: Readonly<ModalCompraPr
             <FormField name="serieNf" label="Serie NF" placeholder="1" />
             <FormField name="dataEmissao" label="Data Emissao" tipo="data" />
             <FormField name="dataEntrada" label="Data Entrada" tipo="data" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              name="formaPagamentoId"
+              label={t('entradaCompras.formaPagamento')}
+              tipo="entidade"
+              entidade="formas-pagamento"
+              filtros={{ finalidade: 'pagar' }}
+              placeholder={t('entradaCompras.formaPagamentoPlaceholder')}
+            />
+            <FormField
+              name="chaveNf"
+              label={t('entradaCompras.chaveNf')}
+              placeholder={t('entradaCompras.chaveNfPlaceholder')}
+            />
           </div>
           <div className="grid gap-3 border-t pt-4">
             <div className="grid gap-2">

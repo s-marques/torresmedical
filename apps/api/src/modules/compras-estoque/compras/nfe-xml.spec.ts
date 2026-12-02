@@ -14,6 +14,7 @@ describe('lerNfeXml', () => {
     expect(lerNfeXml(XML)).toEqual({
       numeroNf: '55252',
       serieNf: '1',
+      chaveNf: null,
       dataEmissao: '2026-11-04',
       fornecedorNome: 'Fornecedor & Cia',
       fornecedorDocumento: '12345678000190',
@@ -41,6 +42,17 @@ describe('lerNfeXml', () => {
   it('aceita prefixo de namespace nas tags', () => {
     const xml = XML.replaceAll(/<(\/?)(\w+)/g, '<$1nfe:$2').replace('<nfe:?xml', '<?xml');
     expect(lerNfeXml(xml).numeroNf).toBe('55252');
+  });
+
+  it('lê a chave de 44 dígitos do atributo Id do infNFe', () => {
+    const chave = '35261112345678000190550010000552521000552528';
+    const xml = XML.replace('Id="NFe1"', 'Id="NFe' + chave + '"');
+    expect(lerNfeXml(xml).chaveNf).toBe(chave);
+  });
+
+  it('chaveNf fica nula quando o Id não tem 44 dígitos', () => {
+    expect(lerNfeXml(XML).chaveNf).toBeNull();
+    expect(lerNfeXml(XML.replace('Id="NFe1"', 'Id="NFe123"')).chaveNf).toBeNull();
   });
 
   it('recusa arquivo que não é NF-e', () => {

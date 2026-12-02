@@ -12,6 +12,8 @@ export interface NfeItem {
 export interface NfeDados {
   numeroNf: string | null;
   serieNf: string | null;
+  /** Chave de acesso, 44 dígitos (atributo Id do infNFe, sem o prefixo NFe). */
+  chaveNf: string | null;
   /** `AAAA-MM-DD`. */
   dataEmissao: string | null;
   fornecedorNome: string | null;
@@ -45,6 +47,11 @@ function tag(trecho: string, nome: string): string | null {
 function bloco(trecho: string, nome: string): string {
   const achado = new RegExp(String.raw`<${nome}(?:\s[^>]*)?>([\s\S]*?)</${nome}>`).exec(trecho);
   return achado?.[1] ?? '';
+}
+
+/** Chave de 44 dígitos do atributo Id="NFe..." do infNFe; null se não tiver o formato. */
+function chaveDoInfNfe(xml: string): string | null {
+  return /<infNFe\s[^>]*\bId\s*=\s*["']NFe(\d{44})["']/.exec(xml)?.[1] ?? null;
 }
 
 function numero(valor: string | null): number {
@@ -87,6 +94,7 @@ export function lerNfeXml(xml: string): NfeDados {
   return {
     numeroNf: tag(ide, 'nNF'),
     serieNf: tag(ide, 'serie'),
+    chaveNf: chaveDoInfNfe(semNamespace),
     dataEmissao: dataIso(tag(ide, 'dhEmi') ?? tag(ide, 'dEmi')),
     fornecedorNome: tag(emit, 'xNome'),
     fornecedorDocumento: tag(emit, 'CNPJ') ?? tag(emit, 'CPF'),

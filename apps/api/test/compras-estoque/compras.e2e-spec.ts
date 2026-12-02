@@ -19,7 +19,10 @@ const PERMISSOES = [
 ] as const;
 const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
 
-const XML = `<?xml version="1.0"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe>
+const CHAVE = '35261112345678000190550010000552521000552528';
+const CHAVE_2 = '35261112345678000190550010000552531000552539';
+
+const XML = `<?xml version="1.0"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe35261112345678000190550010000552521000552528" versao="4.00">
 <ide><serie>1</serie><nNF>55252</nNF><dhEmi>2026-11-04T10:00:00-04:00</dhEmi></ide>
 <emit><CNPJ>12345678000190</CNPJ><xNome>Fornecedor Teste</xNome></emit>
 <det nItem="1"><prod><cProd>SKU-1</cProd><cEAN>SEM GTIN</cEAN><xProd>Cadeira</xProd><qCom>1.0000</qCom><vUnCom>892.51</vUnCom></prod></det>
@@ -84,6 +87,9 @@ describe('Entrada de Compras (e2e)', () => {
       },
     };
   }
+
+  const criarForma = (finalidade: 'PAGAR' | 'RECEBER' = 'PAGAR', nome = 'PIX') =>
+    prisma.formaPagamento.create({ data: { nome, finalidade, tipo: 'PIX' } });
 
   async function registrar() {
     const { body, produto, fornecedor } = await corpo();
@@ -162,6 +168,78 @@ describe('Entrada de Compras (e2e)', () => {
         .post(BASE)
         .send({ ...body, itens: [{ ...body.itens[0], produtoId: INEXISTENTE }] })
         .expect(404);
+    });
+
+    it('201: grava forma de pagamento e chave da NF, devolve o nome da forma e audita', async () => {
+      const forma = await criarForma('PAGAR', 'PIX');
+      const { body } = await corpo({
+        formaPagamentoId: forma.id,
+        chaveNf: '3526 1112.3456-7800 0190 5500 1000 0552 5210 0055 2528',
+      });
+      const res = await http().post(BASE).send(body).expect(201);
+      expect(compraSchema.parse(res.body)).toMatchObject({
+        chaveNf: CHAVE,
+        formaPagamentoId: forma.id,
+        formaPagamentoNome: 'PIX',
+      });
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: ENTITY,
+        entityId: res.body.id,
+        before: null,
+        after: { chaveNf: CHAVE, formaPagamentoId: forma.id },
+        userId: usuario.id,
+      });
+    });
+
+    it('400: chave da NF precisa ter 44 dígitos, sem auditar', async () => {
+      const { body } = await corpo({ chaveNf: '123' });
+      const res = await http().post(BASE).send(body).expect(400);
+      expect(res.body.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            field: 'chaveNf',
+            message: 'A chave da NF deve ter 44 dígitos.',
+          }),
+        ]),
+      );
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+
+    it('404 com forma de pagamento inexistente; 422 com forma que não é de pagar', async () => {
+      const { body } = await corpo();
+      await http()
+        .post(BASE)
+        .send({ ...body, formaPagamentoId: INEXISTENTE })
+        .expect(404);
+      const receber = await criarForma('RECEBER', 'Cartão');
+      const res = await http()
+        .post(BASE)
+        .send({ ...body, formaPagamentoId: receber.id })
+        .expect(422);
+      expect(res.body.details).toEqual([expect.objectContaining({ field: 'formaPagamentoId' })]);
+      expect(await prisma.compra.count()).toBe(0);
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+
+    it('409 DUPLICATE: a mesma chave não entra duas vezes; cancelada ou excluída libera', async () => {
+      const { body } = await corpo({ chaveNf: CHAVE });
+      const primeira = await http().post(BASE).send(body).expect(201);
+      const res = await http().post(BASE).send(body).expect(409);
+      expect(res.body).toMatchObject({ code: 'DUPLICATE' });
+      expect(res.body.details).toEqual([expect.objectContaining({ field: 'chaveNf' })]);
+      expect(await prisma.compra.count()).toBe(1);
+
+      await http()
+        .post(BASE + '/' + primeira.body.id + '/cancelar')
+        .expect(200);
+      const segunda = await http().post(BASE).send(body).expect(201);
+      await http().post(BASE).send(body).expect(409);
+
+      await http()
+        .delete(BASE + '/' + segunda.body.id)
+        .expect(200);
+      await http().post(BASE).send(body).expect(201);
     });
 
     it('403 sem a permissão de criar', async () => {
@@ -246,6 +324,41 @@ describe('Entrada de Compras (e2e)', () => {
     });
   });
 
+  describe('PATCH /:id (forma de pagamento e chave)', () => {
+    it('altera forma e chave, audita before/after e 409 com a chave de outra compra', async () => {
+      const forma = await criarForma();
+      const { compra, body } = await registrar();
+      const res = await http()
+        .patch(BASE + '/' + compra.id)
+        .send({ ...body, formaPagamentoId: forma.id, chaveNf: CHAVE })
+        .expect(200);
+      expect(res.body).toMatchObject({ chaveNf: CHAVE, formaPagamentoId: forma.id });
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: compra.id,
+        before: { chaveNf: null, formaPagamentoId: null },
+        after: { chaveNf: CHAVE, formaPagamentoId: forma.id },
+        userId: usuario.id,
+      });
+
+      // Salvar de novo a própria compra com a mesma chave não conflita.
+      await http()
+        .patch(BASE + '/' + compra.id)
+        .send({ ...body, chaveNf: CHAVE })
+        .expect(200);
+
+      const outra = await http()
+        .post(BASE)
+        .send({ ...body, chaveNf: CHAVE_2 })
+        .expect(201);
+      await http()
+        .patch(BASE + '/' + outra.body.id)
+        .send({ ...body, chaveNf: CHAVE })
+        .expect(409);
+    });
+  });
+
   describe('POST /:id/cancelar', () => {
     it('devolve a entrada do estoque e audita UPDATE; 422 ao cancelar de novo', async () => {
       const { compra, produto } = await registrar();
@@ -298,6 +411,7 @@ describe('Entrada de Compras (e2e)', () => {
         serieNf: '1',
         dataEmissao: '2026-11-04',
         fornecedorId: fornecedor.id,
+        chaveNf: CHAVE,
       });
       expect(previa.itens.map((i) => i.produtoId)).toEqual([produto.id, null]);
       expect(await prisma.compra.count()).toBe(0);

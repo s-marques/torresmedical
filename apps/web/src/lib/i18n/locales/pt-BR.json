@@ -2957,5 +2957,11 @@
       "trocarLogo": "Trocar logo",
       "logoAlt": "Logo da empresa"
     }
+  },
+  "entradaCompras": {
+    "formaPagamento": "Forma de Pagamento",
+    "formaPagamentoPlaceholder": "Selecione (opcional)",
+    "chaveNf": "Chave da NF",
+    "chaveNfPlaceholder": "44 dígitos (opcional)"
   }
 }
