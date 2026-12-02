@@ -49,6 +49,18 @@ const COM_RELACOES = {
 
 type AgendamentoComRelacoes = Prisma.AgendamentoGetPayload<{ include: typeof COM_RELACOES }>;
 
+/** Horário aceito pelo paciente na conversa com a IA (#175). */
+export interface AgendamentoPelaIa {
+  pacienteId: string;
+  profissionalId: string;
+  salaId: string;
+  tipoAgendamentoId: string;
+  /** Dia (`AAAA-MM-DD`) e hora (`HH:MM`) no fuso da clínica. */
+  data: string;
+  hora: string;
+  duracaoMinutos: number;
+}
+
 /** Resposta da API: o valor decimal vira número e o início, ISO. */
 export function toAgendamentoDto(a: AgendamentoComRelacoes): AgendamentoDto {
   return {
@@ -78,6 +90,7 @@ export function toAgendamentoDto(a: AgendamentoComRelacoes): AgendamentoDto {
     recorrenciaId: a.recorrenciaId,
     pacoteId: a.pacoteId,
     pacoteNome: a.pacote?.nome ?? null,
+    origem: a.origem,
   };
 }
 
@@ -330,6 +343,92 @@ export class AgendaService {
       data: { status: 'CANCELADO' },
     });
     return this.findById(atual.id);
+  }
+
+  /**
+   * Agenda automática da IA no WhatsApp (#175): grava o horário que o paciente aceitou, já
+   * confirmado e com a origem IA/WhatsApp. Passa pelas mesmas regras de ocupação do `create`
+   * (409 se o horário foi ocupado depois da oferta). Sem request HTTP, a auditoria é gravada aqui
+   * com o usuário `system`.
+   */
+  async criarPelaIa(input: AgendamentoPelaIa): Promise<AgendamentoDto> {
+    await this.pacientes.findById(input.pacienteId);
+    await this.profissionais.garantirExiste(input.profissionalId);
+    await this.tipos.findById(input.tipoAgendamentoId);
+    const inicio = instanteDeInicio(input.data, input.hora);
+    await this.conflitos.garantirLivre({
+      salaId: input.salaId,
+      profissionalId: input.profissionalId,
+      data: input.data,
+      hora: input.hora,
+      inicio,
+      duracaoMinutos: input.duracaoMinutos,
+    });
+    const criado = await this.txHost.tx.agendamento.create({
+      data: {
+        pacienteId: input.pacienteId,
+        profissionalId: input.profissionalId,
+        salaId: input.salaId,
+        tipoAgendamentoId: input.tipoAgendamentoId,
+        inicio,
+        duracaoMinutos: input.duracaoMinutos,
+        status: 'CONFIRMADO',
+        confirmacao: 'CONFIRMADO',
+        confirmadoEm: new Date(),
+        origem: 'IA_WHATSAPP',
+      },
+    });
+    await this.audit.record({
+      action: 'CREATE',
+      entity: 'Agendamento',
+      entityId: criado.id,
+      before: null,
+      after: criado,
+    });
+    return this.findById(criado.id);
+  }
+
+  /**
+   * Remarcação pela IA (#175): troca sala, data e hora com as regras do `update` e deixa o
+   * agendamento confirmado, porque o paciente aceitou o novo horário na conversa.
+   */
+  async remarcarPelaIa(
+    id: string,
+    novo: { salaId: string; data: string; hora: string },
+  ): Promise<AgendamentoDto> {
+    const antes = await this.txHost.tx.agendamento.findFirstOrThrow({
+      where: { id, deletedAt: null },
+    });
+    await this.update(id, novo);
+    const depois = await this.txHost.tx.agendamento.update({
+      where: { id },
+      data: { status: 'CONFIRMADO', confirmacao: 'CONFIRMADO', confirmadoEm: new Date() },
+    });
+    await this.audit.record({
+      action: 'UPDATE',
+      entity: 'Agendamento',
+      entityId: id,
+      before: antes,
+      after: depois,
+    });
+    return this.findById(id);
+  }
+
+  /** Cancelamento pela IA (#175), com o motivo da lista (#162) e a auditoria do sistema. */
+  async cancelarPelaIa(id: string, motivoId: string, observacao: string): Promise<AgendamentoDto> {
+    const antes = await this.txHost.tx.agendamento.findFirstOrThrow({
+      where: { id, deletedAt: null },
+    });
+    const dto = await this.cancelar(id, { motivoId, observacao });
+    const depois = await this.txHost.tx.agendamento.findUniqueOrThrow({ where: { id } });
+    await this.audit.record({
+      action: 'UPDATE',
+      entity: 'Agendamento',
+      entityId: id,
+      before: antes,
+      after: depois,
+    });
+    return dto;
   }
 
   /** O novo agendamento existe, é outro e está no escopo do usuário. */

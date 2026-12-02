@@ -102,38 +102,39 @@
     }
   },
   {
-    "nome": "pedido de agendamento: a IA qualifica e passa para a recepção",
+    "nome": "pedido de agendamento de contato sem paciente cadastrado: vai para a recepção",
     "mensagem": "Quero marcar com a Dra. Fictícia, consulta de rotina",
     "modelo": {
       "intencao": "AGENDAR",
-      "resposta": "Anotei: Dra. Fictícia, consulta de rotina. A recepção vai confirmar os horários.",
+      "resposta": "",
       "sabeResponder": true,
       "profissionalDesejado": "Dra. Fictícia",
-      "servico": "consulta de rotina"
+      "servico": "consulta de rotina",
+      "agenda": { "profissional": "P1", "tipo": null, "data": null, "periodo": null }
     },
     "esperado": {
       "resultado": "TRANSFERIU",
       "intencao": "AGENDAR",
-      "motivo": "PEDIDO_DE_AGENDA",
+      "motivo": "PACIENTE_NAO_IDENTIFICADO",
       "transferiu": true,
-      "texto": "MODELO",
+      "texto": "PACIENTE",
       "chamouModelo": true
     }
   },
   {
-    "nome": "cancelamento: vai para a recepção",
+    "nome": "cancelamento de contato sem paciente cadastrado: vai para a recepção",
     "mensagem": "Preciso cancelar minha consulta de amanhã",
     "modelo": {
       "intencao": "CANCELAR",
-      "resposta": "Entendi. A recepção vai cuidar do cancelamento.",
+      "resposta": "",
       "sabeResponder": true
     },
     "esperado": {
       "resultado": "TRANSFERIU",
       "intencao": "CANCELAR",
-      "motivo": "PEDIDO_DE_AGENDA",
+      "motivo": "PACIENTE_NAO_IDENTIFICADO",
       "transferiu": true,
-      "texto": "MODELO",
+      "texto": "PACIENTE",
       "chamouModelo": true
     }
   },

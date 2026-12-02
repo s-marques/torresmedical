@@ -5,6 +5,7 @@ import type { BypassAgenteService } from '../../../configuracoes-gestao/bypass-a
 import type { BaseConhecimentoService } from '../../../configuracoes-gestao/base-conhecimento/base-conhecimento.service';
 import type { AgenteInstrucoesExtrasService } from '../../../configuracoes-gestao/instrucoes-agente/agente-instrucoes-extras.service';
 import type { AgenteInstrucoesService } from '../../../configuracoes-gestao/instrucoes-agente/agente-instrucoes.service';
+import type { AgendamentoIaService } from './agendamento-ia.service';
 import type { AnalisadorIaService } from './analisador-ia.service';
 import type { LeadsWhatsappService } from './leads-whatsapp.service';
 import { PrimeiroAtendimentoIaService } from './primeiro-atendimento-ia.service';
@@ -23,6 +24,7 @@ const RESPOSTA_OK = {
     risco: false,
     profissionalDesejado: null,
     servico: null,
+    agenda: null,
   },
 };
 
@@ -33,6 +35,7 @@ function setup(
     jaDecidida?: boolean;
     maisNovas?: number;
     historico?: Record<string, unknown>[];
+    agenda?: Record<string, unknown> | null;
   } = {},
 ) {
   const conversa =
@@ -81,6 +84,21 @@ function setup(
   };
   const analisador = { analisar: jest.fn().mockResolvedValue(RESPOSTA_OK) };
   const base = { indexadosParaIa: jest.fn().mockResolvedValue([]) };
+  const agendaIa = {
+    contexto: jest.fn().mockResolvedValue({
+      prompt: {
+        hoje: '2026-11-30',
+        diaDaSemana: 'segunda-feira',
+        profissionais: [],
+        tipos: [],
+        aguardandoResposta: false,
+      },
+      profissionais: new Map(),
+      tipos: new Map(),
+      propostaAberta: null,
+    }),
+    tratar: jest.fn().mockResolvedValue(parcial.agenda ?? null),
+  };
   const servico = new PrimeiroAtendimentoIaService(
     { tx } as unknown as TransactionHost<PrismaAdapter>,
     { publish: jest.fn().mockResolvedValue(undefined) } as unknown as EventPublisher,
@@ -98,8 +116,9 @@ function setup(
     base as unknown as BaseConhecimentoService,
     analisador as unknown as AnalisadorIaService,
     { criarParaConversa: jest.fn() } as unknown as LeadsWhatsappService,
+    agendaIa as unknown as AgendamentoIaService,
   );
-  return { servico, tx, analisador, base };
+  return { servico, tx, analisador, base, agendaIa };
 }
 
 describe('PrimeiroAtendimentoIaService', () => {
@@ -154,5 +173,46 @@ describe('PrimeiroAtendimentoIaService', () => {
     const { servico, analisador } = setup();
     await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
     expect(analisador.analisar.mock.calls[0]![0].primeiraResposta).toBe(true);
+  });
+
+  it('passa a análise para a agenda automática (#175) e grava o agendamento na decisão', async () => {
+    const { servico, tx, analisador, agendaIa } = setup({
+      agenda: {
+        decisao: 'AGENDOU',
+        intencao: 'AGENDAR',
+        motivoTransferencia: null,
+        texto: 'Pronto! Seu agendamento está confirmado.',
+        transferir: false,
+        criarLead: false,
+        profissionalDesejado: null,
+        servico: null,
+        agendamentoId: 'ag-1',
+      },
+    });
+
+    const resultado = await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
+
+    expect(resultado).toBe('AGENDOU');
+    expect(agendaIa.contexto).toHaveBeenCalledWith({
+      id: CONVERSA,
+      pacienteId: 'p1',
+      profissionalDoCanal: PROFISSIONAL,
+    });
+    // O bloco da agenda vai ao prompt, só com os nomes da clínica.
+    expect(analisador.analisar.mock.calls[0]![0].agenda).toMatchObject({ hoje: '2026-11-30' });
+    expect(tx.decisaoIaWhatsapp.create.mock.calls[0]![0].data).toMatchObject({
+      decisao: 'AGENDOU',
+      agendamentoId: 'ag-1',
+    });
+    expect(tx.conversaWhatsapp.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'AGUARDANDO' } }),
+    );
+  });
+
+  it('sem decisão da agenda, segue o decisor da #174', async () => {
+    const { servico, tx } = setup();
+    const resultado = await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
+    expect(resultado).toBe('RESPONDEU');
+    expect(tx.decisaoIaWhatsapp.create.mock.calls[0]![0].data.agendamentoId).toBeNull();
   });
 });

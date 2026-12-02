@@ -47,6 +47,14 @@ export class TiposAgendamentoService extends EntidadeLookupService<
     };
   }
 
+  /** Tipos ativos que a IA do WhatsApp pode oferecer ao paciente (marcação da #175), por nome. */
+  agendaveisPelaIa(): Promise<TipoAgendamento[]> {
+    return this.txHost.tx.tipoAgendamento.findMany({
+      where: { ...SELECIONAVEIS, agendavelIa: true },
+      orderBy: { nome: 'asc' },
+    });
+  }
+
   list(query: ListTiposAgendamentoQuery): Promise<Page<TipoAgendamento>> {
     const where: Prisma.TipoAgendamentoWhereInput = {
       deletedAt: null,

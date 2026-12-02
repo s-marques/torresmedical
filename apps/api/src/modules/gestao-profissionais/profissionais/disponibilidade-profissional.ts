@@ -23,7 +23,7 @@ const FIM_DO_DIA = 24 * 60;
  * Horários de atendimento que valem no dia `data` (`AAAA-MM-DD`). Decisão do dev na #136: uma
  * linha "Por Data" para o dia é exceção e substitui o horário semanal daquele dia.
  */
-function horariosDoDia(
+export function horariosDoDia(
   horarios: readonly HorarioAtendimento[],
   data: string,
 ): readonly HorarioAtendimento[] {

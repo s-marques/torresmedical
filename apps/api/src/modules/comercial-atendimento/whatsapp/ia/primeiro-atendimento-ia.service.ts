@@ -4,6 +4,7 @@ import {
   MENSAGEM_MIDIA_NAO_SUPORTADA,
   MENSAGEM_PROTOCOLO_RISCO,
   MENSAGEM_TRANSFERENCIA,
+  type DecisaoIa,
 } from '@torres/shared';
 import type { Prisma } from '../../../../generated/prisma/client';
 import { EventPublisher } from '../../../../common/messaging/event-publisher';
@@ -14,6 +15,7 @@ import { AgenteInstrucoesService } from '../../../configuracoes-gestao/instrucoe
 import { BaseConhecimentoService } from '../../../configuracoes-gestao/base-conhecimento/base-conhecimento.service';
 import type { MensagemProvedorIa } from '../../../painel/assistente/provedor-ia';
 import { COMANDO_ENVIAR_MENSAGEM } from '../atendimento-whatsapp.service';
+import { AgendamentoIaService } from './agendamento-ia.service';
 import { AnalisadorIaService } from './analisador-ia.service';
 import { decidir, decisaoDireta, type DecisaoDoAtendimento } from './decisor-ia';
 import { LeadsWhatsappService } from './leads-whatsapp.service';
@@ -37,7 +39,7 @@ const COM_CONTATO_E_CANAL = {
 
 type ConversaDoBot = Prisma.ConversaWhatsappGetPayload<{ include: typeof COM_CONTATO_E_CANAL }>;
 
-export type ResultadoProcessamento = 'IGNORADA' | 'RESPONDEU' | 'TRANSFERIU' | 'RISCO';
+export type ResultadoProcessamento = 'IGNORADA' | DecisaoIa;
 
 /**
  * Motor de conversa da IA de primeiro atendimento (issue #174). Para cada mensagem recebida de uma
@@ -61,6 +63,7 @@ export class PrimeiroAtendimentoIaService {
     private readonly base: BaseConhecimentoService,
     private readonly analisador: AnalisadorIaService,
     private readonly leads: LeadsWhatsappService,
+    private readonly agendaIa: AgendamentoIaService,
   ) {}
 
   async processar({ conversaId, mensagemId }: MensagemRecebida): Promise<ResultadoProcessamento> {
@@ -104,6 +107,7 @@ export class PrimeiroAtendimentoIaService {
         profissionalDesejado: decisao.profissionalDesejado,
         servico: decisao.servico,
         negocioId,
+        agendamentoId: decisao.agendamentoId ?? null,
       },
     });
     // Só ids e o tipo da decisão: nada do conteúdo da conversa.
@@ -127,10 +131,16 @@ export class PrimeiroAtendimentoIaService {
     const instrucao = await this.instrucoes.ativaPublicada();
     if (!instrucao) return decisaoDireta('TRANSFERIU', 'IA_INDISPONIVEL', MENSAGEM_TRANSFERENCIA);
 
-    const [extras, documentos, historico] = await Promise.all([
+    const conversaDaAgenda = {
+      id: conversa.id,
+      pacienteId: conversa.contato.pacienteId,
+      profissionalDoCanal: conversa.canal.profissionalId,
+    };
+    const [extras, documentos, historico, agenda] = await Promise.all([
       this.extras.ativas(),
       this.base.indexadosParaIa(conversa.canal.profissionalId),
       this.historico(conversa.id),
+      this.agendaIa.contexto(conversaDaAgenda),
     ]);
     const analise = await this.analisador.analisar({
       instrucao,
@@ -139,6 +149,7 @@ export class PrimeiroAtendimentoIaService {
       historico: historico.mensagens,
       primeiraResposta: !historico.iaJaRespondeu,
       pacienteCadastrado: conversa.contato.pacienteId !== null,
+      agenda: agenda.prompt,
     });
     if (analise.tipo === 'indisponivel') {
       return decisaoDireta('TRANSFERIU', 'IA_INDISPONIVEL', MENSAGEM_TRANSFERENCIA);
@@ -146,7 +157,8 @@ export class PrimeiroAtendimentoIaService {
     if (analise.tipo === 'invalida') {
       return decisaoDireta('TRANSFERIU', 'RESPOSTA_INVALIDA', MENSAGEM_TRANSFERENCIA);
     }
-    return decidir(analise.resposta);
+    const daAgenda = await this.agendaIa.tratar(conversaDaAgenda, analise.resposta, agenda);
+    return daAgenda ?? decidir(analise.resposta);
   }
 
   private async historico(

@@ -64,6 +64,15 @@ export class CancelamentosService {
     return motivos.map((m) => ({ id: m.id, nome: m.nome, exigeTexto: m.exigeTexto }));
   }
 
+  /** Id do motivo ativo do tipo pelo código (`paciente_desistiu`...), ou `null`. */
+  async motivoPorCodigo(tipo: TipoCancelamento, codigo: string): Promise<string | null> {
+    const motivo = await this.txHost.tx.motivoCancelamento.findFirst({
+      where: { tipo, codigo, ativo: true, deletedAt: null },
+      select: { id: true },
+    });
+    return motivo?.id ?? null;
+  }
+
   /**
    * Grava o cancelamento. O motivo precisa existir, estar ativo e ser do tipo; o motivo que
    * exige texto ("Outro") exige a observação. O usuário vem do contexto da requisição.

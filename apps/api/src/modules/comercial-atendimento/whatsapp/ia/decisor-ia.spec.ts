@@ -9,6 +9,7 @@ function resposta(parcial: Partial<RespostaIa> = {}): RespostaIa {
     risco: false,
     profissionalDesejado: null,
     servico: null,
+    agenda: null,
     ...parcial,
   };
 }

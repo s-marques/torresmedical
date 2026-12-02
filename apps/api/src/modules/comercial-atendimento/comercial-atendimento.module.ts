@@ -10,6 +10,7 @@ import { ConsultorioAssistencialModule } from '../consultorio-assistencial/consu
 import { FinanceiroModule } from '../financeiro/financeiro.module';
 import { GestaoProfissionaisModule } from '../gestao-profissionais/gestao-profissionais.module';
 import { AgendaConflitosService } from './agenda/agenda-conflitos.service';
+import { DisponibilidadeAgendaService } from './agenda/disponibilidade-agenda.service';
 import { AgendaController } from './agenda/agenda.controller';
 import { RecepcaoController } from './recepcao/recepcao.controller';
 import { RecepcaoService } from './recepcao/recepcao.service';
@@ -49,6 +50,7 @@ import { PesquisaProfissionalService } from './pesquisa-profissional/pesquisa-pr
 import { PROVEDOR_IA } from '../painel/assistente/provedor-ia';
 import { carregarConfigOpenAi, ProvedorOpenAi } from '../painel/assistente/provedor-openai';
 import { AnalisadorIaService } from './whatsapp/ia/analisador-ia.service';
+import { AgendamentoIaService } from './whatsapp/ia/agendamento-ia.service';
 import { LeadsWhatsappService } from './whatsapp/ia/leads-whatsapp.service';
 import { PrimeiroAtendimentoIaService } from './whatsapp/ia/primeiro-atendimento-ia.service';
 import { ResponderPrimeiroAtendimentoConsumer } from './whatsapp/ia/responder-primeiro-atendimento.consumer';
@@ -153,6 +155,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     AgendaMatrizService,
     AgendaOcupacaoService,
     AgendaConflitosService,
+    DisponibilidadeAgendaService,
     AgendamentosAtendimentoService,
     OrcamentosService,
     ConsultasRealizadasService,
@@ -182,6 +185,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     PrimeiroAtendimentoIaService,
     AnalisadorIaService,
     LeadsWhatsappService,
+    AgendamentoIaService,
     ResponderPrimeiroAtendimentoConsumer,
     {
       provide: PROVEDOR_IA,

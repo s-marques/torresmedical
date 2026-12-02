@@ -5,6 +5,8 @@ import {
   agendamentoListaSchema,
   agendamentoSchema,
   cancelarComMotivoSchema,
+  horariosLivresQuerySchema,
+  horariosLivresSchema,
   createAgendamentoSchema,
   listAgendamentosQuerySchema,
   salaSugeridaQuerySchema,
@@ -14,6 +16,8 @@ import {
   type AgendamentoLista,
   type CancelarComMotivoInput,
   type CreateAgendamentoInput,
+  type HorariosLivres,
+  type HorariosLivresQuery,
   type ListAgendamentosQuery,
   type SalaSugerida,
   type SalaSugeridaQuery,
@@ -30,6 +34,7 @@ import {
 import { IdParam } from '../../../common/validation/id-param.decorator';
 import { ZodValidationPipe } from '../../../common/validation/zod-validation.pipe';
 import { AgendaService } from './agenda.service';
+import { DisponibilidadeAgendaService } from './disponibilidade-agenda.service';
 
 const ENTITY = 'Agendamento';
 
@@ -37,7 +42,10 @@ const ENTITY = 'Agendamento';
 @ApiTags('Comercial / Atendimento: Agenda')
 @Controller('comercial-atendimento/agendamentos')
 export class AgendaController {
-  constructor(private readonly agenda: AgendaService) {}
+  constructor(
+    private readonly agenda: AgendaService,
+    private readonly disponibilidade: DisponibilidadeAgendaService,
+  ) {}
 
   @Get()
   @RequirePermission('comercial-atendimento.agenda.ver')
@@ -72,6 +80,21 @@ export class AgendaController {
     @Query(new ZodValidationPipe(salaSugeridaQuerySchema)) query: SalaSugeridaQuery,
   ): Promise<SalaSugerida> {
     return this.agenda.sugerirSala(query);
+  }
+
+  /** Antes de `:id` para não ser lido como id. */
+  @Get('horarios-livres')
+  @RequirePermission('comercial-atendimento.agenda.criar')
+  @ApiOperation({
+    summary: 'Horários livres do profissional na sala do contrato dele (serviço de disponibilidade, #175)',
+  })
+  @ApiZodQuery(horariosLivresQuerySchema)
+  @ApiZodResponse(200, horariosLivresSchema)
+  @ApiErrorResponses(400, 401, 403, 404)
+  async horariosLivres(
+    @Query(new ZodValidationPipe(horariosLivresQuerySchema)) query: HorariosLivresQuery,
+  ): Promise<HorariosLivres> {
+    return { data: await this.disponibilidade.listar(query) };
   }
 
   @Get(':id')

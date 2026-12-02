@@ -60,6 +60,29 @@ function toItemLookup(sala: Sala): LookupItem {
 }
 
 /** Salas alugadas a profissionais (aba Salas da tela Gestão de Salas). */
+/** Sala de um contrato do profissional e o horário (`HH:MM`) em que ela é dele no dia. */
+export interface SalaContratada {
+  id: string;
+  nome: string;
+  inicio: string;
+  fim: string;
+}
+
+/**
+ * Sala contratada que cobre o horário: o início dentro do contrato e, com `horaFim`, o fim também.
+ * `null` quando nenhum contrato cobre.
+ */
+export function escolherSalaContratada(
+  janelas: readonly SalaContratada[],
+  hora: string,
+  horaFim?: string,
+): { id: string; nome: string } | null {
+  const janela = janelas.find(
+    (j) => j.inicio <= hora && hora < j.fim && (horaFim === undefined || horaFim <= j.fim),
+  );
+  return janela ? { id: janela.id, nome: janela.nome } : null;
+}
+
 @Injectable()
 export class SalasService {
   constructor(
@@ -211,16 +234,27 @@ export class SalasService {
     profissionalId: string,
     data: string,
     hora: string,
+    horaFim?: string,
   ): Promise<{ id: string; nome: string } | null> {
+    const janelas = await this.contratadasNoDia(profissionalId, data);
+    return escolherSalaContratada(janelas, hora, horaFim);
+  }
+
+  /**
+   * Salas que o profissional tem contratadas no dia, com o horário (`HH:MM`) de cada contrato.
+   * A busca de horários livres da agenda automática (#175) consulta uma vez por dia e escolhe a
+   * sala de cada horário com `escolherSalaContratada`.
+   */
+  async contratadasNoDia(profissionalId: string, data: string): Promise<SalaContratada[]> {
     const dia = diaDaSemana(data);
     const contratos = await this.contratos.ativosNoPeriodo(data, data);
-    const contrato = contratos.find(
-      (c) =>
-        c.locatarioTipo === 'PROFISSIONAL' &&
-        c.locatarioId === profissionalId &&
-        c.dias.some((d) => d.diaSemana === dia && d.inicio <= hora && hora < d.fim),
-    );
-    return contrato ? { id: contrato.salaId, nome: contrato.salaNome } : null;
+    return contratos
+      .filter((c) => c.locatarioTipo === 'PROFISSIONAL' && c.locatarioId === profissionalId)
+      .flatMap((c) =>
+        c.dias
+          .filter((d) => d.diaSemana === dia)
+          .map((d) => ({ id: c.salaId, nome: c.salaNome, inicio: d.inicio, fim: d.fim })),
+      );
   }
 
   private async idsEmUso(ids: readonly string[]): Promise<ReadonlySet<string>> {

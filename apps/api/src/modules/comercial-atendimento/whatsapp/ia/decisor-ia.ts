@@ -20,12 +20,14 @@ export interface DecisaoDoAtendimento {
   criarLead: boolean;
   profissionalDesejado: string | null;
   servico: string | null;
+  /** Agendamento criado, remarcado ou cancelado pela agenda automática (#175). */
+  agendamentoId?: string | null;
 }
 
 /**
  * Transforma a análise do modelo na ação do motor. Regras da issue #174: sem resposta segura a IA
- * não inventa e transfere; risco clínico segue o protocolo e transfere; agendar, remarcar e
- * cancelar só são qualificados (a agenda automática é a #175) e vão para a recepção.
+ * não inventa e transfere; risco clínico segue o protocolo e transfere. Agendar, remarcar e
+ * cancelar passam antes pela agenda automática (#175); se chegarem aqui, vão para a recepção.
  */
 export function decidir(resposta: RespostaIa): DecisaoDoAtendimento {
   const base = {
