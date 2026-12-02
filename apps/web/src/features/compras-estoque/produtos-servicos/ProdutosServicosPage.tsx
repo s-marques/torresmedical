@@ -66,6 +66,13 @@ const COLUNAS: ColunaGrid<Produto>[] = [
     celula: (produto) => produto.sku ?? produto.codigoBarras ?? '-',
   },
   {
+    id: 'codigoFornecedor',
+    titulo: 'Cód. Fornecedor',
+    ordenavel: true,
+    exportavel: true,
+    celula: (produto) => produto.codigoFornecedor ?? '-',
+  },
+  {
     id: 'precoVenda',
     titulo: 'Preço Venda',
     ordenavel: true,
@@ -138,7 +145,7 @@ export default function ProdutosServicosPage() {
         schema={produtoPageSchema}
         querySchema={listProdutosQuerySchema}
         colunas={COLUNAS}
-        busca="Buscar produtos por nome, SKU ou código de barras..."
+        busca="Buscar produtos por nome, SKU, código de barras ou do fornecedor..."
         status={FILTRO_TIPO}
         exportacao={EXPORTACAO}
         mensagemVazio="Nenhum produto ou serviço encontrado."
