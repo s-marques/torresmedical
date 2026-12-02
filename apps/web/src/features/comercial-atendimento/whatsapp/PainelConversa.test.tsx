@@ -1,5 +1,6 @@
 import {
   PERMISSOES,
+  PREFERENCIAS_PADRAO,
   type ConversaWhatsapp,
   type ConversaWhatsappDetalhe,
   type MensagemWhatsapp,
@@ -50,6 +51,8 @@ function detalhe(parcial: Partial<ConversaWhatsappDetalhe> = {}): ConversaWhatsa
     atendente: { id: USUARIO_ID, nome: 'Atendente Teste' },
     transferencia: null,
     observacaoBot: null,
+    transferenciaIa: null,
+    semResposta: false,
     anuncio: null,
     tags: [],
     ...parcial,
@@ -136,6 +139,7 @@ function itemDaLista(status: ConversaWhatsapp['status']): ConversaWhatsapp {
       telefone: '5565900001234',
     },
     canal: { id: CANAL_ID, nome: 'Recepção' },
+    semResposta: false,
     createdAt: ANTES,
   };
 }
@@ -161,7 +165,7 @@ function api({ conversa, mensagens = MENSAGENS, rotas, usuario }: Opcoes = {}) {
         }),
       [CONVERSAS]: () => pagina([itemDaLista(atual.status)]),
       [`${CONVERSAS}/contadores`]: () =>
-        json({ BOT: 0, AGUARDANDO: 1, EM_ATENDIMENTO: 1, FINALIZADA: 1 }),
+        json({ BOT: 0, AGUARDANDO: 1, EM_ATENDIMENTO: 1, FINALIZADA: 1, semResposta: 0 }),
       [`${CONVERSAS}/${ID}`]: () => json(atual),
       // A API devolve as mais recentes primeiro; a tela inverte.
       [`${CONVERSAS}/${ID}/mensagens`]: () => pagina([...mensagens].reverse()),
@@ -308,12 +312,132 @@ describe('Painel da conversa (/atendimento)', () => {
     expect(await screen.findByText('Conversa assumida.')).toBeVisible();
   });
 
+  describe('transferência da IA para a recepção (#176)', () => {
+    const TRANSFERENCIA = {
+      motivo: 'PEDIDO_DE_AGENDA',
+      intencao: 'AGENDAR',
+      profissionalDesejado: 'Dra. Fictícia',
+      servico: 'Consulta',
+      aguardandoDesde: '2026-10-14T12:00:00.000Z',
+    } as const;
+
+    it('mostra resumo, motivo, intenção, dados coletados e desde quando aguarda', async () => {
+      await abrir(
+        api({
+          conversa: {
+            status: 'AGUARDANDO',
+            atendente: null,
+            observacaoBot: 'Motivo da transferência: Pedido de agenda.',
+            transferenciaIa: TRANSFERENCIA,
+          },
+        }),
+        'AGUARDANDO',
+      );
+
+      const detalhes = await screen.findByRole('complementary', { name: 'Detalhes da conversa' });
+      const secao = within(detalhes).getByRole('region', { name: 'Transferência para a recepção' });
+      expect(within(secao).getByText('Pedido de agenda')).toBeVisible();
+      expect(within(secao).getByText('Agendar consulta')).toBeVisible();
+      expect(within(secao).getByText('Dra. Fictícia')).toBeVisible();
+      expect(within(secao).getByText('Consulta')).toBeVisible();
+      expect(within(secao).getByText(/Aguardando a recepção desde/)).toBeVisible();
+      expect(
+        within(detalhes).getByText('Motivo da transferência: Pedido de agenda.'),
+      ).toBeVisible();
+    });
+
+    it('sem transferência da IA, a seção não aparece', async () => {
+      await abrir();
+
+      const detalhes = await screen.findByRole('complementary', { name: 'Detalhes da conversa' });
+      expect(
+        within(detalhes).queryByRole('region', { name: 'Transferência para a recepção' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('sem resposta além do limite: alerta no painel', async () => {
+      await abrir(
+        api({ conversa: { status: 'AGUARDANDO', atendente: null, semResposta: true } }),
+        'AGUARDANDO',
+      );
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Conversa sem resposta');
+    });
+
+    it('textos em inglês', async () => {
+      await abrir(
+        api({
+          usuario: { ...USUARIO_TESTE, preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' } },
+          conversa: {
+            status: 'AGUARDANDO',
+            atendente: null,
+            semResposta: true,
+            transferenciaIa: TRANSFERENCIA,
+          },
+        }),
+        'AGUARDANDO',
+      );
+
+      const detalhes = await screen.findByRole('complementary', { name: 'Detalhes da conversa' });
+      const secao = within(detalhes).getByRole('region', { name: 'Transfer to reception' });
+      expect(within(secao).getByText('Scheduling request')).toBeVisible();
+      expect(within(secao).getByText('Book an appointment')).toBeVisible();
+      expect(screen.getByRole('alert')).toHaveTextContent('Conversation without a reply');
+      expect(screen.getByRole('button', { name: 'Return to AI' })).toBeVisible();
+    });
+
+    it.each(['AGUARDANDO', 'EM_ATENDIMENTO'] as const)(
+      '%s: Devolver à IA pede confirmação e chama a API; Cancelar não devolve',
+      async (status) => {
+        const fetchMock = api({
+          conversa: { status, atendente: null },
+          rotas: { [`${CONVERSAS}/${ID}/devolver-ia`]: () => json(detalhe({ status: 'BOT' })) },
+        });
+        const { user } = await abrir(fetchMock, status);
+
+        await user.click(screen.getByRole('button', { name: 'Devolver à IA' }));
+        let confirmacao = await screen.findByRole('alertdialog', {
+          name: 'Devolver a conversa à IA?',
+        });
+        await user.click(within(confirmacao).getByRole('button', { name: 'Cancelar' }));
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+        expect(foiChamado(fetchMock, `${CONVERSAS}/${ID}/devolver-ia`, 'POST')).toBe(false);
+
+        await user.click(screen.getByRole('button', { name: 'Devolver à IA' }));
+        confirmacao = await screen.findByRole('alertdialog', { name: 'Devolver a conversa à IA?' });
+        await user.click(within(confirmacao).getByRole('button', { name: 'Devolver' }));
+
+        await waitFor(() =>
+          expect(foiChamado(fetchMock, `${CONVERSAS}/${ID}/devolver-ia`, 'POST')).toBe(true),
+        );
+        expect(await screen.findByText('Conversa devolvida à IA.')).toBeVisible();
+      },
+    );
+
+    it('Aguardando também pode ser encerrada, com a confirmação própria', async () => {
+      const fetchMock = api({
+        conversa: { status: 'AGUARDANDO', atendente: null },
+        rotas: { [`${CONVERSAS}/${ID}/encerrar`]: () => json(detalhe({ status: 'FINALIZADA' })) },
+      });
+      const { user } = await abrir(fetchMock, 'AGUARDANDO');
+
+      await user.click(screen.getByRole('button', { name: 'Encerrar' }));
+      const confirmacao = await screen.findByRole('alertdialog', { name: 'Encerrar conversa?' });
+      expect(confirmacao).toHaveTextContent('sem ser atendida');
+      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar' }));
+
+      await waitFor(() =>
+        expect(foiChamado(fetchMock, `${CONVERSAS}/${ID}/encerrar`, 'POST')).toBe(true),
+      );
+    });
+  });
+
   it('Finalizada: só o aviso, sem Assumir, Transferir nem Encerrar', async () => {
     await abrir(api({ conversa: { status: 'FINALIZADA' } }), 'FINALIZADA');
 
     const painel = screen.getByRole('region', { name: 'Conversa aberta' });
     expect(within(painel).getByText('Conversa finalizada.')).toBeVisible();
-    for (const nome of ['Assumir', 'Transferir', 'Encerrar']) {
+    for (const nome of ['Assumir', 'Transferir', 'Encerrar', 'Devolver à IA']) {
       expect(within(painel).queryByRole('button', { name: nome })).not.toBeInTheDocument();
     }
     expect(within(painel).getByRole('textbox', { name: 'Mensagem' })).toBeDisabled();
@@ -513,6 +637,7 @@ describe('Painel da conversa (/atendimento)', () => {
         'Assumir',
         'Transferir',
         'Encerrar',
+        'Devolver à IA',
         'Tags da conversa',
         'Remover a tag Prioridade',
       ]) {

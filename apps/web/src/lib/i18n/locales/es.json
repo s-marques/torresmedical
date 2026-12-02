@@ -3082,5 +3082,53 @@
   },
   "tiposAgendamento": {
     "agendavelIa": "Agendable por la IA de WhatsApp (ofrecido al paciente)"
+  },
+  "whatsappTransferencia": {
+    "semResposta": "Sin respuesta",
+    "alertaTitulo": "Conversación sin respuesta",
+    "alertaTexto": "Esta conversación espera a la recepción más allá del límite configurado.",
+    "devolver": "Devolver a la IA",
+    "devolverTitulo": "¿Devolver la conversación a la IA?",
+    "devolverDescricao": "El asistente virtual vuelve a responder los próximos mensajes del cliente.",
+    "devolverConfirmar": "Devolver",
+    "devolvida": "Conversación devuelta a la IA.",
+    "encerrarDescricaoAguardando": "La conversación pasa a Finalizada sin ser atendida.",
+    "secao": "Transferencia a la recepción",
+    "motivo": "Motivo",
+    "intencao": "Intención detectada",
+    "profissional": "Profesional deseado",
+    "servico": "Servicio",
+    "aguardandoDesde": "Esperando a la recepción desde {{quando}}",
+    "config": {
+      "titulo": "Alerta de conversación sin respuesta",
+      "descricao": "Tiempo que una conversación transferida puede esperar a la recepción antes de aparecer en Alertas.",
+      "campo": "Minutos sin respuesta",
+      "ajuda": "Entre {{min}} y {{max}} minutos.",
+      "salvo": "Configuración guardada.",
+      "erro": "No se pudo cargar la configuración de la alerta."
+    },
+    "motivos": {
+      "SEM_RESPOSTA_NA_BASE": "La IA no encontró la respuesta en la base de conocimiento",
+      "PEDIDO_DE_AGENDA": "Solicitud de agenda",
+      "MIDIA_NAO_SUPORTADA": "Contenido multimedia que la IA no interpreta",
+      "IA_INDISPONIVEL": "IA no disponible",
+      "RESPOSTA_INVALIDA": "Respuesta de la IA no válida",
+      "NUMERO_EM_BYPASS": "Número en bypass del agente",
+      "RISCO_CLINICO": "Riesgo clínico",
+      "PACIENTE_NAO_IDENTIFICADO": "Paciente no identificado",
+      "SEM_HORARIO_DISPONIVEL": "Sin horario disponible",
+      "AGENDAMENTO_NAO_ENCONTRADO": "Cita no encontrada"
+    },
+    "intencoes": {
+      "AGENDAR": "Agendar consulta",
+      "REMARCAR": "Reprogramar consulta",
+      "CANCELAR": "Cancelar consulta",
+      "DUVIDA_ADMINISTRATIVA": "Duda administrativa",
+      "VALORES": "Precios",
+      "LOCALIZACAO": "Ubicación",
+      "LEAD_PROFISSIONAL": "Profesional interesado en alquilar una sala",
+      "RISCO_CLINICO": "Riesgo clínico",
+      "OUTRO": "Otro asunto"
+    }
   }
 }

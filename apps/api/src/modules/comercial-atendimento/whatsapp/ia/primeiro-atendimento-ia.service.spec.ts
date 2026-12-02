@@ -5,6 +5,7 @@ import type { BypassAgenteService } from '../../../configuracoes-gestao/bypass-a
 import type { BaseConhecimentoService } from '../../../configuracoes-gestao/base-conhecimento/base-conhecimento.service';
 import type { AgenteInstrucoesExtrasService } from '../../../configuracoes-gestao/instrucoes-agente/agente-instrucoes-extras.service';
 import type { AgenteInstrucoesService } from '../../../configuracoes-gestao/instrucoes-agente/agente-instrucoes.service';
+import type { AtendimentoHumanoService } from '../atendimento-humano.service';
 import type { AgendamentoIaService } from './agendamento-ia.service';
 import type { AnalisadorIaService } from './analisador-ia.service';
 import type { LeadsWhatsappService } from './leads-whatsapp.service';
@@ -99,6 +100,7 @@ function setup(
     }),
     tratar: jest.fn().mockResolvedValue(parcial.agenda ?? null),
   };
+  const humano = { registrarTransferencia: jest.fn().mockResolvedValue(undefined) };
   const servico = new PrimeiroAtendimentoIaService(
     { tx } as unknown as TransactionHost<PrismaAdapter>,
     { publish: jest.fn().mockResolvedValue(undefined) } as unknown as EventPublisher,
@@ -117,8 +119,9 @@ function setup(
     analisador as unknown as AnalisadorIaService,
     { criarParaConversa: jest.fn() } as unknown as LeadsWhatsappService,
     agendaIa as unknown as AgendamentoIaService,
+    humano as unknown as AtendimentoHumanoService,
   );
-  return { servico, tx, analisador, base, agendaIa };
+  return { servico, tx, analisador, base, agendaIa, humano };
 }
 
 describe('PrimeiroAtendimentoIaService', () => {
@@ -176,7 +179,7 @@ describe('PrimeiroAtendimentoIaService', () => {
   });
 
   it('passa a análise para a agenda automática (#175) e grava o agendamento na decisão', async () => {
-    const { servico, tx, analisador, agendaIa } = setup({
+    const { servico, tx, analisador, agendaIa, humano } = setup({
       agenda: {
         decisao: 'AGENDOU',
         intencao: 'AGENDAR',
@@ -204,9 +207,7 @@ describe('PrimeiroAtendimentoIaService', () => {
       decisao: 'AGENDOU',
       agendamentoId: 'ag-1',
     });
-    expect(tx.conversaWhatsapp.update).not.toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: 'AGUARDANDO' } }),
-    );
+    expect(humano.registrarTransferencia).not.toHaveBeenCalled();
   });
 
   it('sem decisão da agenda, segue o decisor da #174', async () => {

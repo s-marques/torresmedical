@@ -3082,5 +3082,53 @@
   },
   "tiposAgendamento": {
     "agendavelIa": "Bookable by the WhatsApp AI (offered to the patient)"
+  },
+  "whatsappTransferencia": {
+    "semResposta": "No reply",
+    "alertaTitulo": "Conversation without a reply",
+    "alertaTexto": "This conversation has been waiting for reception beyond the configured limit.",
+    "devolver": "Return to AI",
+    "devolverTitulo": "Return the conversation to the AI?",
+    "devolverDescricao": "The virtual assistant will answer the customer's next messages again.",
+    "devolverConfirmar": "Return",
+    "devolvida": "Conversation returned to the AI.",
+    "encerrarDescricaoAguardando": "The conversation becomes Finished without being handled.",
+    "secao": "Transfer to reception",
+    "motivo": "Reason",
+    "intencao": "Detected intent",
+    "profissional": "Requested professional",
+    "servico": "Service",
+    "aguardandoDesde": "Waiting for reception since {{quando}}",
+    "config": {
+      "titulo": "No-reply conversation alert",
+      "descricao": "How long a transferred conversation can wait for reception before showing up in Alerts.",
+      "campo": "Minutes without a reply",
+      "ajuda": "Between {{min}} and {{max}} minutes.",
+      "salvo": "Settings saved.",
+      "erro": "Could not load the alert settings."
+    },
+    "motivos": {
+      "SEM_RESPOSTA_NA_BASE": "The AI could not find the answer in the knowledge base",
+      "PEDIDO_DE_AGENDA": "Scheduling request",
+      "MIDIA_NAO_SUPORTADA": "Media the AI cannot interpret",
+      "IA_INDISPONIVEL": "AI unavailable",
+      "RESPOSTA_INVALIDA": "Invalid AI response",
+      "NUMERO_EM_BYPASS": "Number in agent bypass",
+      "RISCO_CLINICO": "Clinical risk",
+      "PACIENTE_NAO_IDENTIFICADO": "Patient not identified",
+      "SEM_HORARIO_DISPONIVEL": "No time slot available",
+      "AGENDAMENTO_NAO_ENCONTRADO": "Appointment not found"
+    },
+    "intencoes": {
+      "AGENDAR": "Book an appointment",
+      "REMARCAR": "Reschedule an appointment",
+      "CANCELAR": "Cancel an appointment",
+      "DUVIDA_ADMINISTRATIVA": "Administrative question",
+      "VALORES": "Prices",
+      "LOCALIZACAO": "Location",
+      "LEAD_PROFISSIONAL": "Professional interested in renting a room",
+      "RISCO_CLINICO": "Clinical risk",
+      "OUTRO": "Other subject"
+    }
   }
 }

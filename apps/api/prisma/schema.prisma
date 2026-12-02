@@ -1673,6 +1673,12 @@ model ConversaWhatsapp {
   transferidaEm    DateTime?              @map("transferida_em") @db.Timestamptz(3)
   /// Resumo que o assistente virtual deixou para o atendente.
   observacaoBot    String?                @map("observacao_bot")
+  /// Por que a IA passou a conversa para a recepção (#176).
+  motivoTransferencia MotivoTransferenciaIa? @map("motivo_transferencia")
+  /// Desde quando aguarda a recepção; zera ao assumir, devolver à IA ou encerrar.
+  aguardandoHumanoDesde DateTime? @map("aguardando_humano_desde") @db.Timestamptz(3)
+  /// Quando o agendador avisou que a conversa passou do limite sem resposta (uma vez por espera).
+  alertaSemRespostaEm DateTime? @map("alerta_sem_resposta_em") @db.Timestamptz(3)
   createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1691,7 +1697,18 @@ model ConversaWhatsapp {
   @@index([contatoId])
   @@index([atendenteId])
   @@index([transferidaDeId])
+  @@index([status, aguardandoHumanoDesde])
   @@map("conversas_whatsapp")
+}
+
+/// Dono: comercial-atendimento. Alerta de conversa sem resposta (#176): uma única linha (id = 1),
+/// criada na primeira gravação; sem ela vale o padrão de 15 minutos.
+model ConfiguracaoAtendimentoHumano {
+  id                 Int      @id @default(1)
+  minutosSemResposta Int      @map("minutos_sem_resposta")
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("configuracao_atendimento_humano")
 }
 
 enum MensagemWhatsappDirecao {

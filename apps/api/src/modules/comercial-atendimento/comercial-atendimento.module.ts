@@ -90,6 +90,9 @@ import { PacientesDuplicidadeService } from './pacientes/pacientes-duplicidade.s
 import { PacientesService } from './pacientes/pacientes.service';
 import { AnunciosWhatsappController } from './whatsapp/anuncios-whatsapp.controller';
 import { AnunciosWhatsappService } from './whatsapp/anuncios-whatsapp.service';
+import { AtendimentoHumanoAgendador } from './whatsapp/atendimento-humano.agendador';
+import { AtendimentoHumanoController } from './whatsapp/atendimento-humano.controller';
+import { AtendimentoHumanoService } from './whatsapp/atendimento-humano.service';
 import { AtendimentoWhatsappController } from './whatsapp/atendimento-whatsapp.controller';
 import { AtendimentoWhatsappService } from './whatsapp/atendimento-whatsapp.service';
 import { ConversasWhatsappController } from './whatsapp/conversas-whatsapp.controller';
@@ -141,6 +144,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     VendasController,
     // Depois de ConversasWhatsappController: "contadores" não pode ser lido como `:id`.
     AtendimentoWhatsappController,
+    AtendimentoHumanoController,
     AnunciosWhatsappController,
   ],
   providers: [
@@ -166,6 +170,8 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     VendasService,
     ConversasWhatsappService,
     AtendimentoWhatsappService,
+    AtendimentoHumanoService,
+    AtendimentoHumanoAgendador,
     AnunciosWhatsappService,
     TagsAtendimentoService,
     CrmConfigService,

@@ -35,6 +35,7 @@ function conversa(parcial: Partial<ConversaWhatsapp> & { id: string }): Conversa
       telefone: '5565900000001',
     },
     canal: { id: CANAL_1, nome: 'Recepção' },
+    semResposta: false,
     createdAt: '2026-10-01T12:00:00.000Z',
     ...parcial,
   };
@@ -73,7 +74,8 @@ function api(rotas: Rotas = {}, usuario = USUARIO_TESTE) {
           meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
         }),
       [CONVERSAS]: () => pagina([ANA, SEM_NOME]),
-      [CONTADORES]: () => json({ BOT: 0, AGUARDANDO: 96, EM_ATENDIMENTO: 309, FINALIZADA: 973 }),
+      [CONTADORES]: () =>
+        json({ BOT: 0, AGUARDANDO: 96, EM_ATENDIMENTO: 309, FINALIZADA: 973, semResposta: 4 }),
       [TAGS]: () => pagina<TagAtendimento>([]),
       ...rotas,
     },
@@ -120,7 +122,7 @@ describe('WhatsApp (/atendimento)', () => {
         within(status)
           .getAllByRole('button')
           .map((b) => b.textContent),
-      ).toEqual(['Bot', 'Aguardando96', 'Em Atendimento309', 'Alertas', 'Finalizada973']),
+      ).toEqual(['Bot', 'Aguardando96', 'Em Atendimento309', 'Alertas4', 'Finalizada973']),
     );
     expect(within(status).getByRole('button', { name: /Aguardando/ })).toHaveAttribute(
       'aria-pressed',
@@ -147,7 +149,7 @@ describe('WhatsApp (/atendimento)', () => {
     });
   });
 
-  it('filtra por canal e por status; "Alertas" fica vazio sem consultar a API', async () => {
+  it('filtra por canal e por status; "Alertas" lista as conversas sem resposta', async () => {
     const { user, fetchMock } = renderTela();
     await screen.findByRole('list', { name: 'Conversas' });
 
@@ -165,10 +167,25 @@ describe('WhatsApp (/atendimento)', () => {
       expect(query(fetchMock, CONVERSAS).at(-1)).toMatchObject({ status: 'em-atendimento' }),
     );
 
-    const antes = chamadasPara(fetchMock, CONVERSAS).length;
-    await user.click(screen.getByRole('button', { name: 'Alertas' }));
-    expect(await screen.findByText('Nenhuma conversa encontrada')).toBeVisible();
-    expect(chamadasPara(fetchMock, CONVERSAS)).toHaveLength(antes);
+    await user.click(screen.getByRole('button', { name: /Alertas/ }));
+    await waitFor(() => {
+      const ultima = query(fetchMock, CONVERSAS).at(-1);
+      expect(ultima).toMatchObject({ canalId: CANAL_2, semResposta: 'true' });
+      expect(ultima).not.toHaveProperty('status');
+    });
+  });
+
+  it('a conversa que passou do limite sem resposta mostra o selo "Sem resposta"', async () => {
+    const ATRASADA = conversa({
+      id: '00000000-0000-4000-8000-0000000000d9',
+      semResposta: true,
+    });
+    renderTela(api({ [CONVERSAS]: () => pagina([ATRASADA, ANA]) }));
+
+    const lista = await screen.findByRole('list', { name: 'Conversas' });
+    const [primeira, segunda] = within(lista).getAllByRole('listitem');
+    expect(within(primeira!).getByText('Sem resposta')).toBeVisible();
+    expect(within(segunda!).queryByText('Sem resposta')).not.toBeInTheDocument();
   });
 
   it('carrega a próxima página ao chegar ao fim da lista', async () => {

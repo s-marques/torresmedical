@@ -9,9 +9,11 @@ import {
   ExternalLinkIcon,
   MegaphoneIcon,
   PanelRightIcon,
+  BotIcon,
   PhoneIcon,
   UserCheckIcon,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
@@ -30,18 +32,22 @@ export interface CabecalhoConversaProps {
   onAlternarPainel: () => void;
   onTransferir: () => void;
   onEncerrar: () => void;
+  onDevolver: () => void;
 }
 
 /**
- * Cabeçalho do painel: contato, canal, status e a origem do anúncio. Aguardando tem Assumir;
- * Em Atendimento, Transferir e Encerrar; Finalizada, só as tags.
+ * Cabeçalho do painel: contato, canal, status e a origem do anúncio. Aguardando tem Assumir,
+ * Devolver à IA e Encerrar; Em Atendimento, Transferir, Devolver à IA e Encerrar; Finalizada, só
+ * as tags.
  */
 export function CabecalhoConversa({
   conversa,
   onAlternarPainel,
   onTransferir,
   onEncerrar,
+  onDevolver,
 }: Readonly<CabecalhoConversaProps>) {
+  const { t } = useTranslation();
   const { contato, canal, anuncio, status } = conversa;
   const assumir = useAssumirConversa(conversa.id);
   const link = linkSeguro(anuncio?.url ?? null);
@@ -94,10 +100,16 @@ export function CabecalhoConversa({
             </Button>
           )}
           {status === 'EM_ATENDIMENTO' && (
+            <Button type="button" variant="outline" onClick={onTransferir}>
+              <ArrowRightLeftIcon aria-hidden />
+              Transferir
+            </Button>
+          )}
+          {(status === 'AGUARDANDO' || status === 'EM_ATENDIMENTO') && (
             <>
-              <Button type="button" variant="outline" onClick={onTransferir}>
-                <ArrowRightLeftIcon aria-hidden />
-                Transferir
+              <Button type="button" variant="outline" onClick={onDevolver}>
+                <BotIcon aria-hidden />
+                {t('whatsappTransferencia.devolver')}
               </Button>
               <Button type="button" variant="destructive" onClick={onEncerrar}>
                 <CheckCheckIcon aria-hidden />

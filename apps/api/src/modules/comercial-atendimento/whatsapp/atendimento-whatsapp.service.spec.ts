@@ -31,6 +31,10 @@ function conversa(parcial: Record<string, unknown> = {}) {
     transferidaDeId: null,
     transferidaEm: null,
     observacaoBot: null,
+    motivoTransferencia: null,
+    aguardandoHumanoDesde: null,
+    alertaSemRespostaEm: null,
+    decisoesIa: [],
     anuncioOrigem: null,
     anuncioTitulo: null,
     anuncioUrl: null,
@@ -248,23 +252,102 @@ describe('AtendimentoWhatsappService', () => {
 
       expect(conversaWhatsapp.update).toHaveBeenCalledWith({
         where: { id: ID },
-        data: { status: 'EM_ATENDIMENTO', atendenteId: USUARIO_ID },
+        data: {
+          status: 'EM_ATENDIMENTO',
+          atendenteId: USUARIO_ID,
+          aguardandoHumanoDesde: null,
+          alertaSemRespostaEm: null,
+        },
       });
       const outra = setup();
       expect((await erroDe(outra.service.assumir(ID))).getStatus()).toBe(409);
     });
 
-    it('encerrar: só Em Atendimento', async () => {
-      const { service, conversaWhatsapp } = setup();
+    it('encerrar: Aguardando ou Em Atendimento, e zera a espera da recepção', async () => {
+      const dados = {
+        status: 'FINALIZADA',
+        aguardandoHumanoDesde: null,
+        alertaSemRespostaEm: null,
+      };
+      for (const status of ['EM_ATENDIMENTO', 'AGUARDANDO']) {
+        const { service, conversaWhatsapp } = setup(conversa({ status }));
+        await service.encerrar(ID);
+        expect(conversaWhatsapp.update).toHaveBeenCalledWith({ where: { id: ID }, data: dados });
+      }
+      for (const status of ['FINALIZADA', 'BOT']) {
+        const outra = setup(conversa({ status }));
+        expect((await erroDe(outra.service.encerrar(ID))).getStatus()).toBe(409);
+      }
+    });
 
-      await service.encerrar(ID);
+    it('devolver à IA: volta para o bot, sem atendente, com aviso do sistema no histórico', async () => {
+      for (const status of ['EM_ATENDIMENTO', 'AGUARDANDO']) {
+        const { service, conversaWhatsapp, mensagemWhatsapp } = setup(conversa({ status }));
 
-      expect(conversaWhatsapp.update).toHaveBeenCalledWith({
-        where: { id: ID },
-        data: { status: 'FINALIZADA' },
+        await service.devolverParaIa(ID);
+
+        expect(conversaWhatsapp.update).toHaveBeenCalledWith({
+          where: { id: ID },
+          data: {
+            status: 'BOT',
+            atendenteId: null,
+            aguardandoHumanoDesde: null,
+            alertaSemRespostaEm: null,
+          },
+        });
+        expect(mensagemWhatsapp.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            conversaId: ID,
+            autor: 'SISTEMA',
+            conteudo: 'Conversa devolvida ao assistente virtual.',
+          }),
+        });
+      }
+      for (const status of ['BOT', 'FINALIZADA']) {
+        const outra = setup(conversa({ status }));
+        expect((await erroDe(outra.service.devolverParaIa(ID))).getStatus()).toBe(409);
+        expect(outra.mensagemWhatsapp.create).not.toHaveBeenCalled();
+      }
+    });
+
+    it('detalhe: motivo, intenção e dados coletados pela IA, e o alerta de sem resposta', async () => {
+      const desde = new Date('2026-10-14T11:00:00.000Z');
+      const { service } = setup(
+        conversa({
+          status: 'AGUARDANDO',
+          atendenteId: null,
+          motivoTransferencia: 'PEDIDO_DE_AGENDA',
+          aguardandoHumanoDesde: desde,
+          alertaSemRespostaEm: DATA,
+          observacaoBot: 'Resumo',
+          decisoesIa: [
+            { intencao: 'AGENDAR', profissionalDesejado: 'Dra. Fictícia', servico: 'Consulta' },
+          ],
+        }),
+      );
+
+      const detalhe = await service.detalhe(ID);
+
+      expect(detalhe.semResposta).toBe(true);
+      expect(detalhe.observacaoBot).toBe('Resumo');
+      expect(detalhe.transferenciaIa).toEqual({
+        motivo: 'PEDIDO_DE_AGENDA',
+        intencao: 'AGENDAR',
+        profissionalDesejado: 'Dra. Fictícia',
+        servico: 'Consulta',
+        aguardandoDesde: desde.toISOString(),
       });
-      const outra = setup(conversa({ status: 'FINALIZADA' }));
-      expect((await erroDe(outra.service.encerrar(ID))).getStatus()).toBe(409);
+      // Sem alerta, ou já devolvida ao bot, nada disso aparece.
+      const semAlerta = setup(
+        conversa({
+          status: 'AGUARDANDO',
+          alertaSemRespostaEm: null,
+          motivoTransferencia: 'RISCO_CLINICO',
+        }),
+      );
+      expect((await semAlerta.service.detalhe(ID)).semResposta).toBe(false);
+      const noBot = setup(conversa({ status: 'BOT', motivoTransferencia: 'RISCO_CLINICO' }));
+      expect((await noBot.service.detalhe(ID)).transferenciaIa).toBeNull();
     });
 
     it('transferir: só Em Atendimento, para outro usuário ativo', async () => {

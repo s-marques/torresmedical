@@ -82,6 +82,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'comissoes',
       'compra_itens',
       'compras',
+      'configuracao_atendimento_humano',
       'configuracao_confirmacao',
       'configuracao_pesquisa_profissional',
       'configuracoes_fiscais',

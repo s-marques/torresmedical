@@ -14,6 +14,7 @@ import { AgenteInstrucoesExtrasService } from '../../../configuracoes-gestao/ins
 import { AgenteInstrucoesService } from '../../../configuracoes-gestao/instrucoes-agente/agente-instrucoes.service';
 import { BaseConhecimentoService } from '../../../configuracoes-gestao/base-conhecimento/base-conhecimento.service';
 import type { MensagemProvedorIa } from '../../../painel/assistente/provedor-ia';
+import { AtendimentoHumanoService } from '../atendimento-humano.service';
 import { COMANDO_ENVIAR_MENSAGEM } from '../atendimento-whatsapp.service';
 import { AgendamentoIaService } from './agendamento-ia.service';
 import { AnalisadorIaService } from './analisador-ia.service';
@@ -64,6 +65,7 @@ export class PrimeiroAtendimentoIaService {
     private readonly analisador: AnalisadorIaService,
     private readonly leads: LeadsWhatsappService,
     private readonly agendaIa: AgendamentoIaService,
+    private readonly humano: AtendimentoHumanoService,
   ) {}
 
   async processar({ conversaId, mensagemId }: MensagemRecebida): Promise<ResultadoProcessamento> {
@@ -92,9 +94,12 @@ export class PrimeiroAtendimentoIaService {
 
     if (decisao.texto) await this.responder(conversaId, decisao.texto);
     if (decisao.transferir) {
-      await tx.conversaWhatsapp.update({
-        where: { id: conversaId },
-        data: { status: 'AGUARDANDO' },
+      await this.humano.registrarTransferencia({
+        conversaId,
+        motivo: decisao.motivoTransferencia,
+        intencao: decisao.intencao,
+        profissionalDesejado: decisao.profissionalDesejado,
+        servico: decisao.servico,
       });
     }
     await tx.decisaoIaWhatsapp.create({

@@ -158,9 +158,29 @@ describe('IA de primeiro atendimento no WhatsApp (e2e)', () => {
 
     expect(await processar(conversa.id, mensagem.id)).toBe('TRANSFERIU');
 
+    const aguardando = await prisma.conversaWhatsapp.findUniqueOrThrow({
+      where: { id: conversa.id },
+    });
+    expect(aguardando).toMatchObject({
+      status: 'AGUARDANDO',
+      motivoTransferencia: 'SEM_RESPOSTA_NA_BASE',
+      alertaSemRespostaEm: null,
+    });
+    expect(aguardando.aguardandoHumanoDesde).toBeInstanceOf(Date);
+    // #176: o resumo leva motivo, intenção e a conversa; o aviso do sistema marca a transferência.
+    expect(aguardando.observacaoBot).toContain(
+      'Motivo da transferência: A IA não encontrou a resposta na base de conhecimento.',
+    );
+    expect(aguardando.observacaoBot).toContain('Intenção detectada: Dúvida administrativa.');
+    expect(aguardando.observacaoBot).toContain('- Cliente: Vocês aceitam o convênio Exemplo?');
     expect(
-      (await prisma.conversaWhatsapp.findUniqueOrThrow({ where: { id: conversa.id } })).status,
-    ).toBe('AGUARDANDO');
+      await prisma.mensagemWhatsapp.findFirst({
+        where: { conversaId: conversa.id, autor: 'SISTEMA' },
+      }),
+    ).toMatchObject({
+      conteudo:
+        'Conversa transferida para a recepção: A IA não encontrou a resposta na base de conhecimento.',
+    });
     expect(
       await prisma.decisaoIaWhatsapp.findUniqueOrThrow({ where: { mensagemId: mensagem.id } }),
     ).toMatchObject({
@@ -281,7 +301,7 @@ describe('IA de primeiro atendimento no WhatsApp (e2e)', () => {
     expect(responder).not.toHaveBeenCalled();
     expect(
       await prisma.mensagemWhatsapp.count({
-        where: { conversaId: conversa.id, direcao: 'ENVIADA' },
+        where: { conversaId: conversa.id, direcao: 'ENVIADA', autor: { not: 'SISTEMA' } },
       }),
     ).toBe(0);
     expect(

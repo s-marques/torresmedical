@@ -4,6 +4,7 @@ import type {
   ArquivoLink,
   EnviarMensagemWhatsappInput,
   ListMensagensWhatsappQuery,
+  TransferenciaIa,
   TransferirConversaWhatsappInput,
 } from '@torres/shared';
 import type {
@@ -36,6 +37,12 @@ const COM_RELACOES = {
   // Resumo do anúncio: o último clique e quantos cliques a conversa teve.
   anuncios: { orderBy: { cliqueEm: 'desc' }, take: 1 },
   _count: { select: { anuncios: true } },
+  // Intenção e dados coletados pela IA na última transferência para a recepção (#176).
+  decisoesIa: {
+    where: { motivoTransferencia: { not: null } },
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+  },
 } satisfies Prisma.ConversaWhatsappInclude;
 
 type ConversaCompleta = Prisma.ConversaWhatsappGetPayload<{ include: typeof COM_RELACOES }>;
@@ -66,6 +73,8 @@ export interface ConversaWhatsappDetalheDto {
   atendente: { id: string; nome: string } | null;
   transferencia: { de: string | null; em: Date } | null;
   observacaoBot: string | null;
+  transferenciaIa: TransferenciaIa | null;
+  semResposta: boolean;
   anuncio: {
     origem: string;
     titulo: string | null;
@@ -213,21 +222,72 @@ export class AtendimentoWhatsappService {
     );
     await this.txHost.tx.conversaWhatsapp.update({
       where: { id },
-      data: { status: 'EM_ATENDIMENTO', atendenteId: this.contexto.getUserId() ?? null },
+      data: {
+        status: 'EM_ATENDIMENTO',
+        atendenteId: this.contexto.getUserId() ?? null,
+        aguardandoHumanoDesde: null,
+        alertaSemRespostaEm: null,
+      },
     });
     return this.detalhe(id);
   }
 
-  /** Em Atendimento → Finalizada. */
+  /** Aguardando ou Em Atendimento → Finalizada. */
   async encerrar(id: string): Promise<ConversaWhatsappDetalheDto> {
     const conversa = await this.carregar(id);
-    this.exigirStatus(
-      conversa,
-      'EM_ATENDIMENTO',
-      'CONVERSA_STATUS_INVALIDO',
-      'Só é possível encerrar uma conversa em atendimento.',
-    );
-    await this.txHost.tx.conversaWhatsapp.update({ where: { id }, data: { status: 'FINALIZADA' } });
+    if (conversa.status !== 'EM_ATENDIMENTO' && conversa.status !== 'AGUARDANDO') {
+      throw new BusinessException(
+        'CONVERSA_STATUS_INVALIDO',
+        'Só é possível encerrar uma conversa aguardando ou em atendimento.',
+        { status: 409 },
+      );
+    }
+    await this.txHost.tx.conversaWhatsapp.update({
+      where: { id },
+      data: { status: 'FINALIZADA', aguardandoHumanoDesde: null, alertaSemRespostaEm: null },
+    });
+    return this.detalhe(id);
+  }
+
+  /**
+   * Aguardando ou Em Atendimento → Bot: a IA volta a responder a próxima mensagem do cliente
+   * (confirmado pelo dev: qualquer atendente com permissão pode devolver). Deixa um aviso do
+   * sistema no histórico.
+   */
+  async devolverParaIa(id: string): Promise<ConversaWhatsappDetalheDto> {
+    const conversa = await this.carregar(id);
+    if (conversa.status !== 'EM_ATENDIMENTO' && conversa.status !== 'AGUARDANDO') {
+      throw new BusinessException(
+        'CONVERSA_STATUS_INVALIDO',
+        'Só é possível devolver à IA uma conversa aguardando ou em atendimento.',
+        { status: 409 },
+      );
+    }
+    const agora = new Date();
+    await this.txHost.tx.conversaWhatsapp.update({
+      where: { id },
+      data: {
+        status: 'BOT',
+        atendenteId: null,
+        aguardandoHumanoDesde: null,
+        alertaSemRespostaEm: null,
+      },
+    });
+    await this.txHost.tx.mensagemWhatsapp.create({
+      data: {
+        conversaId: id,
+        direcao: 'ENVIADA',
+        autor: 'SISTEMA',
+        status: 'ENVIADA',
+        tipo: 'TEXTO',
+        conteudo: 'Conversa devolvida ao assistente virtual.',
+        enviadaEm: agora,
+      },
+    });
+    await this.txHost.tx.conversaWhatsapp.update({
+      where: { id },
+      data: { ultimaMensagemEm: agora },
+    });
     return this.detalhe(id);
   }
 
@@ -358,6 +418,8 @@ export class AtendimentoWhatsappService {
           }
         : null,
       observacaoBot: conversa.observacaoBot,
+      transferenciaIa: toTransferenciaIa(conversa),
+      semResposta: conversa.status === 'AGUARDANDO' && conversa.alertaSemRespostaEm !== null,
       anuncio: this.toAnuncio(conversa),
       tags: conversa.tags
         .filter(({ tag }) => tag.deletedAt === null)
@@ -391,6 +453,19 @@ export class AtendimentoWhatsappService {
     const ids = mensagens.flatMap((m) => [m.autorUsuarioId, m.respondeA?.autorUsuarioId]);
     return this.usuarios.nomesPorIds(ids.filter((id): id is string => Boolean(id)));
   }
+}
+
+/** Motivo, intenção e dados coletados pela IA; só aparece enquanto a conversa não volta ao bot. */
+function toTransferenciaIa(conversa: ConversaCompleta): TransferenciaIa | null {
+  if (conversa.status === 'BOT' || !conversa.motivoTransferencia) return null;
+  const [decisao] = conversa.decisoesIa;
+  return {
+    motivo: conversa.motivoTransferencia,
+    intencao: decisao?.intencao ?? null,
+    profissionalDesejado: decisao?.profissionalDesejado ?? null,
+    servico: decisao?.servico ?? null,
+    aguardandoDesde: conversa.aguardandoHumanoDesde?.toISOString() ?? null,
+  };
 }
 
 function toMensagemDto(
