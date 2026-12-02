@@ -47,6 +47,11 @@ export const FUNCIONARIO_EXPORT_DEFINITIONS: readonly ExportColumn<
     type: 'currency',
     value: (f) => (f.salario === null ? null : Number(f.salario)),
   },
+  {
+    key: 'dataDemissao',
+    header: 'Data de Demissão',
+    value: (f) => f.dataDemissao?.toISOString().slice(0, 10) ?? '',
+  },
   { key: 'status', header: 'Status', value: (f) => (f.ativo ? 'Ativo' : 'Inativo') },
 ];
 
@@ -143,19 +148,22 @@ export class FuncionariosService extends EntidadeLookupService<
   }
 
   private dados(input: CreateFuncionarioInput): Prisma.FuncionarioUncheckedCreateInput {
-    const { status, cargoId, dataNascimento, dataAdmissao, salario, ...campos } = input;
+    const { status, cargoId, dataNascimento, dataAdmissao, dataDemissao, salario, ...campos } =
+      input;
     return {
       ...campos,
       cargoId,
       ativo: status === 'ativo',
       dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
       dataAdmissao: dataAdmissao ? new Date(dataAdmissao) : null,
+      dataDemissao: dataDemissao ? new Date(dataDemissao) : null,
       salario: salario ?? null,
     };
   }
 
   private toDto(funcionario: FuncionarioComCargo): FuncionarioDto {
-    const { cargo, salario, dataNascimento, dataAdmissao, ativo, ...resto } = funcionario;
+    const { cargo, salario, dataNascimento, dataAdmissao, dataDemissao, ativo, ...resto } =
+      funcionario;
     return {
       ...resto,
       cargoNome: cargo?.nome ?? null,
@@ -163,6 +171,7 @@ export class FuncionariosService extends EntidadeLookupService<
       salario: salario === null ? null : salario.toString(),
       dataNascimento: dataNascimento ? dataNascimento.toISOString().slice(0, 10) : null,
       dataAdmissao: dataAdmissao ? dataAdmissao.toISOString().slice(0, 10) : null,
+      dataDemissao: dataDemissao ? dataDemissao.toISOString().slice(0, 10) : null,
       ativo,
       createdAt: funcionario.createdAt.toISOString(),
       updatedAt: funcionario.updatedAt.toISOString(),

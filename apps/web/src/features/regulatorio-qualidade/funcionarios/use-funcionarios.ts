@@ -66,6 +66,7 @@ function paraEntrada(f: Funcionario): UpdateFuncionarioInput {
     rg: f.rg ?? '',
     dataNascimento: f.dataNascimento ?? '',
     dataAdmissao: f.dataAdmissao ?? '',
+    dataDemissao: f.dataDemissao ?? '',
     telefone: f.telefone ?? '',
     email: f.email ?? '',
     endereco: f.endereco ?? '',

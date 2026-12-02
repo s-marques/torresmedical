@@ -66,32 +66,38 @@ const tipoContratoOpcional = z
  * "Editar Funcionario"). Só o Nome é obrigatório (único campo com `*` no print do dev).
  * Departamento não é campo próprio: vem do Cargo selecionado (confirmado pelo dev na issue #67).
  */
-export const funcionarioInputSchema = z.strictObject({
-  nome: textoObrigatorio('Nome', { max: FUNCIONARIO_NOME_MAX }),
-  cpf: digitosOpcional('CPF', [11]).refine((valor) => valor === null || cpfValido(valor), {
-    error: 'CPF inválido',
-  }),
-  rg: textoOpcional(20, 'RG'),
-  dataNascimento: dataOpcional('Data de Nascimento'),
-  dataAdmissao: dataOpcional('Data de Admissão'),
-  telefone: digitosOpcional('Telefone', [10, 11]),
-  email: z
-    .union([z.literal(''), z.email({ error: 'Email inválido' })])
-    .nullish()
-    .transform((valor) => valor || null),
-  endereco: textoOpcional(200, 'Endereço'),
-  cargoId: z.uuid({ error: 'Cargo inválido' }).nullish().default(null),
-  salario: z.number().nonnegative({ error: 'Salário inválido' }).nullish(),
-  tipoContrato: tipoContratoOpcional,
-  cargaHoraria: z.number().int().nonnegative({ error: 'Carga Horária inválida' }).nullish(),
-  pis: textoOpcional(20, 'PIS'),
-  ctps: textoOpcional(20, 'CTPS'),
-  banco: textoOpcional(100, 'Banco'),
-  agencia: textoOpcional(20, 'Agência'),
-  conta: textoOpcional(20, 'Conta'),
-  status: ativoStatusSchema.default('ativo'),
-  observacoes: textoOpcional(2000, 'Observações'),
-});
+export const funcionarioInputSchema = z
+  .strictObject({
+    nome: textoObrigatorio('Nome', { max: FUNCIONARIO_NOME_MAX }),
+    cpf: digitosOpcional('CPF', [11]).refine((valor) => valor === null || cpfValido(valor), {
+      error: 'CPF inválido',
+    }),
+    rg: textoOpcional(20, 'RG'),
+    dataNascimento: dataOpcional('Data de Nascimento'),
+    dataAdmissao: dataOpcional('Data de Admissão'),
+    dataDemissao: dataOpcional('Data de Demissão'),
+    telefone: digitosOpcional('Telefone', [10, 11]),
+    email: z
+      .union([z.literal(''), z.email({ error: 'Email inválido' })])
+      .nullish()
+      .transform((valor) => valor || null),
+    endereco: textoOpcional(200, 'Endereço'),
+    cargoId: z.uuid({ error: 'Cargo inválido' }).nullish().default(null),
+    salario: z.number().nonnegative({ error: 'Salário inválido' }).nullish(),
+    tipoContrato: tipoContratoOpcional,
+    cargaHoraria: z.number().int().nonnegative({ error: 'Carga Horária inválida' }).nullish(),
+    pis: textoOpcional(20, 'PIS'),
+    ctps: textoOpcional(20, 'CTPS'),
+    banco: textoOpcional(100, 'Banco'),
+    agencia: textoOpcional(20, 'Agência'),
+    conta: textoOpcional(20, 'Conta'),
+    status: ativoStatusSchema.default('ativo'),
+    observacoes: textoOpcional(2000, 'Observações'),
+  })
+  .refine((f) => !f.dataAdmissao || !f.dataDemissao || f.dataDemissao >= f.dataAdmissao, {
+    error: 'A data de demissão não pode ser anterior à data de admissão',
+    path: ['dataDemissao'],
+  });
 
 export type FuncionarioFormInput = z.input<typeof funcionarioInputSchema>;
 export type CreateFuncionarioInput = z.output<typeof funcionarioInputSchema>;
@@ -127,6 +133,7 @@ export const FUNCIONARIO_EXPORT_COLUMNS = [
   'telefone',
   'tipoContrato',
   'salario',
+  'dataDemissao',
   'status',
 ] as const;
 export type FuncionarioExportColumn = (typeof FUNCIONARIO_EXPORT_COLUMNS)[number];
@@ -146,6 +153,7 @@ export const funcionarioSchema = z.object({
   rg: texto,
   dataNascimento: texto,
   dataAdmissao: texto,
+  dataDemissao: texto,
   telefone: texto,
   email: texto,
   endereco: texto,
