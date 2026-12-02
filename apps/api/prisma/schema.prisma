@@ -3646,6 +3646,9 @@ enum EnvioCampanhaStatus {
   ENFILEIRADO
   FALHA
   CANCELADO
+  /// Enviado pelo sistema legado (histórico migrado). O legado não guarda o status da entrega;
+  /// `enfileiradoEm` e `programadoPara` recebem a data do envio.
+  ENVIADO
 
   @@map("envio_campanha_status")
 }
