@@ -121,6 +121,13 @@ Total no mapa: **70** telas em **9** módulos.
 
 Nenhuma.
 
+## Decisões registradas
+
+- **WhatsApp multinúmero (#173):** modelo-alvo é a **Cloud API oficial da Meta**; a DinastiAPI fica só como
+  ponte nos números atuais. Detalhes, riscos e custos em
+  [whatsapp-multinumero.md](../decisoes/whatsapp-multinumero.md); roteiro da PoC em
+  [whatsapp-multinumero-como-testar.md](../decisoes/whatsapp-multinumero-como-testar.md).
+
 ## Observações
 
 - Inventário somente leitura: as telas foram apenas abertas e lidas; nenhum botão foi clicado, nenhum campo preenchido e requisições de escrita (POST/PUT/PATCH/DELETE) foram bloqueadas.
