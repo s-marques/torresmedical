@@ -50,7 +50,7 @@ describe('Funcionários (e2e)', () => {
 
   function criarNoBanco(
     nome: string,
-    extra: { cargoId?: string; ativo?: boolean; deletedAt?: Date } = {},
+    extra: { cargoId?: string; ativo?: boolean; deletedAt?: Date; dataDemissao?: Date } = {},
   ) {
     return prisma.funcionario.create({ data: { nome, ...extra } });
   }
@@ -148,6 +148,42 @@ describe('Funcionários (e2e)', () => {
       await expectNoAudit(prisma, { entity: ENTITY });
     });
 
+    it('201 com data de demissão; 400 quando anterior à admissão', async () => {
+      const res = await http()
+        .post(BASE)
+        .send({
+          nome: 'Saiu',
+          dataAdmissao: '2026-05-26',
+          dataDemissao: '2026-08-01',
+          status: 'inativo',
+        })
+        .expect(201);
+      expect(funcionarioSchema.parse(res.body)).toMatchObject({
+        dataAdmissao: '2026-05-26',
+        dataDemissao: '2026-08-01',
+        ativo: false,
+      });
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: ENTITY,
+        entityId: res.body.id,
+        before: null,
+        after: { dataDemissao: '2026-08-01' },
+        userId: usuario.id,
+      });
+
+      const erro = await http()
+        .post(BASE)
+        .send({ nome: 'Errado', dataAdmissao: '2026-05-26', dataDemissao: '2026-05-01' })
+        .expect(400);
+      expect(erro.body.details).toEqual([
+        expect.objectContaining({
+          field: 'dataDemissao',
+          message: 'A data de demissão não pode ser anterior à data de admissão',
+        }),
+      ]);
+    });
+
     it('400 para tipo de contrato e cargo inválidos', async () => {
       const res = await http()
         .post(BASE)
@@ -177,6 +213,25 @@ describe('Funcionários (e2e)', () => {
         entityId: funcionario.id,
         before: { nome: 'Alfa', ativo: true },
         after: { nome: 'Alfa Editado', ativo: false },
+        userId: usuario.id,
+      });
+    });
+
+    it('200: registra a data de demissão e audita before/after', async () => {
+      const funcionario = await criarNoBanco('Alfa');
+
+      const res = await http()
+        .patch(`${BASE}/${funcionario.id}`)
+        .send({ nome: 'Alfa', dataDemissao: '2026-09-15', status: 'inativo' })
+        .expect(200);
+
+      expect(res.body.dataDemissao).toBe('2026-09-15');
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: funcionario.id,
+        before: { dataDemissao: null },
+        after: { dataDemissao: '2026-09-15' },
         userId: usuario.id,
       });
     });
@@ -229,6 +284,7 @@ describe('Funcionários (e2e)', () => {
       await criarNoBanco('Beta', { cargoId: cargo.id });
       await criarNoBanco('Alfa');
       await criarNoBanco('Gama', { ativo: false });
+      await criarNoBanco('Demitido', { dataDemissao: new Date('2026-06-30') });
 
       const res = await binary(
         http().get(`${BASE}/export`).query({ format: 'xlsx', status: 'ativo', sort: 'nome:asc' }),
@@ -245,10 +301,12 @@ describe('Funcionários (e2e)', () => {
         'Telefone',
         'Tipo Contrato',
         'Salário',
+        'Data de Demissão',
         'Status',
       ]);
-      expect(rows.slice(1).map((r) => r[0])).toEqual(['Alfa', 'Beta']);
-      expect(rows[2]).toEqual(['Beta', 'Gerente', 'Diretoria', '', '', undefined, 'Ativo']);
+      expect(rows.slice(1).map((r) => r[0])).toEqual(['Alfa', 'Beta', 'Demitido']);
+      expect(rows[3]?.[6]).toBe('2026-06-30');
+      expect(rows[2]).toEqual(['Beta', 'Gerente', 'Diretoria', '', '', undefined, '', 'Ativo']);
       await expectAudit(prisma, {
         action: 'EXPORT',
         entity: ENTITY,

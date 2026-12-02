@@ -1,5 +1,5 @@
 import { type Cargo, type Funcionario } from '@torres/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp } from '@/test/render-app';
@@ -19,6 +19,7 @@ function funcionario(parcial: Partial<Funcionario> = {}): Funcionario {
     rg: null,
     dataNascimento: null,
     dataAdmissao: null,
+    dataDemissao: null,
     telefone: '65999998888',
     email: null,
     endereco: null,
@@ -97,6 +98,24 @@ describe('Funcionários (/funcionarios)', () => {
     expect(within(linha).getByText('CLT')).toBeVisible();
     expect(within(linha).getByText(/1\.800,00/)).toBeVisible();
     expect(within(linha).getByText('Ativo')).toBeVisible();
+  });
+
+  it('coluna Data de Demissão começa oculta e pode ser mostrada pelo menu Colunas', async () => {
+    const fetchMock = apiFalsa({
+      rotas: {
+        [API_FUNCIONARIOS]: () =>
+          pagina([funcionario({ ativo: false, dataDemissao: '2026-06-30' })]),
+        [API_CARGOS]: () => pagina([cargo()]),
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    const linha = (await screen.findByText('Ana Teste')).closest('tr') as HTMLElement;
+    expect(within(linha).queryByText('30/06/2026')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Colunas' }));
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Data de Demissão' }));
+
+    expect(await within(linha).findByText('30/06/2026')).toBeVisible();
   });
 
   it('troca para a aba Cargos e mostra a listagem de cargos', async () => {
@@ -184,6 +203,37 @@ describe('Funcionários (/funcionarios)', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(corpo).toMatchObject({ nome: 'Ana Editada' });
+  });
+
+  it('Editar Funcionario: envia a data de demissão e recusa data anterior à admissão', async () => {
+    let corpo: { dataDemissao?: string } | undefined;
+    const fetchMock = apiFalsa({
+      rotas: {
+        [API_FUNCIONARIOS]: () => pagina([funcionario({ dataAdmissao: '2026-05-26' })]),
+        [`${API_FUNCIONARIOS}/${ID_1}`]: (init) => {
+          corpo = JSON.parse(String(init?.body));
+          return json(funcionario({ dataDemissao: '2026-06-30' }));
+        },
+        [API_CARGOS]: () => pagina([cargo()]),
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    const linha = (await screen.findByText('Ana Teste')).closest('tr') as HTMLElement;
+
+    await user.click(within(linha).getByRole('button', { name: 'Ações' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Editar' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar Funcionario' });
+    const campo = within(modal).getByLabelText('Data de Demissão');
+    fireEvent.change(campo, { target: { value: '2026-01-10' } });
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+    expect(
+      await within(modal).findByText('A data de demissão não pode ser anterior à data de admissão'),
+    ).toBeInTheDocument();
+    expect(corpo).toBeUndefined();
+
+    fireEvent.change(campo, { target: { value: '2026-06-30' } });
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpo?.dataDemissao).toBe('2026-06-30'));
   });
 
   it('Excluir Funcionario: confirma e chama DELETE', async () => {

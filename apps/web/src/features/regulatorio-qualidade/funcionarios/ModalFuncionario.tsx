@@ -31,6 +31,7 @@ function valoresIniciais(f?: Funcionario): FuncionarioFormInput {
     rg: f?.rg ?? '',
     dataNascimento: f?.dataNascimento ?? '',
     dataAdmissao: f?.dataAdmissao ?? '',
+    dataDemissao: f?.dataDemissao ?? '',
     telefone: f?.telefone ?? '',
     email: f?.email ?? '',
     endereco: f?.endereco ?? '',
@@ -85,6 +86,7 @@ export function ModalFuncionario({ funcionario, onFechar }: Readonly<ModalFuncio
         <FormField name="rg" label="RG" />
         <FormField name="dataNascimento" label="Data de Nascimento" tipo="data" />
         <FormField name="dataAdmissao" label="Data de Admissão" tipo="data" />
+        <FormField name="dataDemissao" label="Data de Demissão" tipo="data" />
         <FormField name="telefone" label="Telefone" tipo="telefone" />
         <FormField name="email" label="Email" tipo="email" />
         <FormField name="endereco" label="Endereço" className="sm:col-span-2" />

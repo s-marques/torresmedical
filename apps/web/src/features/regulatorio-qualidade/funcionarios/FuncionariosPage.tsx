@@ -181,6 +181,13 @@ function AbaFuncionarios({
       celula: (f) => moeda(f.salario),
     },
     {
+      id: 'dataDemissao',
+      titulo: 'Data de Demissão',
+      exportavel: true,
+      oculta: true,
+      celula: (f) => (f.dataDemissao ? formatarData(f.dataDemissao) : '-'),
+    },
+    {
       id: 'status',
       titulo: 'Status',
       ordenavel: true,

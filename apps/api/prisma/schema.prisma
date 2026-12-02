@@ -1113,6 +1113,7 @@ model Funcionario {
   rg             String?
   dataNascimento DateTime?     @map("data_nascimento") @db.Date
   dataAdmissao   DateTime?     @map("data_admissao") @db.Date
+  dataDemissao   DateTime?     @map("data_demissao") @db.Date
   email          String?
   telefone       String?
   endereco       String?
