@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { erroObrigatorio, textoObrigatorio } from '../common/obrigatorio';
+import { evolucaoSchema, receitaSchema } from './atendimento-medico';
 import { modeloRespostasSchema } from './modelo-prontuario';
 
 /**
@@ -200,3 +201,13 @@ export type AtendimentoVersao = z.infer<typeof atendimentoVersaoSchema>;
 
 export const atendimentoVersaoListaSchema = z.object({ data: z.array(atendimentoVersaoSchema) });
 export type AtendimentoVersaoLista = z.infer<typeof atendimentoVersaoListaSchema>;
+
+// --- Evoluções e receitas do atendimento (issue #290) -------------------------------------------
+
+/** `GET .../atendimentos/:atendimentoId/evolucoes`: da mais antiga para a mais recente. */
+export const atendimentoEvolucaoListaSchema = z.object({ data: z.array(evolucaoSchema) });
+export type AtendimentoEvolucaoLista = z.infer<typeof atendimentoEvolucaoListaSchema>;
+
+/** `GET .../atendimentos/:atendimentoId/receitas`: da mais antiga para a mais recente. */
+export const atendimentoReceitaListaSchema = z.object({ data: z.array(receitaSchema) });
+export type AtendimentoReceitaLista = z.infer<typeof atendimentoReceitaListaSchema>;

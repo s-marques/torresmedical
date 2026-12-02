@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   ATENDIMENTO_TIPO_ROTULOS,
+  EVOLUCAO_TIPO_ROTULOS,
   type Anamnese,
   type AtendimentoTipo,
   type Atendimento as AtendimentoDto,
@@ -100,6 +101,13 @@ function toAnamneseDto(anamnese: AnamneseModel, profissionalNome: string | null)
 
 function resumoAtendimento(a: AtendimentoModel): string | null {
   return a.conduta || a.diagnostico || a.evolucao || a.queixa || null;
+}
+
+const RESUMO_MAX = 500;
+
+/** Evolução e receita podem ter milhares de caracteres: a linha do histórico mostra o começo. */
+function resumoCurto(texto: string): string {
+  return texto.length > RESUMO_MAX ? `${texto.slice(0, RESUMO_MAX).trimEnd()}…` : texto;
 }
 
 function resumoAnamnese(a: AnamneseModel): string | null {
@@ -406,13 +414,24 @@ export class ProntuariosService {
       ...NAO_EXCLUIDOS,
       profissionalId: this.escopo.filtroProfissional(),
     };
-    const [atendimentos, anamneses, prescricoes] = await Promise.all([
+    const doAtendimento = { atendimento: { is: where } };
+    const [atendimentos, anamneses, prescricoes, evolucoes, receitas] = await Promise.all([
       this.txHost.tx.atendimento.findMany({ where, orderBy: { createdAt: 'desc' } }),
       this.txHost.tx.anamnese.findMany({ where, orderBy: { createdAt: 'desc' } }),
       this.prescricoes.todasDoPaciente(pacienteId),
+      this.txHost.tx.atendimentoEvolucao.findMany({
+        where: { deletedAt: null, ...doAtendimento },
+        include: { atendimento: { select: { profissionalId: true } } },
+      }),
+      this.txHost.tx.atendimentoReceita.findMany({
+        where: { deletedAt: null, ...doAtendimento },
+        include: { atendimento: { select: { profissionalId: true } } },
+      }),
     ]);
     const nomes = await this.nomesProfissionais([
       ...atendimentos.map((a) => a.profissionalId),
+      ...evolucoes.map((e) => e.atendimento.profissionalId),
+      ...receitas.map((r) => r.atendimento.profissionalId),
       ...anamneses.map((a) => a.profissionalId).filter((id): id is string => id !== null),
     ]);
 
@@ -440,6 +459,22 @@ export class ProntuariosService {
         data: p.createdAt,
         profissionalNome: p.profissionalNome,
         resumo: p.medicacao,
+      })),
+      ...evolucoes.map((e): HistoricoClinicoItem => ({
+        id: e.id,
+        tipo: 'EVOLUCAO',
+        rotulo: EVOLUCAO_TIPO_ROTULOS[e.tipo],
+        data: e.createdAt.toISOString(),
+        profissionalNome: nomes.get(e.atendimento.profissionalId) ?? null,
+        resumo: resumoCurto(e.texto),
+      })),
+      ...receitas.map((r): HistoricoClinicoItem => ({
+        id: r.id,
+        tipo: 'RECEITA_ATENDIMENTO',
+        rotulo: r.controlada ? 'Receita do atendimento (controlada)' : 'Receita do atendimento',
+        data: r.createdAt.toISOString(),
+        profissionalNome: nomes.get(r.atendimento.profissionalId) ?? null,
+        resumo: resumoCurto(r.texto),
       })),
     ].sort((x, y) => y.data.localeCompare(x.data));
 

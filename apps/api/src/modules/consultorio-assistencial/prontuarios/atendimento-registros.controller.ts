@@ -11,6 +11,8 @@ import {
   atendimentoDocumentoInputSchema,
   atendimentoDocumentoListaSchema,
   atendimentoDocumentoSchema,
+  atendimentoEvolucaoListaSchema,
+  atendimentoReceitaListaSchema,
   atendimentoSchema,
   atendimentoVersaoListaSchema,
   atendimentoVersaoSchema,
@@ -21,6 +23,8 @@ import {
   type AtendimentoAnexoLista,
   type AtendimentoDocumento,
   type AtendimentoDocumentoLista,
+  type AtendimentoEvolucaoLista,
+  type AtendimentoReceitaLista,
   type AtendimentoVersao,
   type AtendimentoVersaoLista,
   type CreateAdendoInput,
@@ -36,6 +40,7 @@ import { ZodValidationPipe } from '../../../common/validation/zod-validation.pip
 import { AtendimentoAnexosService } from './atendimento-anexos.service';
 import { AtendimentoAssinaturaService } from './atendimento-assinatura.service';
 import { AtendimentoDocumentosService } from './atendimento-documentos.service';
+import { AtendimentoEvolucoesReceitasService } from './atendimento-evolucoes-receitas.service';
 
 const BASE = ':pacienteId/atendimentos/:atendimentoId';
 
@@ -50,6 +55,7 @@ export class AtendimentoRegistrosController {
     private readonly assinatura: AtendimentoAssinaturaService,
     private readonly anexos: AtendimentoAnexosService,
     private readonly documentos: AtendimentoDocumentosService,
+    private readonly evolucoesReceitas: AtendimentoEvolucoesReceitasService,
   ) {}
 
   // --- Edição, assinatura e versões ----------------------------------------------------------
@@ -114,6 +120,32 @@ export class AtendimentoRegistrosController {
     @IdParam('atendimentoId') atendimentoId: string,
   ): Promise<AtendimentoVersaoLista> {
     return this.assinatura.versoes(pacienteId, atendimentoId);
+  }
+
+  // --- Evoluções e receitas (somente leitura, #290) ------------------------------------------
+
+  @Get(`${BASE}/evolucoes`)
+  @RequirePermission('consultorio-assistencial.prontuarios.ver')
+  @ApiOperation({ summary: 'Evoluções registradas no atendimento (da mais antiga à mais recente)' })
+  @ApiZodResponse(200, atendimentoEvolucaoListaSchema)
+  @ApiErrorResponses(400, 401, 403, 404)
+  listarEvolucoes(
+    @IdParam('pacienteId') pacienteId: string,
+    @IdParam('atendimentoId') atendimentoId: string,
+  ): Promise<AtendimentoEvolucaoLista> {
+    return this.evolucoesReceitas.evolucoes(pacienteId, atendimentoId);
+  }
+
+  @Get(`${BASE}/receitas`)
+  @RequirePermission('consultorio-assistencial.prontuarios.ver')
+  @ApiOperation({ summary: 'Receitas manuais do atendimento (da mais antiga à mais recente)' })
+  @ApiZodResponse(200, atendimentoReceitaListaSchema)
+  @ApiErrorResponses(400, 401, 403, 404)
+  listarReceitas(
+    @IdParam('pacienteId') pacienteId: string,
+    @IdParam('atendimentoId') atendimentoId: string,
+  ): Promise<AtendimentoReceitaLista> {
+    return this.evolucoesReceitas.receitas(pacienteId, atendimentoId);
   }
 
   // --- Exames e anexos -----------------------------------------------------------------------

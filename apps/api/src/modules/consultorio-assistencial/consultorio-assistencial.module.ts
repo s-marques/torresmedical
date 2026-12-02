@@ -20,6 +20,7 @@ import { AtendimentoAcessoService } from './prontuarios/atendimento-acesso.servi
 import { AtendimentoAnexosService } from './prontuarios/atendimento-anexos.service';
 import { AtendimentoAssinaturaService } from './prontuarios/atendimento-assinatura.service';
 import { AtendimentoDocumentosService } from './prontuarios/atendimento-documentos.service';
+import { AtendimentoEvolucoesReceitasService } from './prontuarios/atendimento-evolucoes-receitas.service';
 import { AtendimentoRegistrosController } from './prontuarios/atendimento-registros.controller';
 import { ProntuarioExportacaoService } from './prontuarios/prontuario-exportacao.service';
 import { ProntuariosController } from './prontuarios/prontuarios.controller';
@@ -71,6 +72,7 @@ import { ReceituarioBlocosService } from './receituarios/receituario-blocos.serv
     AtendimentoAssinaturaService,
     AtendimentoAnexosService,
     AtendimentoDocumentosService,
+    AtendimentoEvolucoesReceitasService,
     AtendimentoMedicoService,
     EvolucaoVozService,
     EncaminhamentosService,
