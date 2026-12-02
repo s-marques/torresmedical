@@ -1,6 +1,6 @@
 # WhatsApp multinúmero: viabilidade e autorização do provedor (#173)
 
-- **Status:** PROPOSTA. A recomendação abaixo precisa da confirmação do dev, e os critérios de aceite da
+- **Status:** recomendação (seção 5) **confirmada pelo dev em 02/12/2026**. Os critérios de aceite da
   #173 só se completam com a PoC rodada. **Como testar:**
   [`whatsapp-multinumero-como-testar.md`](whatsapp-multinumero-como-testar.md).
 - **Pesquisado em:** 29/11/2026, em documentação pública. O que não pôde ser confirmado por fonte pública
@@ -16,6 +16,24 @@
   as abas **DinastiAPI** e **Cloud API (Meta)**.
 - Não existe cliente de provedor no código: a conexão (sessão, QR Code, envio, webhook) é o que esta
   investigação precisa decidir.
+
+## 1.1 O que o legado usa hoje
+
+Conferido em 02/12/2026 no backup `torres_legado` (somente leitura; contagens, sem dados pessoais).
+
+- **Nenhum canal cadastrado.** `canais_whatsapp` tem 0 linhas, e `whatsapp_templates`, `usuario_canais` e
+  `agente_horarios_canal` também. Nenhuma campanha, mensagem automática ou pesquisa aponta para um canal, e
+  as 1.641 conversas têm `canal_id` nulo. O legado não registra quais números usou.
+- **O esquema previa os dois modelos:** campos da Cloud API (`phone_number_id`, `waba_id`, `access_token`,
+  `verify_token`, templates com `template_id_meta`) e de pareamento por QR (`qr_code`, `qrcode_datahora`).
+- **O tráfego real não tem nenhum id da Cloud API.** Nas 62.859 mensagens (21/05 a 30/11/2026), nenhum
+  `whatsapp_id` começa com `wamid.`. Os ids têm o formato do WhatsApp Web (`3EB0…`, hex de 32 caracteres e
+  20 caracteres começando em `3A`), que é o que bibliotecas não oficiais geram. 1.141 mensagens saíram
+  do aparelho (`remetente = celular`). Os 80 registros de origem de anúncio também não têm `wamid`.
+- **Um único tenant.**
+- **Inferência (não provada pelos dados):** a operação inteira rodou por conexão não oficial, sem templates
+  aprovados nem opt-in registrado. Ir para a Cloud API exige criar templates e opt-in do zero, e reforça o
+  risco de bloqueio da seção 4.
 
 ## 2. Opções
 
@@ -69,7 +87,7 @@
    usado livremente no aplicativo do WhatsApp (existe um modo de coexistência, **não verificado aqui**).
    Confirmar na PoC o que acontece com o uso do celular do profissional.
 
-## 5. Recomendação (a confirmar com o dev)
+## 5. Recomendação (confirmada pelo dev em 02/12/2026)
 
 1. **Modelo-alvo: Cloud API oficial (opção B ou C).** É a única opção com autorização explícita da Meta,
    e o requisito do cliente é "integração autorizada". Escolher entre B e C depois de levantar a taxa de
