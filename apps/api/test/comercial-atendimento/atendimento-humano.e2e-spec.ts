@@ -117,8 +117,13 @@ describe('Atendimento humano: transferência e alerta de sem resposta (e2e)', ()
     );
 
     it('PUT 400 sem o campo ou com campo desconhecido', async () => {
-      await http().put(CONFIG).send({}).expect(400);
-      await http().put(CONFIG).send({ minutosSemResposta: 5, outro: 1 }).expect(400);
+      const semCampo = await http().put(CONFIG).send({}).expect(400);
+      const comExtra = await http()
+        .put(CONFIG)
+        .send({ minutosSemResposta: 5, outro: 1 })
+        .expect(400);
+      expect(semCampo.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect(comExtra.body).toMatchObject({ code: 'VALIDATION_ERROR' });
     });
 
     it('401 sem token e 403 sem a permissão, sem auditar', async () => {

@@ -834,14 +834,16 @@ describe('WhatsApp (e2e)', () => {
         await http().get(`${base}/${deOutra.id}/midia`).expect(404);
         await http().get(`${base}/${INEXISTENTE}/midia`).expect(404);
         await http().get(`${CONVERSAS}/${INEXISTENTE}/mensagens/${deOutra.id}/midia`).expect(404);
-        await http().get(`${base}/abc/midia`).expect(400);
+        const invalido = await http().get(`${base}/abc/midia`).expect(400);
+        expect(invalido.body).toMatchObject({ code: 'VALIDATION_ERROR' });
       });
 
       it('o arquivo não sai pelos endpoints genéricos de /api/arquivos (uso privado)', async () => {
         const conversa = await novaConversa('EM_ATENDIMENTO');
         const mensagem = await mensagemComMidia(conversa.id);
 
-        await http().get(`/api/arquivos/${mensagem.arquivoId}/link`).expect(403);
+        const res = await http().get(`/api/arquivos/${mensagem.arquivoId}/link`).expect(403);
+        expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
       });
     });
 
