@@ -1,0 +1,17 @@
+-- AlterTable
+ALTER TABLE "empresas" ADD COLUMN     "razao_social" VARCHAR(255),
+ADD COLUMN     "nome_fantasia" VARCHAR(255),
+ADD COLUMN     "inscricao_estadual" VARCHAR(20),
+ADD COLUMN     "inscricao_municipal" VARCHAR(20),
+ADD COLUMN     "responsavel_nome" VARCHAR(255),
+ADD COLUMN     "responsavel_cpf" VARCHAR(11),
+ADD COLUMN     "responsavel_telefone" VARCHAR(11),
+ADD COLUMN     "cep" VARCHAR(8),
+ADD COLUMN     "logradouro" VARCHAR(255),
+ADD COLUMN     "numero" VARCHAR(20),
+ADD COLUMN     "complemento" VARCHAR(100),
+ADD COLUMN     "bairro" VARCHAR(100),
+ADD COLUMN     "cidade" VARCHAR(100),
+ADD COLUMN     "uf" VARCHAR(2),
+ADD COLUMN     "site" VARCHAR(255),
+ADD COLUMN     "observacoes" TEXT;

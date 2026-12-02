@@ -3034,5 +3034,40 @@
     "semFornecedor_one": "{{count}} producto sin proveedor (sin compra recibida) quedó fuera. Haga su pedido desde la pantalla Pedidos en Tránsito.",
     "semFornecedor_other": "{{count}} productos sin proveedor (sin compra recibida) quedaron fuera. Haga sus pedidos desde la pantalla Pedidos en Tránsito.",
     "nenhumFornecedor": "Ninguno de los productos seleccionados tiene proveedor (sin compra recibida). Haga el pedido desde la pantalla Pedidos en Tránsito."
+  },
+  "minhaEmpresa": {
+    "dados": {
+      "titulo": "Datos de la Empresa",
+      "descricao": "Información de registro de su empresa",
+      "salvar": "Guardar Cambios",
+      "salvo": "Cambios guardados.",
+      "nome": "Nombre de la Empresa",
+      "documento": "CNPJ / CPF",
+      "email": "Correo electrónico",
+      "telefone": "Teléfono",
+      "razaoSocial": "Razón Social",
+      "nomeFantasia": "Nombre Comercial",
+      "inscricaoEstadual": "Inscripción Estatal",
+      "inscricaoMunicipal": "Inscripción Municipal",
+      "site": "Sitio web",
+      "secaoResponsavel": "Responsable",
+      "responsavelNome": "Nombre del Responsable",
+      "responsavelCpf": "CPF del Responsable",
+      "responsavelTelefone": "Teléfono del Responsable",
+      "secaoEndereco": "Dirección",
+      "cep": "Código Postal",
+      "buscarCep": "Buscar Código Postal",
+      "buscandoCep": "Buscando…",
+      "logradouro": "Calle",
+      "numero": "Número",
+      "complemento": "Complemento",
+      "bairro": "Barrio",
+      "cidade": "Ciudad",
+      "uf": "Estado",
+      "observacoes": "Observaciones",
+      "logo": "Logo de la Empresa",
+      "trocarLogo": "Cambiar logo",
+      "logoAlt": "Logo de la empresa"
+    }
   }
 }

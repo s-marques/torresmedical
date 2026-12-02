@@ -27,6 +27,7 @@ import { AgenteInstrucoesExtrasService } from './instrucoes-agente/agente-instru
 import { AgenteInstrucoesService } from './instrucoes-agente/agente-instrucoes.service';
 import { AgenteRegrasController } from './instrucoes-agente/agente-regras.controller';
 import { AgenteRegrasService } from './instrucoes-agente/agente-regras.service';
+import { ConsultaCepService } from './minha-empresa/consulta-cep.service';
 import { MinhaEmpresaController } from './minha-empresa/minha-empresa.controller';
 import { MinhaEmpresaService } from './minha-empresa/minha-empresa.service';
 import { MotivosCancelamentoController } from './motivos-cancelamento/motivos-cancelamento.controller';
@@ -52,6 +53,7 @@ const SERVICES = [
   UnidadesService,
   EmpresasService,
   MinhaEmpresaService,
+  ConsultaCepService,
   ConfiguracoesService,
   TiposAgendamentoService,
   MotivosCancelamentoService,

@@ -67,6 +67,7 @@ export * from './schemas/compras-estoque/produto';
 export * from './schemas/compras-estoque/sku-coworking';
 export * from './schemas/compras-estoque/unidade-medida';
 export * from './schemas/configuracoes-gestao/empresa';
+export * from './schemas/configuracoes-gestao/cep';
 export * from './schemas/configuracoes-gestao/horario-funcionamento';
 export * from './schemas/configuracoes-gestao/meu-perfil';
 export * from './schemas/configuracoes-gestao/perfil';

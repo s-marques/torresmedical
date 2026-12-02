@@ -1,6 +1,7 @@
 import {
   arquivoLinkSchema,
   empresaSchema,
+  enderecoCepSchema,
   horariosFuncionamentoResponseSchema,
   usuariosResponseSchema,
   type EmpresaInput,
@@ -9,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api/client';
+import { i18next } from '@/lib/i18n';
 import { META_FORMULARIO } from '@/lib/api/query-client';
 
 const URL_BASE = '/api/configuracoes-gestao/minha-empresa';
@@ -31,8 +33,15 @@ export function useAtualizarEmpresa() {
       apiFetch(URL_BASE, { method: 'PUT', body: dados, schema: empresaSchema }),
     onSuccess: async (empresa) => {
       queryClient.setQueryData(CHAVE_EMPRESA, empresa);
-      toast.success('Alterações salvas.');
+      toast.success(i18next.t('minhaEmpresa.dados.salvo'));
     },
+  });
+}
+
+/** "Buscar CEP": devolve o endereço do CEP (a API consulta o ViaCEP). */
+export function useBuscarCep() {
+  return useMutation({
+    mutationFn: (cep: string) => apiFetch(`${URL_BASE}/cep/${cep}`, { schema: enderecoCepSchema }),
   });
 }
 
