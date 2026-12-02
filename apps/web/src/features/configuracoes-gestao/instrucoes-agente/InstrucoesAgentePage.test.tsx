@@ -66,6 +66,14 @@ const REGRA: AgenteRegra = {
   gatilho: 'qualquer',
   acao: 'BLOQUEAR',
   ativo: true,
+  modo: 'OBSERVACAO',
+  ordem: 1,
+  condicao: {
+    operador: 'AND',
+    regras: [{ campo: 'resposta_contem', op: 'contains', valor: '?' }],
+  },
+  mensagemCliente: 'Responda uma pergunta por vez.',
+  mensagemLog: null,
   createdAt: DATA,
   updatedAt: DATA,
 };
@@ -452,7 +460,7 @@ describe('Instruções Agente (/agentes-ia/instrucoes)', () => {
   });
 
   describe('aba Regras', () => {
-    it('mostra a grid com Nome, Tipo, Gatilho, Ação, Ativo e Ações e o resumo', async () => {
+    it('mostra a grid com Nome, Tipo, Ordem, Gatilho, Ação, Modo, Ativo e Ações e o resumo', async () => {
       const fetchMock = api();
       renderTela(fetchMock);
       await abrirAba('Regras');
@@ -461,12 +469,15 @@ describe('Instruções Agente (/agentes-ia/instrucoes)', () => {
       expect(cabecalhos.map((c) => c.textContent)).toEqual([
         'Nome',
         'Tipo',
+        'Ordem',
         'Gatilho',
         'Ação',
+        'Modo',
         'Ativo',
         'Ações',
       ]);
       expect(await screen.findByText('uma_pergunta_por_vez')).toBeVisible();
+      expect(screen.getByText('observação')).toBeVisible();
       expect(screen.getByText('Limita a uma pergunta por mensagem.')).toBeVisible();
       expect(screen.getByText('Pós-resposta')).toBeVisible();
       expect(screen.getByText('bloquear')).toBeVisible();
@@ -518,6 +529,17 @@ describe('Instruções Agente (/agentes-ia/instrucoes)', () => {
       await user.type(within(modal).getByLabelText(/Nome/), 'regra_nova');
       await user.type(within(modal).getByLabelText(/Descrição/), 'Descrição da regra');
       await user.click(within(modal).getByRole('button', { name: 'Criar' }));
+      expect(await within(modal).findByText('Informe o valor da condição')).toBeVisible();
+      expect(
+        within(modal).getByText('Informe a mensagem ao cliente para bloquear ou substituir'),
+      ).toBeVisible();
+
+      await user.type(within(modal).getByLabelText('Valor'), 'convênio');
+      await user.type(
+        within(modal).getByLabelText('Mensagem ao cliente'),
+        'Só atendemos particular.',
+      );
+      await user.click(within(modal).getByRole('button', { name: 'Criar' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(corpo).toEqual({
         nome: 'regra_nova',
@@ -526,7 +548,61 @@ describe('Instruções Agente (/agentes-ia/instrucoes)', () => {
         gatilho: 'qualquer',
         acao: 'BLOQUEAR',
         ativo: true,
+        modo: 'OBSERVACAO',
+        ordem: 0,
+        condicao: {
+          operador: 'AND',
+          regras: [{ campo: 'resposta_contem', op: 'contains', valor: 'convênio' }],
+        },
+        mensagemCliente: 'Só atendemos particular.',
+        mensagemLog: null,
       });
+    });
+
+    it('condição: troca de campo ajusta operador e valor; adiciona e remove linha', async () => {
+      let corpo: Corpo = {};
+      renderTela(
+        api({
+          rotas: {
+            [`${REGRAS}/${ID}`]: (init) => {
+              if (init?.method === 'PATCH') corpo = corpoDe(init);
+              return json(REGRA);
+            },
+          },
+        }),
+      );
+      const user = await abrirAba('Regras');
+      await user.click(
+        await screen.findByRole('button', { name: 'Editar regra uma_pergunta_por_vez' }),
+      );
+      const modal = await screen.findByRole('dialog', { name: 'Editar Regra' });
+      expect(within(modal).getByLabelText('Valor')).toHaveValue('?');
+      expect(within(modal).getByRole('button', { name: 'Remover condição 1' })).toBeDisabled();
+
+      await user.click(within(modal).getByRole('combobox', { name: /^Campo/ }));
+      await user.click(await screen.findByRole('option', { name: 'Hora do agendamento' }));
+      await waitFor(() =>
+        expect(within(modal).getByLabelText('Valor')).toHaveAttribute('type', 'number'),
+      );
+      await user.click(within(modal).getByRole('combobox', { name: /^Operador/ }));
+      expect(await screen.findByRole('option', { name: 'maior ou igual a' })).toBeVisible();
+      expect(screen.queryByRole('option', { name: 'contém' })).toBeNull();
+      await user.keyboard('{Escape}');
+
+      await user.click(within(modal).getByRole('button', { name: 'Adicionar condição' }));
+      expect(within(modal).getByRole('button', { name: 'Remover condição 2' })).toBeEnabled();
+      await user.click(within(modal).getByRole('button', { name: 'Remover condição 2' }));
+      expect(within(modal).queryByRole('button', { name: 'Remover condição 2' })).toBeNull();
+
+      await user.type(within(modal).getByLabelText('Valor'), '8');
+      await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(corpo.modo).toBe('OBSERVACAO'));
+      expect(corpo.ordem).toBe(1);
+      expect(corpo.condicao).toEqual({
+        operador: 'AND',
+        regras: [{ campo: 'hora_agendamento', op: '<', valor: 8 }],
+      });
+      expect(corpo.mensagemCliente).toBe('Responda uma pergunta por vez.');
     });
 
     it('Editar envia PATCH; interruptor e Excluir chamam a API', async () => {

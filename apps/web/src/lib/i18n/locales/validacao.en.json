@@ -82,6 +82,21 @@
   "metaComercial": {
     "periodoInvalido": "Invalid period for the chosen type"
   },
+  "agenteRegra": {
+    "operadorInvalido": "Invalid operator",
+    "campoInvalido": "Invalid condition field",
+    "operadorRegraInvalido": "Invalid condition operator",
+    "operadorIncompativel": "Operator not allowed for this field",
+    "valorInvalido": "Invalid condition value",
+    "valorObrigatorio": "Enter the condition value",
+    "valorNumerico": "Enter a number",
+    "valorNaoPermitido": "This operator takes no value",
+    "regexInvalida": "Invalid regular expression",
+    "condicaoSemRegras": "Add at least one condition",
+    "modoInvalido": "Invalid mode",
+    "ordemInvalida": "Invalid order",
+    "mensagemClienteObrigatoria": "Enter the customer message to block or replace"
+  },
   "empresa": {
     "cpfInvalido": "Invalid CPF",
     "cepInvalido": "Invalid ZIP code",

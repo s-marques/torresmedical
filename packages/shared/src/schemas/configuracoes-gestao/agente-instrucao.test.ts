@@ -93,6 +93,14 @@ describe('regra do agente', () => {
     gatilho: 'qualquer',
     acao: 'BLOQUEAR',
     ativo: true,
+    modo: 'OBSERVACAO',
+    ordem: 0,
+    condicao: {
+      operador: 'AND',
+      regras: [{ campo: 'resposta_contem', op: 'regex', valor: String.raw`\?.*\?` }],
+    },
+    mensagemCliente: 'Responda uma pergunta por vez.',
+    mensagemLog: 'Mensagem bloqueada por conter mais de uma pergunta.',
   };
 
   it('aceita o formato do inventário e rejeita nome fora do padrão', () => {
@@ -101,11 +109,38 @@ describe('regra do agente', () => {
     expect(r.error?.issues.map((i) => i.message)).toEqual([AGENTE_REGRA_NOME_FORMATO]);
   });
 
+  it('exige mensagem ao cliente para bloquear e substituir, não para alertar', () => {
+    const semMensagem = { ...REGRA, mensagemCliente: '  ' };
+    const r = createAgenteRegraSchema.safeParse(semMensagem);
+    expect(r.error?.issues.map((i) => i.path.join('.'))).toEqual(['mensagemCliente']);
+    expect(createAgenteRegraSchema.safeParse({ ...semMensagem, acao: 'SUBSTITUIR' }).success).toBe(
+      false,
+    );
+    const alerta = createAgenteRegraSchema.parse({ ...semMensagem, acao: 'ALERTAR' });
+    expect(alerta.mensagemCliente).toBeNull();
+  });
+
+  it('valida modo, ordem e condição obrigatória', () => {
+    expect(createAgenteRegraSchema.safeParse({ ...REGRA, modo: 'X' }).success).toBe(false);
+    expect(createAgenteRegraSchema.safeParse({ ...REGRA, ordem: -1 }).success).toBe(false);
+    expect(createAgenteRegraSchema.safeParse({ ...REGRA, ordem: 1.5 }).success).toBe(false);
+    const vazia = createAgenteRegraSchema.safeParse({
+      ...REGRA,
+      condicao: { operador: 'AND', regras: [] },
+    });
+    expect(vazia.error?.issues[0]?.message).toBe('Adicione ao menos uma condição');
+    expect(
+      createAgenteRegraSchema.parse({ ...REGRA, mensagemLog: undefined }).mensagemLog,
+    ).toBeNull();
+  });
+
   it('listagem: valida sort e filtros de tipo e ação', () => {
     expect(listAgenteRegraQuerySchema.parse({}).sort).toEqual({
-      field: 'createdAt',
+      field: 'ordem',
       direction: 'asc',
     });
+    expect(listAgenteRegraQuerySchema.parse({ modo: 'ATIVO' }).modo).toBe('ATIVO');
+    expect(listAgenteRegraQuerySchema.safeParse({ modo: 'X' }).success).toBe(false);
     expect(listAgenteRegraQuerySchema.safeParse({ sort: 'ativo:asc' }).success).toBe(false);
     expect(listAgenteRegraQuerySchema.safeParse({ tipo: 'X' }).success).toBe(false);
     expect(listAgenteRegraQuerySchema.parse({ acao: 'ALERTAR' }).acao).toBe('ALERTAR');

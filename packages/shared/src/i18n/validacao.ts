@@ -106,6 +106,21 @@ export const VALIDACAO_PT_BR = {
   metaComercial: {
     periodoInvalido: 'Período inválido para o tipo escolhido',
   },
+  agenteRegra: {
+    operadorInvalido: 'Operador inválido',
+    campoInvalido: 'Campo da condição inválido',
+    operadorRegraInvalido: 'Operador da condição inválido',
+    operadorIncompativel: 'Operador não permitido para este campo',
+    valorInvalido: 'Valor da condição inválido',
+    valorObrigatorio: 'Informe o valor da condição',
+    valorNumerico: 'Informe um número',
+    valorNaoPermitido: 'Este operador não recebe valor',
+    regexInvalida: 'Expressão regular inválida',
+    condicaoSemRegras: 'Adicione ao menos uma condição',
+    modoInvalido: 'Modo inválido',
+    ordemInvalida: 'Ordem inválida',
+    mensagemClienteObrigatoria: 'Informe a mensagem ao cliente para bloquear ou substituir',
+  },
   empresa: {
     cpfInvalido: 'CPF inválido',
     cepInvalido: 'CEP inválido',

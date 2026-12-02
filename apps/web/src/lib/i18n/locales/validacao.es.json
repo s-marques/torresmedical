@@ -82,6 +82,21 @@
   "metaComercial": {
     "periodoInvalido": "Período no válido para el tipo elegido"
   },
+  "agenteRegra": {
+    "operadorInvalido": "Operador no válido",
+    "campoInvalido": "Campo de la condición no válido",
+    "operadorRegraInvalido": "Operador de la condición no válido",
+    "operadorIncompativel": "Operador no permitido para este campo",
+    "valorInvalido": "Valor de la condición no válido",
+    "valorObrigatorio": "Indique el valor de la condición",
+    "valorNumerico": "Indique un número",
+    "valorNaoPermitido": "Este operador no recibe valor",
+    "regexInvalida": "Expresión regular no válida",
+    "condicaoSemRegras": "Agregue al menos una condición",
+    "modoInvalido": "Modo no válido",
+    "ordemInvalida": "Orden no válido",
+    "mensagemClienteObrigatoria": "Indique el mensaje al cliente para bloquear o reemplazar"
+  },
   "empresa": {
     "cpfInvalido": "CPF no válido",
     "cepInvalido": "Código postal no válido",

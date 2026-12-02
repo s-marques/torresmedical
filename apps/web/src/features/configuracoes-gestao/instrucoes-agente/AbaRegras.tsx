@@ -2,6 +2,8 @@ import {
   AGENTE_REGRA_ACAO_ROTULO,
   AGENTE_REGRA_ACOES,
   AGENTE_REGRA_GATILHOS,
+  AGENTE_REGRA_MODO_ROTULO,
+  AGENTE_REGRA_MODOS,
   AGENTE_REGRA_TIPO_ROTULO,
   AGENTE_REGRA_TIPOS,
   agenteRegraPageSchema,
@@ -9,6 +11,7 @@ import {
   listAgenteRegraQuerySchema,
   type AgenteRegra,
   type AgenteRegraAcao,
+  type AgenteRegraModo,
 } from '@torres/shared';
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
@@ -31,6 +34,7 @@ import {
   useExcluirRegra,
   useSalvarRegra,
 } from './use-instrucoes-agente';
+import { CondicaoRegra } from './CondicaoRegra';
 
 const PERMISSAO = 'configuracoes-gestao.instrucoes-agente';
 const ID_FORMULARIO = 'form-agente-regra';
@@ -43,6 +47,17 @@ const OPCOES_ACAO = AGENTE_REGRA_ACOES.map((valor) => ({
   valor,
   rotulo: AGENTE_REGRA_ACAO_ROTULO[valor],
 }));
+const OPCOES_MODO = AGENTE_REGRA_MODOS.map((valor) => ({
+  valor,
+  rotulo: AGENTE_REGRA_MODO_ROTULO[valor],
+}));
+const TOM_MODO: Record<AgenteRegraModo, TomStatus> = { ATIVO: 'sucesso', OBSERVACAO: 'neutro' };
+function condicaoInicial() {
+  return {
+    operador: 'AND' as const,
+    regras: [{ campo: 'resposta_contem' as const, op: 'contains' as const, valor: '' }],
+  };
+}
 const OPCOES_GATILHO = AGENTE_REGRA_GATILHOS.map((valor) => ({ valor, rotulo: valor }));
 
 const TOM_ACAO: Record<AgenteRegraAcao, TomStatus> = {
@@ -54,6 +69,7 @@ const TOM_ACAO: Record<AgenteRegraAcao, TomStatus> = {
 const FILTROS: readonly FiltroGrid[] = [
   { tipo: 'select', parametro: 'tipo', rotulo: 'Tipo', opcoes: OPCOES_TIPO },
   { tipo: 'select', parametro: 'acao', rotulo: 'Ação', opcoes: OPCOES_ACAO },
+  { tipo: 'select', parametro: 'modo', rotulo: 'Modo', opcoes: OPCOES_MODO },
 ];
 
 function ModalRegra({
@@ -69,6 +85,11 @@ function ModalRegra({
       gatilho: registro?.gatilho ?? 'qualquer',
       acao: registro?.acao ?? 'BLOQUEAR',
       ativo: registro?.ativo ?? true,
+      modo: registro?.modo ?? 'OBSERVACAO',
+      ordem: registro?.ordem ?? 0,
+      condicao: registro?.condicao ?? condicaoInicial(),
+      mensagemCliente: registro?.mensagemCliente ?? '',
+      mensagemLog: registro?.mensagemLog ?? '',
     },
   });
   return (
@@ -106,6 +127,34 @@ function ModalRegra({
           <FormField name="gatilho" label="Gatilho" tipo="select" opcoes={OPCOES_GATILHO} />
           <FormField name="acao" label="Ação" tipo="select" opcoes={OPCOES_ACAO} />
         </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            name="modo"
+            label="Modo"
+            tipo="select"
+            opcoes={OPCOES_MODO}
+            descricao="Em observação a regra só registra no log; ativa, aplica a ação."
+          />
+          <FormField
+            name="ordem"
+            label="Ordem"
+            tipo="numero"
+            descricao="As regras são avaliadas da menor para a maior ordem."
+          />
+        </div>
+        <CondicaoRegra />
+        <FormField
+          name="mensagemCliente"
+          label="Mensagem ao cliente"
+          tipo="textarea"
+          descricao="Texto enviado no lugar da resposta. Obrigatório para bloquear e substituir."
+        />
+        <FormField
+          name="mensagemLog"
+          label="Mensagem de log"
+          tipo="textarea"
+          descricao="Texto registrado no log quando a regra dispara."
+        />
         <FormField name="ativo" label="Ativo" tipo="switch" />
       </FormLayout>
     </Modal>
@@ -140,6 +189,7 @@ export function AbaRegras() {
       ordenavel: true,
       celula: (regra) => <StatusBadge>{AGENTE_REGRA_TIPO_ROTULO[regra.tipo]}</StatusBadge>,
     },
+    { id: 'ordem', titulo: 'Ordem', ordenavel: true },
     { id: 'gatilho', titulo: 'Gatilho', ordenavel: true },
     {
       id: 'acao',
@@ -147,6 +197,14 @@ export function AbaRegras() {
       ordenavel: true,
       celula: (regra) => (
         <StatusBadge tom={TOM_ACAO[regra.acao]}>{AGENTE_REGRA_ACAO_ROTULO[regra.acao]}</StatusBadge>
+      ),
+    },
+    {
+      id: 'modo',
+      titulo: 'Modo',
+      ordenavel: true,
+      celula: (regra) => (
+        <StatusBadge tom={TOM_MODO[regra.modo]}>{AGENTE_REGRA_MODO_ROTULO[regra.modo]}</StatusBadge>
       ),
     },
     {

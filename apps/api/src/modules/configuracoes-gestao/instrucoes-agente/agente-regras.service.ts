@@ -12,7 +12,7 @@ import { ErrorCode } from '../../../common/errors/error-codes';
 import { paginate, searchWhere, toOrderBy, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 
-/** Regras de validação do agente (pré-tool e pós-resposta). A execução delas é de outro card. */
+/** Regras de validação do agente (pré-tool e pós-resposta). A avaliação da condição está em `agente-regra-motor.ts`; ligá-la ao fluxo do WhatsApp é de outro card. */
 @Injectable()
 export class AgenteRegrasService {
   constructor(private readonly txHost: TransactionHost<PrismaAdapter>) {}
@@ -23,6 +23,7 @@ export class AgenteRegrasService {
       ativo: query.status ? query.status === 'ativo' : undefined,
       tipo: query.tipo,
       acao: query.acao,
+      modo: query.modo,
       ...searchWhere(query.search, ['nome', 'descricao']),
     };
     const orderBy = toOrderBy(query.sort);
@@ -42,13 +43,13 @@ export class AgenteRegrasService {
 
   async create(input: CreateAgenteRegraInput): Promise<AgenteRegra> {
     await this.garantirNomeDisponivel(input.nome);
-    return this.txHost.tx.agenteRegra.create({ data: input });
+    return this.txHost.tx.agenteRegra.create({ data: this.dados(input) });
   }
 
   async update(id: string, input: UpdateAgenteRegraInput): Promise<AgenteRegra> {
     await this.findById(id);
     await this.garantirNomeDisponivel(input.nome, id);
-    return this.txHost.tx.agenteRegra.update({ where: { id }, data: input });
+    return this.txHost.tx.agenteRegra.update({ where: { id }, data: this.dados(input) });
   }
 
   async alterarAtivo(id: string, ativo: boolean): Promise<AgenteRegra> {
@@ -60,6 +61,11 @@ export class AgenteRegrasService {
   async remove(id: string): Promise<AgenteRegra> {
     await this.findById(id);
     return this.txHost.tx.agenteRegra.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  /** `condicao` é jsonb: o Zod já validou o formato. */
+  private dados(input: CreateAgenteRegraInput): Prisma.AgenteRegraUncheckedCreateInput {
+    return { ...input, condicao: input.condicao as Prisma.InputJsonObject };
   }
 
   private async garantirNomeDisponivel(nome: string, ignorarId?: string): Promise<void> {
