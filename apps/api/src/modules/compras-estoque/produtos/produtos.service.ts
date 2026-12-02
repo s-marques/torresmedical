@@ -35,6 +35,7 @@ export const PRODUTO_EXPORT_DEFINITIONS: readonly ExportColumn<Produto, ProdutoE
   { key: 'nome', header: 'Produto/Serviço', value: (p) => p.nome, width: 4 },
   { key: 'tipo', header: 'Tipo', value: (p) => rotuloTipoProduto(p.tipo) },
   { key: 'codigo', header: 'Código', value: codigoDoProduto },
+  { key: 'codigoFornecedor', header: 'Cód. Fornecedor', value: (p) => p.codigoFornecedor },
   { key: 'precoVenda', header: 'Preço Venda', type: 'currency', value: (p) => p.precoVenda },
   { key: 'precoCusto', header: 'Custo', type: 'currency', value: (p) => p.precoCusto },
   { key: 'estoqueAtual', header: 'Estoque', type: 'number', value: (p) => p.estoqueAtual },
@@ -83,7 +84,7 @@ export class ProdutosService extends EntidadeLookupService<
     const where: Prisma.ProdutoWhereInput = {
       ...NAO_EXCLUIDOS,
       ativo: true,
-      ...searchWhere(query.search, ['nome', 'sku', 'codigoBarras']),
+      ...searchWhere(query.search, ['nome', 'sku', 'codigoBarras', 'codigoFornecedor']),
     };
     return paginate(query, {
       findMany: async (page) =>
@@ -151,7 +152,7 @@ export class ProdutosService extends EntidadeLookupService<
     return {
       ...NAO_EXCLUIDOS,
       tipo: filtroGrupoProduto(query.tipo),
-      ...searchWhere(query.search, ['nome', 'sku', 'codigoBarras']),
+      ...searchWhere(query.search, ['nome', 'sku', 'codigoBarras', 'codigoFornecedor']),
     };
   }
 
@@ -192,7 +193,7 @@ export class ProdutosService extends EntidadeLookupService<
     return {
       ...SELECIONAVEIS,
       tipo: filtroGrupoProduto(query.tipo),
-      ...searchWhere(query.search, ['nome', 'sku', 'codigoBarras']),
+      ...searchWhere(query.search, ['nome', 'sku', 'codigoBarras', 'codigoFornecedor']),
     };
   }
 

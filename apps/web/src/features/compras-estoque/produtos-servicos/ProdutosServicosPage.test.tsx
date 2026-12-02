@@ -21,6 +21,7 @@ function produto(parcial: Partial<Produto>): Produto {
     marca: null,
     codigoBarras: null,
     sku: 'SORO-01',
+    codigoFornecedor: 'FORN-88',
     precoCusto: '6',
     precoVenda: '10',
     estoqueMinimo: '0',
@@ -102,6 +103,7 @@ describe('Produtos/Serviços (/produtos)', () => {
     expect(cabecalhos.map((c) => c.textContent)).toEqual([
       'Produto/Serviço',
       'Código',
+      'Cód. Fornecedor',
       'Preço Venda',
       'Custo',
       'Estoque',
@@ -115,7 +117,9 @@ describe('Produtos/Serviços (/produtos)', () => {
       expect(screen.getByRole('button', { name: nome })).toBeVisible();
     }
     expect(
-      screen.getByPlaceholderText('Buscar produtos por nome, SKU ou código de barras...'),
+      screen.getByPlaceholderText(
+        'Buscar produtos por nome, SKU, código de barras ou do fornecedor...',
+      ),
     ).toBeVisible();
     expect(parametros(fetchMock)).toMatchObject({ page: '1', pageSize: '10' });
   });
@@ -130,6 +134,7 @@ describe('Produtos/Serviços (/produtos)', () => {
 
     expect(soro).toHaveTextContent('Produto');
     expect(soro).toHaveTextContent('SORO-01');
+    expect(soro).toHaveTextContent('FORN-88');
     expect(soro.textContent).toMatch(/R\$\s10,00/);
     expect(soro.textContent).toMatch(/R\$\s6,00/);
     expect(within(soro).getByText('Ativo')).toBeVisible();
@@ -156,7 +161,9 @@ describe('Produtos/Serviços (/produtos)', () => {
     await screen.findByText('Soro fisiológico');
 
     await user.type(
-      screen.getByPlaceholderText('Buscar produtos por nome, SKU ou código de barras...'),
+      screen.getByPlaceholderText(
+        'Buscar produtos por nome, SKU, código de barras ou do fornecedor...',
+      ),
       'soro',
     );
 
@@ -166,6 +173,7 @@ describe('Produtos/Serviços (/produtos)', () => {
   it.each([
     ['Produto/Serviço', 'nome'],
     ['Código', 'codigo'],
+    ['Cód. Fornecedor', 'codigoFornecedor'],
     ['Preço Venda', 'precoVenda'],
     ['Custo', 'precoCusto'],
     ['Estoque', 'estoqueAtual'],
@@ -195,6 +203,7 @@ describe('Produtos/Serviços (/produtos)', () => {
       'Marca',
       'Código de barras',
       'SKU',
+      'Código do fornecedor',
       'Preço de custo (R$)',
       /Preço de venda/,
       'Margem',
@@ -269,6 +278,7 @@ describe('Produtos/Serviços (/produtos)', () => {
     await user.click(within(modal).getByRole('combobox', { name: 'Tipo' }));
     await user.click(await screen.findByRole('option', { name: 'Uso e Consumo' }));
     await user.type(within(modal).getByLabelText('SKU'), 'LUV-01');
+    await user.type(within(modal).getByLabelText('Código do fornecedor'), 'COD-9');
     await user.type(within(modal).getByLabelText(/Preço de venda/), '3590');
     await user.click(within(modal).getByRole('button', { name: 'Cadastrar' }));
 
@@ -277,6 +287,7 @@ describe('Produtos/Serviços (/produtos)', () => {
       nome: 'Luva',
       tipo: 'uso-consumo',
       sku: 'LUV-01',
+      codigoFornecedor: 'COD-9',
       precoCusto: null,
       precoVenda: 35.9,
       estoqueMinimo: 0,
@@ -322,6 +333,7 @@ describe('Produtos/Serviços (/produtos)', () => {
     const nome = within(modal).getByLabelText(/Nome/);
     expect(nome).toHaveValue('Soro fisiológico');
     expect(within(modal).getByLabelText('SKU')).toHaveValue('SORO-01');
+    expect(within(modal).getByLabelText('Código do fornecedor')).toHaveValue('FORN-88');
     expect(within(modal).getByLabelText('Margem')).toHaveValue('0,0%');
     await user.clear(nome);
     await user.type(nome, 'Soro 500ml');

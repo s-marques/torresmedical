@@ -61,7 +61,11 @@ describe('Produtos/Serviços (e2e)', () => {
     beforeEach(async () => {
       await criarNoBanco('Soro', 'PRODUTO', { sku: 'B-2', precoVenda: 5, estoqueAtual: 3 });
       await criarNoBanco('Luva', 'USO_CONSUMO', { codigoBarras: '789', precoVenda: 20 });
-      await criarNoBanco('Camiseta', 'REVENDA', { sku: 'A-1', precoVenda: 50 });
+      await criarNoBanco('Camiseta', 'REVENDA', {
+        sku: 'A-1',
+        codigoFornecedor: 'FORN-77',
+        precoVenda: 50,
+      });
       await criarNoBanco('Consulta', 'SERVICO', { precoVenda: 300 });
       await criarNoBanco('Excluído', 'PRODUTO', { deletedAt: new Date() });
     });
@@ -89,11 +93,12 @@ describe('Produtos/Serviços (e2e)', () => {
       expect(nomes(servicos.body)).toEqual(['Consulta']);
     });
 
-    it('busca por nome, SKU ou código de barras', async () => {
+    it('busca por nome, SKU, código de barras ou código do fornecedor', async () => {
       for (const [search, esperado] of [
         ['SOR', 'Soro'],
         ['a-1', 'Camiseta'],
         ['789', 'Luva'],
+        ['forn-77', 'Camiseta'],
       ] as const) {
         const res = await http().get(BASE).query({ search }).expect(200);
         expect(nomes(res.body)).toEqual([esperado]);
@@ -149,6 +154,7 @@ describe('Produtos/Serviços (e2e)', () => {
         controlaEstoque: true,
         ativo: true,
         sku: null,
+        codigoFornecedor: null,
       });
       await expectAudit(prisma, {
         action: 'CREATE',
@@ -176,6 +182,7 @@ describe('Produtos/Serviços (e2e)', () => {
           marca: 'Descarpack',
           codigoBarras: '7891234567895',
           sku: 'LUV-01',
+          codigoFornecedor: '  COD-9 ',
           precoCusto: 20,
           precoVenda: 35.9,
           estoqueMinimo: 4.5,
@@ -190,6 +197,7 @@ describe('Produtos/Serviços (e2e)', () => {
         categoriaId: categoria.id,
         unidadeMedidaId: unidade.id,
         marca: 'Descarpack',
+        codigoFornecedor: 'COD-9',
         precoCusto: '20',
         precoVenda: '35.9',
         estoqueMinimo: '4.5',
@@ -262,16 +270,33 @@ describe('Produtos/Serviços (e2e)', () => {
 
       const res = await http()
         .patch(`${BASE}/${produto.id}`)
-        .send({ nome: 'Soro 500ml', tipo: 'revenda', precoCusto: null, precoVenda: 11 })
+        .send({
+          nome: 'Soro 500ml',
+          tipo: 'revenda',
+          precoCusto: null,
+          precoVenda: 11,
+          codigoFornecedor: 'F-1',
+        })
         .expect(200);
 
-      expect(res.body).toMatchObject({ nome: 'Soro 500ml', tipo: 'REVENDA', precoCusto: null });
+      expect(res.body).toMatchObject({
+        nome: 'Soro 500ml',
+        tipo: 'REVENDA',
+        precoCusto: null,
+        codigoFornecedor: 'F-1',
+      });
       await expectAudit(prisma, {
         action: 'UPDATE',
         entity: ENTITY,
         entityId: produto.id,
-        before: { nome: 'Soro', tipo: 'PRODUTO', precoCusto: '4' },
-        after: { nome: 'Soro 500ml', tipo: 'REVENDA', precoCusto: null, precoVenda: '11' },
+        before: { nome: 'Soro', tipo: 'PRODUTO', precoCusto: '4', codigoFornecedor: null },
+        after: {
+          nome: 'Soro 500ml',
+          tipo: 'REVENDA',
+          precoCusto: null,
+          precoVenda: '11',
+          codigoFornecedor: 'F-1',
+        },
         userId: usuario.id,
       });
     });
@@ -384,8 +409,8 @@ describe('Produtos/Serviços (e2e)', () => {
     }
 
     it('xlsx com filtro, ordenação e colunas visíveis; audita EXPORT', async () => {
-      await criarNoBanco('Soro', 'PRODUTO', { sku: 'S-1' });
-      await criarNoBanco('Camiseta', 'REVENDA', { sku: 'C-1' });
+      await criarNoBanco('Soro', 'PRODUTO', { sku: 'S-1', codigoFornecedor: 'F-S' });
+      await criarNoBanco('Camiseta', 'REVENDA', { sku: 'C-1', codigoFornecedor: 'F-C' });
       await criarNoBanco('Consulta', 'SERVICO');
 
       const res = await binary(
@@ -393,7 +418,7 @@ describe('Produtos/Serviços (e2e)', () => {
           format: 'xlsx',
           tipo: 'produto',
           sort: 'nome:asc',
-          columns: 'nome,tipo,codigo',
+          columns: 'nome,tipo,codigo,codigoFornecedor',
         }),
       ).expect(200);
 
@@ -402,9 +427,9 @@ describe('Produtos/Serviços (e2e)', () => {
       const rows: unknown[][] = [];
       workbook.worksheets[0]?.eachRow((row) => rows.push((row.values as unknown[]).slice(1)));
       expect(rows).toEqual([
-        ['Produto/Serviço', 'Tipo', 'Código'],
-        ['Camiseta', 'Revenda', 'C-1'],
-        ['Soro', 'Produto', 'S-1'],
+        ['Produto/Serviço', 'Tipo', 'Código', 'Cód. Fornecedor'],
+        ['Camiseta', 'Revenda', 'C-1', 'F-C'],
+        ['Soro', 'Produto', 'S-1', 'F-S'],
       ]);
       await expectAudit(prisma, {
         action: 'EXPORT',

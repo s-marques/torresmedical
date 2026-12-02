@@ -21,6 +21,7 @@ describe('createProdutoSchema', () => {
       marca: null,
       codigoBarras: null,
       sku: null,
+      codigoFornecedor: null,
       precoCusto: null,
       precoVenda: 12.5,
       estoqueMinimo: 0,
@@ -41,6 +42,21 @@ describe('createProdutoSchema', () => {
       });
       expect(saida).toMatchObject({ tipo, categoriaId: UUID, unidadeMedidaId: UUID });
     }
+  });
+
+  it('código do fornecedor: aparado, vazio vira null e respeita o limite', () => {
+    const base = { nome: 'X', precoVenda: 1 };
+
+    expect(createProdutoSchema.parse({ ...base, codigoFornecedor: '  88267 ' })).toMatchObject({
+      codigoFornecedor: '88267',
+    });
+    expect(createProdutoSchema.parse({ ...base, codigoFornecedor: '  ' })).toMatchObject({
+      codigoFornecedor: null,
+    });
+    const longo = createProdutoSchema.safeParse({ ...base, codigoFornecedor: 'x'.repeat(121) });
+    expect(longo.error?.issues[0]?.message).toBe(
+      'O código do fornecedor deve ter no máximo 120 caracteres',
+    );
   });
 
   it('mensagens: nome e preço de venda obrigatórios', () => {

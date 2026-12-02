@@ -39,6 +39,7 @@ function valoresIniciais(produto?: Produto): ProdutoFormInput {
     marca: produto?.marca ?? '',
     codigoBarras: produto?.codigoBarras ?? '',
     sku: produto?.sku ?? '',
+    codigoFornecedor: produto?.codigoFornecedor ?? '',
     precoCusto: numero(produto?.precoCusto),
     precoVenda: numero(produto?.precoVenda) as number,
     estoqueMinimo: numero(produto?.estoqueMinimo) ?? 0,
@@ -129,6 +130,12 @@ export function ModalProduto({ produto, onFechar, onSalvo }: Readonly<ModalProdu
         />
         <FormField name="codigoBarras" label="Código de barras" placeholder="EAN/GTIN" />
         <FormField name="sku" label="SKU" placeholder="Código interno" />
+        <FormField
+          name="codigoFornecedor"
+          label="Código do fornecedor"
+          placeholder="Código do item no fornecedor"
+          className="sm:col-span-2"
+        />
         <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
           <FormField name="precoCusto" label="Preço de custo (R$)" tipo="moeda" />
           <FormField name="precoVenda" label="Preço de venda (R$)" tipo="moeda" obrigatorio />

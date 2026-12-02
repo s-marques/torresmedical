@@ -73,6 +73,10 @@ export const createProdutoSchema = z.strictObject({
     `O código de barras deve ter no máximo ${PRODUTO_TEXTO_MAX} caracteres`,
   ),
   sku: textoOpcional(PRODUTO_TEXTO_MAX, `O SKU deve ter no máximo ${PRODUTO_TEXTO_MAX} caracteres`),
+  codigoFornecedor: textoOpcional(
+    PRODUTO_TEXTO_MAX,
+    `O código do fornecedor deve ter no máximo ${PRODUTO_TEXTO_MAX} caracteres`,
+  ),
   precoCusto: valorMonetario('Preço de custo inválido')
     .nullish()
     .transform((valor) => valor ?? null),
@@ -98,6 +102,7 @@ export type UpdateProdutoInput = z.infer<typeof updateProdutoSchema>;
 export const PRODUTO_SORT_FIELDS = [
   'nome',
   'codigo',
+  'codigoFornecedor',
   'precoVenda',
   'precoCusto',
   'estoqueAtual',
@@ -117,6 +122,7 @@ export const PRODUTO_EXPORT_COLUMNS = [
   'nome',
   'tipo',
   'codigo',
+  'codigoFornecedor',
   'precoVenda',
   'precoCusto',
   'estoqueAtual',
@@ -144,6 +150,7 @@ export const produtoSchema = z.object({
   marca: z.string().nullable(),
   codigoBarras: z.string().nullable(),
   sku: z.string().nullable(),
+  codigoFornecedor: z.string().nullable(),
   precoCusto: decimal.nullable(),
   precoVenda: decimal,
   estoqueMinimo: decimal,

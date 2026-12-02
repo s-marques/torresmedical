@@ -27,6 +27,7 @@ const ENTRADA: CreateProdutoInput = {
   marca: null,
   codigoBarras: null,
   sku: null,
+  codigoFornecedor: null,
   precoCusto: null,
   precoVenda: 10,
   estoqueMinimo: 0,
@@ -58,7 +59,7 @@ function setup() {
 
 describe('ProdutosService', () => {
   describe('lookup', () => {
-    it('ativos, tipo produto agrupa os três tipos físicos, busca por nome, SKU e código de barras', async () => {
+    it('ativos, tipo produto agrupa os três tipos físicos, busca por nome, SKU, código de barras e código do fornecedor', async () => {
       const { service, produto } = setup();
 
       const page = await service.lookup({ ...CONSULTA_LOOKUP, search: '789', tipo: 'produto' });
@@ -71,6 +72,7 @@ describe('ProdutosService', () => {
           { nome: { contains: '789', mode: 'insensitive' } },
           { sku: { contains: '789', mode: 'insensitive' } },
           { codigoBarras: { contains: '789', mode: 'insensitive' } },
+          { codigoFornecedor: { contains: '789', mode: 'insensitive' } },
         ],
       });
       expect(page.data[0]).toEqual({
@@ -94,7 +96,7 @@ describe('ProdutosService', () => {
   });
 
   describe('list', () => {
-    it('exclui removidos, filtra por grupo e busca; ordena "codigo" pelo SKU e pagina', async () => {
+    it('exclui removidos, filtra por grupo e busca (inclui o código do fornecedor); ordena "codigo" pelo SKU e pagina', async () => {
       const { service, produto } = setup();
 
       const page = await service.list({
@@ -113,6 +115,7 @@ describe('ProdutosService', () => {
             { nome: { contains: 'soro', mode: 'insensitive' } },
             { sku: { contains: 'soro', mode: 'insensitive' } },
             { codigoBarras: { contains: 'soro', mode: 'insensitive' } },
+            { codigoFornecedor: { contains: 'soro', mode: 'insensitive' } },
           ],
         },
         orderBy: [{ sku: 'desc' }, { id: 'desc' }],
