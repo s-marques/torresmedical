@@ -6,6 +6,11 @@ import { paginatedResponseSchema } from '../common/pagination';
 export const COMPRA_DESCRICAO_MAX = 200;
 export const COMPRA_NF_MAX = 20;
 export const COMPRA_OBSERVACOES_MAX = 2000;
+/** Chave de acesso da NF-e: 44 dígitos. */
+export const COMPRA_CHAVE_NF_TAMANHO = 44;
+export const MSG_COMPRA_CHAVE_NF_INVALIDA = 'A chave da NF deve ter 44 dígitos.';
+export const MSG_COMPRA_CHAVE_NF_DUPLICADA =
+  'Já existe uma compra registrada com esta chave de NF.';
 /** Cabe em DECIMAL(12,2). */
 export const COMPRA_VALOR_MAX = 999_999_999;
 /** Cabe em DECIMAL(12,3). */
@@ -55,6 +60,18 @@ const dataEmissao = z
   .nullish()
   .transform((valor) => valor || null)
   .pipe(z.iso.date({ error: 'Data de emissão inválida' }).nullable());
+
+/** Chave da NF-e: opcional; aceita máscara e espaços e guarda só os 44 dígitos. */
+const chaveNf = z
+  .string({ error: MSG_COMPRA_CHAVE_NF_INVALIDA })
+  .nullish()
+  .transform((valor) => (valor ?? '').replaceAll(/[\s.-]/g, '') || null)
+  .pipe(
+    z
+      .string()
+      .regex(/^\d{44}$/, { error: MSG_COMPRA_CHAVE_NF_INVALIDA })
+      .nullable(),
+  );
 
 const valorAdicional = (rotulo: string) =>
   z
@@ -118,6 +135,8 @@ export const compraInputSchema = z
     fornecedorId: idObrigatorio('Fornecedor'),
     numeroNf: textoOpcional('Número da NF', COMPRA_NF_MAX),
     serieNf: textoOpcional('Série da NF', COMPRA_NF_MAX),
+    chaveNf,
+    formaPagamentoId: idOpcional('Forma de pagamento'),
     dataEmissao,
     dataEntrada: dataObrigatoria('Data de entrada'),
     itens: z
@@ -197,6 +216,9 @@ export const compraSchema = z.object({
   fornecedorNome: z.string().nullable(),
   numeroNf: z.string().nullable(),
   serieNf: z.string().nullable(),
+  chaveNf: z.string().nullable(),
+  formaPagamentoId: z.uuid().nullable(),
+  formaPagamentoNome: z.string().nullable(),
   dataEmissao: z.iso.date().nullable(),
   dataEntrada: z.iso.date(),
   frete: decimal,
@@ -243,6 +265,8 @@ export const compraXmlItemSchema = z.object({
 export const compraXmlPreviaSchema = z.object({
   numeroNf: z.string().nullable(),
   serieNf: z.string().nullable(),
+  /** Chave de acesso (44 dígitos) lida do XML. */
+  chaveNf: z.string().nullable(),
   dataEmissao: z.iso.date().nullable(),
   fornecedorNome: z.string().nullable(),
   fornecedorDocumento: z.string().nullable(),

@@ -17,6 +17,34 @@ describe('createCompraSchema', () => {
     expect(r.error?.issues[0]?.message).toBe('Fornecedor é obrigatório.');
   });
 
+  it('aceita forma de pagamento e chave opcionais, guardando só os 44 dígitos', () => {
+    const chave = '35261112345678000190550010000552521000552528';
+    const vazio = createCompraSchema.parse(base);
+    expect(vazio).toMatchObject({ chaveNf: null, formaPagamentoId: null });
+    const ok = createCompraSchema.parse({
+      ...base,
+      formaPagamentoId: ID,
+      chaveNf: '3526 1112 3456 7800 0190 5500 1000 0552 5210 0055 2528',
+    });
+    expect(ok).toMatchObject({ chaveNf: chave, formaPagamentoId: ID });
+    expect(createCompraSchema.parse({ ...base, chaveNf: '' }).chaveNf).toBeNull();
+  });
+
+  it('recusa chave com menos ou mais de 44 dígitos ou com letras', () => {
+    for (const chaveNf of ['123', '1'.repeat(45), 'a'.repeat(44)]) {
+      const r = createCompraSchema.safeParse({ ...base, chaveNf });
+      expect(r.error?.issues[0]).toMatchObject({
+        path: ['chaveNf'],
+        message: 'A chave da NF deve ter 44 dígitos.',
+      });
+    }
+  });
+
+  it('recusa forma de pagamento que não é um identificador', () => {
+    const r = createCompraSchema.safeParse({ ...base, formaPagamentoId: 'x' });
+    expect(r.error?.issues[0]).toMatchObject({ path: ['formaPagamentoId'] });
+  });
+
   it('exige pelo menos um produto', () => {
     const r = createCompraSchema.safeParse({ ...base, itens: [] });
     expect(r.error?.issues[0]?.message).toBe('Adicione pelo menos um produto.');

@@ -1,6 +1,7 @@
 import { COMPRA_ROTULO_STATUS, type Compra } from '@torres/shared';
 import { PencilIcon, Trash2Icon, XCircleIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal } from '@/components/shared/Modal';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -34,6 +35,7 @@ export function DetalheCompra({
   onCancelar,
   onExcluir,
 }: Readonly<DetalheCompraProps>) {
+  const { t } = useTranslation();
   return (
     <Modal
       aberto
@@ -79,6 +81,8 @@ export function DetalheCompra({
         </Item>
         <Item rotulo="Numero NF">{c.numeroNf}</Item>
         <Item rotulo="Serie NF">{c.serieNf}</Item>
+        <Item rotulo={t('entradaCompras.chaveNf')}>{c.chaveNf}</Item>
+        <Item rotulo={t('entradaCompras.formaPagamento')}>{c.formaPagamentoNome}</Item>
         <Item rotulo="Data Emissao">{c.dataEmissao ? formatarData(c.dataEmissao) : null}</Item>
         <Item rotulo="Data Entrada">{formatarData(c.dataEntrada)}</Item>
         <Item rotulo="Frete">{formatarMoeda(Number(c.frete))}</Item>

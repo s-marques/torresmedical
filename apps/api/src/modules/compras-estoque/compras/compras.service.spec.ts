@@ -2,6 +2,7 @@ import type { TransactionHost } from '@nestjs-cls/transactional';
 import { Prisma } from '../../../generated/prisma/client';
 import type { ExportService } from '../../../common/export/export.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
 import type { PlanoContasService } from '../../financeiro/plano-contas/plano-contas.service';
 import type { EstoqueService } from '../estoque/estoque.service';
 import type { FornecedoresService } from '../fornecedores/fornecedores.service';
@@ -11,6 +12,8 @@ const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const FORNECEDOR_ID = '1c9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const PRODUTO_ID = '2d9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 const CONTA_ID = '3e9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+const FORMA_ID = '4f9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+const CHAVE = '35261112345678000190550010000552521000552528';
 
 function compra(status: 'PENDENTE' | 'RECEBIDA' | 'CANCELADA' = 'RECEBIDA') {
   return {
@@ -20,6 +23,9 @@ function compra(status: 'PENDENTE' | 'RECEBIDA' | 'CANCELADA' = 'RECEBIDA') {
     fornecedor: { nome: 'Distribuidora Alfa' },
     numeroNf: '55252',
     serieNf: null,
+    chaveNf: null,
+    formaPagamentoId: null,
+    formaPagamento: null,
     dataEmissao: new Date('2026-11-04T00:00:00.000Z'),
     dataEntrada: new Date('2026-11-05T00:00:00.000Z'),
     frete: new Prisma.Decimal('10'),
@@ -51,6 +57,8 @@ const INPUT = {
   fornecedorId: FORNECEDOR_ID,
   numeroNf: '55252',
   serieNf: null,
+  chaveNf: null,
+  formaPagamentoId: null,
   dataEmissao: '2026-11-04',
   dataEntrada: '2026-11-05',
   frete: 10,
@@ -92,14 +100,18 @@ function setup(status: 'PENDENTE' | 'RECEBIDA' | 'CANCELADA' = 'RECEBIDA') {
   const fornecedores = { findById: jest.fn().mockResolvedValue({ id: FORNECEDOR_ID }) };
   const planoContas = { findById: jest.fn().mockResolvedValue({ id: CONTA_ID, nome: 'Móveis' }) };
   const estoque = { movimentarCompra: jest.fn().mockResolvedValue(undefined) };
+  const formasPagamento = {
+    findById: jest.fn().mockResolvedValue({ id: FORMA_ID, finalidade: 'PAGAR' }),
+  };
   const service = new ComprasService(
     { tx } as unknown as TransactionHost<PrismaAdapter>,
     exportService as unknown as ExportService,
     fornecedores as unknown as FornecedoresService,
     planoContas as unknown as PlanoContasService,
     estoque as unknown as EstoqueService,
+    formasPagamento as unknown as FormasPagamentoService,
   );
-  return { service, tx, exportService, fornecedores, planoContas, estoque };
+  return { service, tx, exportService, fornecedores, planoContas, estoque, formasPagamento };
 }
 
 /** Compra e itens repassados ao `EstoqueService`, que soma ou estorna e registra a movimentação. */
@@ -141,6 +153,81 @@ describe('ComprasService', () => {
       valorTotal: 205,
     });
     expect(estoque.movimentarCompra).toHaveBeenCalledWith(...movimento('ENTRADA'));
+  });
+
+  it('create grava a forma de pagamento e a chave da NF', async () => {
+    const { service, tx, formasPagamento } = setup();
+    tx.compra.findFirst.mockResolvedValue(null);
+    await service.create({ ...INPUT, chaveNf: CHAVE, formaPagamentoId: FORMA_ID });
+    expect(formasPagamento.findById).toHaveBeenCalledWith(FORMA_ID);
+    expect(tx.compra.create.mock.calls[0]?.[0].data).toMatchObject({
+      chaveNf: CHAVE,
+      formaPagamentoId: FORMA_ID,
+    });
+  });
+
+  it('create sem forma de pagamento nem chave não consulta nada extra', async () => {
+    const { service, tx, formasPagamento } = setup();
+    await service.create(INPUT);
+    expect(formasPagamento.findById).not.toHaveBeenCalled();
+    expect(tx.compra.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('create recusa forma de pagamento que não é de pagar', async () => {
+    const { service, tx, formasPagamento } = setup();
+    formasPagamento.findById.mockResolvedValue({ id: FORMA_ID, finalidade: 'RECEBER' });
+    await expect(service.create({ ...INPUT, formaPagamentoId: FORMA_ID })).rejects.toMatchObject({
+      status: 422,
+    });
+    expect(tx.compra.create).not.toHaveBeenCalled();
+  });
+
+  it('create devolve 404 quando a forma de pagamento não existe', async () => {
+    const { service, tx, formasPagamento } = setup();
+    formasPagamento.findById.mockRejectedValue(
+      Object.assign(new Error('Forma de pagamento não encontrada'), { status: 404 }),
+    );
+    await expect(service.create({ ...INPUT, formaPagamentoId: FORMA_ID })).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(tx.compra.create).not.toHaveBeenCalled();
+  });
+
+  it('create 409 DUPLICATE quando a chave já está em compra ativa', async () => {
+    const { service, tx } = setup();
+    tx.compra.findFirst.mockResolvedValue({ id: 'outra' });
+    await expect(service.create({ ...INPUT, chaveNf: CHAVE })).rejects.toMatchObject({
+      status: 409,
+      code: 'DUPLICATE',
+    });
+    expect(tx.compra.findFirst.mock.calls[0]?.[0].where).toMatchObject({
+      chaveNf: CHAVE,
+      deletedAt: null,
+      status: { not: 'CANCELADA' },
+    });
+    expect(tx.compra.create).not.toHaveBeenCalled();
+  });
+
+  it('update ignora a própria compra ao conferir a chave duplicada', async () => {
+    const { service, tx } = setup();
+    tx.compra.findFirst.mockResolvedValueOnce(compra()).mockResolvedValueOnce(null);
+    await service.update(ID, { ...INPUT, chaveNf: CHAVE });
+    expect(tx.compra.findFirst.mock.calls[1]?.[0].where).toMatchObject({ id: { not: ID } });
+  });
+
+  it('findById devolve a chave e o nome da forma de pagamento', async () => {
+    const { service, tx } = setup();
+    tx.compra.findFirst.mockResolvedValue({
+      ...compra(),
+      chaveNf: CHAVE,
+      formaPagamentoId: FORMA_ID,
+      formaPagamento: { nome: 'PIX' },
+    });
+    expect(await service.findById(ID)).toMatchObject({
+      chaveNf: CHAVE,
+      formaPagamentoId: FORMA_ID,
+      formaPagamentoNome: 'PIX',
+    });
   });
 
   it('create 404 quando algum produto não existe', async () => {
@@ -228,6 +315,7 @@ describe('ComprasService', () => {
     const res = await service.importarXml(xml);
     expect(res.fornecedorId).toBe(FORNECEDOR_ID);
     expect(res.itens.map((i) => i.produtoId)).toEqual([PRODUTO_ID, null]);
+    expect(res.chaveNf).toBeNull();
   });
 
   it('export usa as colunas do grid', async () => {

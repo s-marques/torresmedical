@@ -920,17 +920,24 @@ model Compra {
   observacoes  String?
   /// Arquivo da NF (PDF ou imagem) em `arquivos`, sem FK.
   arquivoNfId  String?      @map("arquivo_nf_id") @db.Uuid
+  /// Chave de acesso da NF-e (44 dígitos). Única entre as compras ativas (checado no service).
+  chaveNf          String?      @map("chave_nf")
+  /// Forma de pagamento (Financeiro, finalidade "pagar"); opcional (issue #303).
+  formaPagamentoId String?      @map("forma_pagamento_id") @db.Uuid
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(3)
 
   fornecedor           Fornecedor            @relation(fields: [fornecedorId], references: [id], onDelete: Restrict)
+  formaPagamento       FormaPagamento?       @relation(fields: [formaPagamentoId], references: [id], onDelete: Restrict)
   itens                CompraItem[]
   movimentacoesEstoque MovimentacaoEstoque[]
 
   @@index([fornecedorId])
   @@index([status])
   @@index([dataEntrada])
+  @@index([chaveNf])
+  @@index([formaPagamentoId])
   @@map("compras")
 }
 
@@ -1451,6 +1458,7 @@ model FormaPagamento {
   baixasContaReceber      ContaReceberBaixa[]
   recebimentosAgendamento AgendamentoRecebimento[]
   mensalidades            Mensalidade[]
+  compras                 Compra[]
 
   @@map("formas_pagamento")
 }

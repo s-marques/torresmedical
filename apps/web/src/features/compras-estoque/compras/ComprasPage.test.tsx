@@ -1,8 +1,9 @@
-import type { Compra } from '@torres/shared';
+import { PREFERENCIAS_PADRAO, type Compra } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { apiFalsa, chamadasPara, json, renderApp } from '@/test/render-app';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { aplicarIdioma } from '@/lib/i18n';
+import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 // Tela com vários modais e comboboxes: estoura os 5 s padrão no CI (cobertura).
 vi.setConfig({ testTimeout: 20_000 });
@@ -12,6 +13,8 @@ const ID_1 = '00000000-0000-4000-8000-0000000000c1';
 const ID_2 = '00000000-0000-4000-8000-0000000000c2';
 const FORNECEDOR = '00000000-0000-4000-8000-0000000000f1';
 const PRODUTO = '00000000-0000-4000-8000-0000000000a1';
+const FORMA = '00000000-0000-4000-8000-0000000000d1';
+const CHAVE = '35261112345678000190550010000552521000552528';
 
 function compra(parcial: Partial<Compra>): Compra {
   return {
@@ -21,6 +24,9 @@ function compra(parcial: Partial<Compra>): Compra {
     fornecedorNome: 'Distribuidora Alfa',
     numeroNf: '55252',
     serieNf: '1',
+    chaveNf: null,
+    formaPagamentoId: null,
+    formaPagamentoNome: null,
     dataEmissao: '2026-11-04',
     dataEntrada: '2026-11-05',
     frete: '0',
@@ -58,14 +64,18 @@ const META = { page: 1, pageSize: 10, total: 2, totalPages: 1 };
 const lookup = (data: { id: string; label: string }[]) =>
   json({ data: data.map((d) => ({ ...d, descricao: null })), meta: META });
 
-function api(rotas: Parameters<typeof apiFalsa>[0] = {}) {
+function api(rotas: Parameters<typeof apiFalsa>[0] = {}, idioma?: 'en') {
   return apiFalsa({
+    ...(idioma && {
+      usuario: { ...USUARIO_TESTE, preferencias: { ...PREFERENCIAS_PADRAO, idioma } },
+    }),
     ...rotas,
     rotas: {
       [API]: () => json({ data: COMPRAS, meta: META }),
       '/api/financeiro/plano-contas': () => json({ data: [], total: 0 }),
       '/api/lookups/fornecedores': () => lookup([{ id: FORNECEDOR, label: 'Distribuidora Alfa' }]),
       '/api/lookups/produtos': () => lookup([{ id: PRODUTO, label: 'Cadeira' }]),
+      '/api/lookups/formas-pagamento': () => lookup([{ id: FORMA, label: 'PIX' }]),
       ...rotas.rotas,
     },
   });
@@ -79,6 +89,8 @@ function parametros(fetchMock: ReturnType<typeof apiFalsa>) {
   const [url] = chamadasPara(fetchMock, API).at(-1) ?? [''];
   return Object.fromEntries(new URL(url, 'http://x').searchParams);
 }
+
+afterEach(() => aplicarIdioma('pt-BR'));
 
 describe('Entrada de Compras (/compras)', () => {
   it('mostra título, botões, chips e as colunas do inventário', async () => {
@@ -138,6 +150,8 @@ describe('Entrada de Compras (/compras)', () => {
     expect(
       within(modal).getByRole('button', { name: 'Novo Produto (cadastrar na entrada)' }),
     ).toBeVisible();
+    expect(within(modal).getByRole('combobox', { name: /Forma de Pagamento/ })).toBeVisible();
+    expect(within(modal).getByLabelText('Chave da NF')).toBeVisible();
     expect(within(modal).getByLabelText('Frete (R$)')).toBeVisible();
     expect(within(modal).getByLabelText('Desconto (R$)')).toBeVisible();
     expect(within(modal).getByLabelText('Observacoes')).toBeVisible();
@@ -204,10 +218,134 @@ describe('Entrada de Compras (/compras)', () => {
     );
   });
 
+  it('Nova Compra: envia forma de pagamento (só "pagar") e a chave da NF', async () => {
+    let corpo: Record<string, unknown> = {};
+    const fetchMock = api({
+      rotas: {
+        [API]: (init) => {
+          if (init?.method !== 'POST') return json({ data: COMPRAS, meta: META });
+          corpo = JSON.parse(String(init.body)) as Record<string, unknown>;
+          return json(compra({ id: '00000000-0000-4000-8000-0000000000c3' }), 201);
+        },
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await screen.findByText('Distribuidora Alfa');
+    await user.click(screen.getByRole('button', { name: 'Nova Compra' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova Compra (Entrada)' });
+
+    await user.click(within(modal).getByRole('combobox', { name: /Fornecedor/ }));
+    await user.click(await screen.findByRole('option', { name: /Distribuidora Alfa/ }));
+    await user.click(
+      within(modal).getByRole('combobox', { name: 'Buscar produto para adicionar' }),
+    );
+    await user.click(await screen.findByRole('option', { name: /Cadeira/ }));
+    await user.click(within(modal).getByRole('combobox', { name: /Forma de Pagamento/ }));
+    await user.click(await screen.findByRole('option', { name: 'PIX' }));
+    await user.type(within(modal).getByLabelText('Chave da NF'), CHAVE);
+
+    expect(
+      chamadasPara(fetchMock, '/api/lookups/formas-pagamento').some(
+        ([url]) => new URL(url, 'http://x').searchParams.get('finalidade') === 'pagar',
+      ),
+    ).toBe(true);
+
+    await user.click(within(modal).getByRole('button', { name: 'Registrar Compra' }));
+    await waitFor(() => expect(corpo.fornecedorId).toBe(FORNECEDOR));
+    expect(corpo).toMatchObject({ formaPagamentoId: FORMA, chaveNf: CHAVE });
+  });
+
+  it('Nova Compra: mostra a chave duplicada (409) no campo', async () => {
+    const fetchMock = api({
+      rotas: {
+        [API]: (init) =>
+          init?.method === 'POST'
+            ? json(
+                {
+                  statusCode: 409,
+                  code: 'DUPLICATE',
+                  message: 'Já existe uma compra registrada com esta chave de NF.',
+                  details: [
+                    {
+                      field: 'chaveNf',
+                      message: 'Já existe uma compra registrada com esta chave de NF.',
+                    },
+                  ],
+                },
+                409,
+              )
+            : json({ data: COMPRAS, meta: META }),
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await screen.findByText('Distribuidora Alfa');
+    await user.click(screen.getByRole('button', { name: 'Nova Compra' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova Compra (Entrada)' });
+    await user.click(within(modal).getByRole('combobox', { name: /Fornecedor/ }));
+    await user.click(await screen.findByRole('option', { name: /Distribuidora Alfa/ }));
+    await user.click(
+      within(modal).getByRole('combobox', { name: 'Buscar produto para adicionar' }),
+    );
+    await user.click(await screen.findByRole('option', { name: /Cadeira/ }));
+    await user.type(within(modal).getByLabelText('Chave da NF'), CHAVE);
+    await user.click(within(modal).getByRole('button', { name: 'Registrar Compra' }));
+
+    expect(
+      await within(modal).findByText('Já existe uma compra registrada com esta chave de NF.'),
+    ).toBeVisible();
+  });
+
+  it('Nova Compra: chave da NF com menos de 44 dígitos não envia', async () => {
+    const fetchMock = api();
+    const { user } = renderTela(fetchMock);
+    await screen.findByText('Distribuidora Alfa');
+    await user.click(screen.getByRole('button', { name: 'Nova Compra' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova Compra (Entrada)' });
+    await user.type(within(modal).getByLabelText('Chave da NF'), '123');
+    await user.click(within(modal).getByRole('button', { name: 'Registrar Compra' }));
+
+    expect(await within(modal).findByText('A chave da NF deve ter 44 dígitos.')).toBeVisible();
+    expect(chamadasPara(fetchMock, API).filter(([, init]) => init?.method === 'POST')).toHaveLength(
+      0,
+    );
+  });
+
+  it('detalhe mostra forma de pagamento e chave da NF', async () => {
+    const fetchMock = api({
+      rotas: {
+        [API]: () =>
+          json({
+            data: [compra({ chaveNf: CHAVE, formaPagamentoId: FORMA, formaPagamentoNome: 'PIX' })],
+            meta: META,
+          }),
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await user.click(await screen.findByText('Distribuidora Alfa'));
+    const detalhe = await screen.findByRole('dialog', { name: 'Compra #1' });
+    expect(within(detalhe).getByText('Forma de Pagamento')).toBeVisible();
+    expect(within(detalhe).getByText('PIX')).toBeVisible();
+    expect(within(detalhe).getByText('Chave da NF')).toBeVisible();
+    expect(within(detalhe).getByText(CHAVE)).toBeVisible();
+  });
+
+  it('em inglês, os campos novos aparecem traduzidos no modal e no detalhe', async () => {
+    const { user } = renderTela(api({}, 'en'));
+    await user.click(await screen.findByText('Distribuidora Alfa'));
+    const detalhe = await screen.findByRole('dialog', { name: 'Compra #1' });
+    expect(within(detalhe).getByText('Payment Method')).toBeVisible();
+    expect(within(detalhe).getByText('Invoice Key')).toBeVisible();
+    await user.click(within(detalhe).getByRole('button', { name: 'Editar' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar Compra' });
+    expect(within(modal).getByLabelText('Invoice Key')).toBeVisible();
+    expect(within(modal).getByRole('combobox', { name: /Payment Method/ })).toBeVisible();
+  });
+
   it('Importar XML: botão desabilitado sem arquivo; "Visualizar Nota" abre a compra preenchida', async () => {
     const previa = {
       numeroNf: '55252',
       serieNf: '1',
+      chaveNf: CHAVE,
       dataEmissao: '2026-11-04',
       fornecedorNome: 'Fornecedor do XML',
       fornecedorDocumento: '12345678000190',
@@ -249,6 +387,7 @@ describe('Entrada de Compras (/compras)', () => {
     const nova = await screen.findByRole('dialog', { name: 'Nova Compra (Entrada)' });
     expect(enviado).toBe('<infNFe></infNFe>');
     expect(within(nova).getByLabelText('Numero NF')).toHaveValue('55252');
+    expect(within(nova).getByLabelText('Chave da NF')).toHaveValue(CHAVE);
     expect(within(nova).getByLabelText('Descrição do item 1')).toHaveValue(
       'CAD-01 - CADEIRA GOAH POP FLANGE',
     );

@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import {
   COMPRA_ROTULO_STATUS,
+  MSG_COMPRA_CHAVE_NF_DUPLICADA,
   totalCompra,
   type Compra,
   type CompraExportColumn,
@@ -19,6 +20,7 @@ import { ExportService, selectColumns } from '../../../common/export/export.serv
 import type { ExportColumn, ExportFile } from '../../../common/export/export.types';
 import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
 import { PlanoContasService } from '../../financeiro/plano-contas/plano-contas.service';
 import { EstoqueService } from '../estoque/estoque.service';
 import { FornecedoresService } from '../fornecedores/fornecedores.service';
@@ -26,6 +28,7 @@ import { lerNfeXml } from './nfe-xml';
 
 const INCLUDE = {
   fornecedor: { select: { nome: true } },
+  formaPagamento: { select: { nome: true } },
   itens: {
     orderBy: { createdAt: 'asc' },
     include: { produto: { select: { nome: true } } },
@@ -63,6 +66,8 @@ export class ComprasService {
     @Inject(forwardRef(() => PlanoContasService))
     private readonly planoContas: PlanoContasService,
     private readonly estoque: EstoqueService,
+    @Inject(forwardRef(() => FormasPagamentoService))
+    private readonly formasPagamento: FormasPagamentoService,
   ) {}
 
   async list(query: ListComprasQuery): Promise<Page<Compra>> {
@@ -93,6 +98,7 @@ export class ComprasService {
 
   async create(input: CreateCompraInput): Promise<Compra> {
     await this.validar(input);
+    await this.garantirChaveUnica(input.chaveNf);
     const compra = await this.txHost.tx.compra.create({
       data: { ...this.dados(input), status: 'RECEBIDA', itens: { create: this.itens(input) } },
       include: INCLUDE,
@@ -110,6 +116,7 @@ export class ComprasService {
       );
     }
     await this.validar(input);
+    await this.garantirChaveUnica(input.chaveNf, id);
     if (atual.status === 'RECEBIDA')
       await this.estoque.movimentarCompra(atual, atual.itens, 'ESTORNO');
     await this.txHost.tx.compraItem.deleteMany({ where: { compraId: id } });
@@ -185,6 +192,7 @@ export class ComprasService {
     return {
       numeroNf: nfe.numeroNf,
       serieNf: nfe.serieNf,
+      chaveNf: nfe.chaveNf,
       dataEmissao: nfe.dataEmissao,
       fornecedorNome: nfe.fornecedorNome,
       fornecedorDocumento: nfe.fornecedorDocumento,
@@ -227,6 +235,7 @@ export class ComprasService {
   /** Fornecedor, produtos e contas contábeis precisam existir (módulo dono ou mesmo módulo). */
   private async validar(input: CreateCompraInput): Promise<void> {
     await this.fornecedores.findById(input.fornecedorId);
+    if (input.formaPagamentoId) await this.validarFormaPagamento(input.formaPagamentoId);
 
     const produtoIds = [...new Set(input.itens.map((i) => i.produtoId))];
     const produtos = await this.txHost.tx.produto.findMany({
@@ -239,6 +248,41 @@ export class ComprasService {
 
     const contaIds = new Set(input.itens.map((i) => i.planoContaId).filter(Boolean) as string[]);
     for (const contaId of contaIds) await this.planoContas.findById(contaId);
+  }
+
+  /** Só formas de pagamento da finalidade "pagar" (Financeiro) servem para a compra. */
+  private async validarFormaPagamento(id: string): Promise<void> {
+    const forma = await this.formasPagamento.findById(id);
+    if (forma.finalidade !== 'PAGAR') {
+      throw new BusinessException(
+        ErrorCode.BUSINESS_RULE,
+        'Selecione uma forma de pagamento de pagar.',
+        { details: [{ field: 'formaPagamentoId', message: 'Forma de pagamento inválida' }] },
+      );
+    }
+  }
+
+  /**
+   * A mesma NF-e não entra duas vezes. Compras canceladas ou excluídas liberam a chave
+   * (confirmado pelo dev na issue #303).
+   */
+  private async garantirChaveUnica(chaveNf: string | null, ignorarId?: string): Promise<void> {
+    if (!chaveNf) return;
+    const existente = await this.txHost.tx.compra.findFirst({
+      where: {
+        chaveNf,
+        ...NAO_EXCLUIDAS,
+        status: { not: 'CANCELADA' },
+        ...(ignorarId && { id: { not: ignorarId } }),
+      },
+      select: { id: true },
+    });
+    if (existente) {
+      throw new BusinessException(ErrorCode.DUPLICATE, MSG_COMPRA_CHAVE_NF_DUPLICADA, {
+        status: 409,
+        details: [{ field: 'chaveNf', message: MSG_COMPRA_CHAVE_NF_DUPLICADA }],
+      });
+    }
   }
 
   private async nomeConta(planoContaId: string | null): Promise<string | null> {
@@ -271,6 +315,9 @@ export class ComprasService {
       fornecedorNome: compra.fornecedor.nome,
       numeroNf: compra.numeroNf,
       serieNf: compra.serieNf,
+      chaveNf: compra.chaveNf,
+      formaPagamentoId: compra.formaPagamentoId,
+      formaPagamentoNome: compra.formaPagamento?.nome ?? null,
       dataEmissao: compra.dataEmissao ? dia(compra.dataEmissao) : null,
       dataEntrada: dia(compra.dataEntrada),
       frete: compra.frete.toString(),
@@ -290,6 +337,8 @@ export class ComprasService {
       fornecedorId: input.fornecedorId,
       numeroNf: input.numeroNf,
       serieNf: input.serieNf,
+      chaveNf: input.chaveNf,
+      formaPagamentoId: input.formaPagamentoId,
       dataEmissao: input.dataEmissao ? new Date(input.dataEmissao) : null,
       dataEntrada: new Date(input.dataEntrada),
       frete: input.frete,
