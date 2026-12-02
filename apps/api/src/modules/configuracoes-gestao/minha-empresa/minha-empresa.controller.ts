@@ -1,12 +1,16 @@
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  cepParamSchema,
   empresaInputSchema,
+  enderecoCepSchema,
   empresaLogoInputSchema,
   empresaSchema,
   horariosFuncionamentoResponseSchema,
   salvarHorariosFuncionamentoSchema,
   usuariosResponseSchema,
+  type CepParam,
+  type EnderecoCep,
   type Empresa,
   type EmpresaInput,
   type EmpresaLogoInput,
@@ -16,6 +20,7 @@ import { CurrentUser, RequirePermission } from '../../../common/auth/auth.decora
 import type { UsuarioAutenticado } from '../../../common/auth/usuario-autenticado';
 import { ApiErrorResponses, ApiZodBody, ApiZodResponse } from '../../../common/swagger/zod-openapi';
 import { ZodValidationPipe } from '../../../common/validation/zod-validation.pipe';
+import { ConsultaCepService } from './consulta-cep.service';
 import { MinhaEmpresaService } from './minha-empresa.service';
 
 /**
@@ -26,7 +31,10 @@ import { MinhaEmpresaService } from './minha-empresa.service';
 @ApiTags('Configurações / Gestão: Minha Empresa')
 @Controller('configuracoes-gestao/minha-empresa')
 export class MinhaEmpresaController {
-  constructor(private readonly minhaEmpresa: MinhaEmpresaService) {}
+  constructor(
+    private readonly minhaEmpresa: MinhaEmpresaService,
+    private readonly consultaCep: ConsultaCepService,
+  ) {}
 
   @Get()
   @RequirePermission('configuracoes-gestao.minha-empresa.ver')
@@ -35,6 +43,15 @@ export class MinhaEmpresaController {
   @ApiErrorResponses(401, 403)
   obterDados(@CurrentUser() usuario: UsuarioAutenticado): Promise<Empresa> {
     return this.minhaEmpresa.obterDados(usuario.empresaId);
+  }
+
+  @Get('cep/:cep')
+  @RequirePermission('configuracoes-gestao.minha-empresa.editar')
+  @ApiOperation({ summary: 'Busca o endereço pelo CEP (preenche o formulário da aba Dados)' })
+  @ApiZodResponse(200, enderecoCepSchema)
+  @ApiErrorResponses(400, 401, 403, 404, 503)
+  buscarCep(@Param(new ZodValidationPipe(cepParamSchema)) params: CepParam): Promise<EnderecoCep> {
+    return this.consultaCep.buscar(params.cep);
   }
 
   @Put()

@@ -18,6 +18,24 @@ model Empresa {
   documento     String    @unique
   email         String?
   telefone      String?
+  razaoSocial         String? @map("razao_social") @db.VarChar(255)
+  nomeFantasia        String? @map("nome_fantasia") @db.VarChar(255)
+  inscricaoEstadual   String? @map("inscricao_estadual") @db.VarChar(20)
+  inscricaoMunicipal  String? @map("inscricao_municipal") @db.VarChar(20)
+  responsavelNome     String? @map("responsavel_nome") @db.VarChar(255)
+  /// CPF do responsável, somente dígitos.
+  responsavelCpf      String? @map("responsavel_cpf") @db.VarChar(11)
+  responsavelTelefone String? @map("responsavel_telefone") @db.VarChar(11)
+  /// CEP, somente dígitos.
+  cep                 String? @db.VarChar(8)
+  logradouro          String? @db.VarChar(255)
+  numero              String? @db.VarChar(20)
+  complemento         String? @db.VarChar(100)
+  bairro              String? @db.VarChar(100)
+  cidade              String? @db.VarChar(100)
+  uf                  String? @db.VarChar(2)
+  site                String? @db.VarChar(255)
+  observacoes         String?
   /// Id do Arquivo (common/storage) com o logo. Sem FK: módulos não acessam tabelas um do outro.
   logoArquivoId String?   @map("logo_arquivo_id") @db.Uuid
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

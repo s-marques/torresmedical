@@ -106,6 +106,14 @@ export const VALIDACAO_PT_BR = {
   metaComercial: {
     periodoInvalido: 'Período inválido para o tipo escolhido',
   },
+  empresa: {
+    cpfInvalido: 'CPF inválido',
+    cepInvalido: 'CEP inválido',
+    ufInvalida: 'UF inválida',
+    siteInvalido: 'Site inválido. Use um endereço http:// ou https://',
+    telefoneInvalido: 'Telefone inválido',
+    textoInvalido: '{{campo}} inválido',
+  },
 };
 
 /** Formato que os outros idiomas precisam seguir (mesmas chaves). */

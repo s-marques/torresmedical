@@ -130,6 +130,140 @@ describe('Minha Empresa (e2e)', () => {
     });
   });
 
+  describe('PUT / com os dados cadastrais (issue #301)', () => {
+    const CADASTRAIS = {
+      nome: 'Torres Medical Center',
+      documento: '11222333000181',
+      razaoSocial: 'Torres Medical Center Ltda',
+      nomeFantasia: 'Torres Medical',
+      inscricaoEstadual: '123456789',
+      inscricaoMunicipal: '987654',
+      responsavelNome: 'Responsável Fictício',
+      responsavelCpf: '529.982.247-25',
+      responsavelTelefone: '(65) 99999-8888',
+      cep: '78000-000',
+      logradouro: 'Rua Teste',
+      numero: '100',
+      complemento: 'Sala 2',
+      bairro: 'Centro',
+      cidade: 'Cuiabá',
+      uf: 'MT',
+      site: 'https://www.exemplo.com.br',
+      observacoes: 'Observação de teste',
+    };
+
+    it('200, grava só dígitos, devolve os campos e audita before/after', async () => {
+      const res = await http().put(BASE).send(CADASTRAIS).expect(200);
+
+      expect(res.body).toMatchObject({
+        razaoSocial: 'Torres Medical Center Ltda',
+        responsavelCpf: '52998224725',
+        responsavelTelefone: '65999998888',
+        cep: '78000000',
+        uf: 'MT',
+        site: 'https://www.exemplo.com.br',
+      });
+      empresaSchema.parse(res.body);
+      const lida = await http().get(BASE).expect(200);
+      expect(lida.body).toMatchObject({ cidade: 'Cuiabá', bairro: 'Centro' });
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: 'Empresa',
+        entityId: empresaId,
+        before: { razaoSocial: null, cep: null },
+        after: { razaoSocial: 'Torres Medical Center Ltda', cep: '78000000' },
+        userId: usuario.id,
+      });
+    });
+
+    it('vazios viram null (limpar um campo)', async () => {
+      await http().put(BASE).send(CADASTRAIS).expect(200);
+      const res = await http()
+        .put(BASE)
+        .send({ nome: 'X', documento: '11222333000181', razaoSocial: '', uf: '', site: '' })
+        .expect(200);
+
+      expect(res.body).toMatchObject({ razaoSocial: null, uf: null, site: null, cep: null });
+    });
+
+    it('400 com mensagem por campo (CPF, CEP, UF, telefone e site)', async () => {
+      const res = await http()
+        .put(BASE)
+        .send({
+          nome: 'X',
+          documento: '11222333000181',
+          responsavelCpf: '52998224726',
+          responsavelTelefone: '123',
+          cep: '123',
+          uf: 'XX',
+          site: 'sem-protocolo',
+        })
+        .expect(400);
+
+      expect(res.body.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'responsavelCpf', message: 'CPF inválido' }),
+          expect.objectContaining({ field: 'responsavelTelefone', message: 'Telefone inválido' }),
+          expect.objectContaining({ field: 'cep', message: 'CEP inválido' }),
+          expect.objectContaining({ field: 'uf', message: 'UF inválida' }),
+          expect.objectContaining({ field: 'site' }),
+        ]),
+      );
+      await expectNoAudit(prisma, { entity: 'Empresa' });
+    });
+  });
+
+  describe('GET /cep/:cep', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    function simularViaCep(corpo: unknown, ok = true) {
+      return jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue({ ok, json: () => Promise.resolve(corpo) } as Response);
+    }
+
+    it('200 com o endereço do CEP (aceita máscara)', async () => {
+      const fetchMock = simularViaCep({
+        logradouro: 'Rua Teste',
+        bairro: 'Centro',
+        localidade: 'Cuiabá',
+        uf: 'MT',
+      });
+
+      const res = await http().get(`${BASE}/cep/78000-001`).expect(200);
+
+      expect(res.body).toEqual({
+        cep: '78000001',
+        logradouro: 'Rua Teste',
+        bairro: 'Centro',
+        cidade: 'Cuiabá',
+        uf: 'MT',
+      });
+      expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/78000001/');
+    });
+
+    it('400 quando o CEP não tem 8 dígitos', async () => {
+      const res = await http().get(`${BASE}/cep/123`).expect(400);
+      expect(res.body.details).toEqual(
+        expect.arrayContaining([expect.objectContaining({ message: 'CEP inválido' })]),
+      );
+    });
+
+    it('404 CEP_NAO_ENCONTRADO quando o ViaCEP responde erro', async () => {
+      simularViaCep({ erro: true });
+      const res = await http().get(`${BASE}/cep/78000002`).expect(404);
+      expect(res.body.code).toBe('CEP_NAO_ENCONTRADO');
+    });
+
+    it('503 CEP_SERVICO_INDISPONIVEL quando o ViaCEP falha', async () => {
+      jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('rede'));
+      const res = await http().get(`${BASE}/cep/78000003`).expect(503);
+      expect(res.body.code).toBe('CEP_SERVICO_INDISPONIVEL');
+    });
+  });
+
   describe('PUT /logo', () => {
     it('grava, rejeita arquivo de outro uso e remove com null', async () => {
       const logo = await criarArquivo('logo-empresa');
@@ -258,6 +392,7 @@ describe('Minha Empresa (e2e)', () => {
     const ROTAS = [
       { metodo: 'get', caminho: BASE, permissao: 'ver' },
       { metodo: 'put', caminho: BASE, permissao: 'editar' },
+      { metodo: 'get', caminho: `${BASE}/cep/01001000`, permissao: 'editar' },
       { metodo: 'put', caminho: `${BASE}/logo`, permissao: 'editar' },
       { metodo: 'get', caminho: `${BASE}/usuarios`, permissao: 'ver' },
       { metodo: 'get', caminho: `${BASE}/horarios`, permissao: 'ver' },

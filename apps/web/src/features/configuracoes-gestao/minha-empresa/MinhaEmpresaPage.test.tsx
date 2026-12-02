@@ -1,8 +1,15 @@
-import type { DiaHorario, Empresa, Unidade, UsuarioResumo } from '@torres/shared';
+import {
+  PREFERENCIAS_PADRAO,
+  type DiaHorario,
+  type Empresa,
+  type Unidade,
+  type UsuarioResumo,
+} from '@torres/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { apiFalsa, chamadasPara, json, renderApp } from '@/test/render-app';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { aplicarIdioma } from '@/lib/i18n';
+import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -16,6 +23,22 @@ function empresa(parcial: Partial<Empresa> = {}): Empresa {
     documento: '11222333000181',
     email: 'contato@torresmedical.com',
     telefone: '65999998888',
+    razaoSocial: null,
+    nomeFantasia: null,
+    inscricaoEstadual: null,
+    inscricaoMunicipal: null,
+    responsavelNome: null,
+    responsavelCpf: null,
+    responsavelTelefone: null,
+    cep: null,
+    logradouro: null,
+    numero: null,
+    complemento: null,
+    bairro: null,
+    cidade: null,
+    uf: null,
+    site: null,
+    observacoes: null,
     logoArquivoId: null,
     createdAt: '2026-10-14T12:00:00.000Z',
     updatedAt: '2026-10-14T12:00:00.000Z',
@@ -153,6 +176,153 @@ describe('Minha Empresa (/settings/empresa)', () => {
       'src',
       'https://exemplo.test/logo.png',
     );
+  });
+
+  describe('aba Dados: dados cadastrais (issue #301)', () => {
+    afterEach(() => aplicarIdioma('pt-BR'));
+
+    function apiEmpresa(
+      parcial: Partial<Empresa> = {},
+      extras: Record<string, () => Response> = {},
+      usuarioSessao = USUARIO_TESTE,
+    ) {
+      return apiFalsa({
+        usuario: usuarioSessao,
+        rotas: {
+          [API_BASE]: (init) =>
+            init?.method === 'PUT'
+              ? json(empresa({ ...parcial, razaoSocial: 'Torres Medical Ltda' }))
+              : json(empresa(parcial)),
+          [`${API_BASE}/usuarios`]: () => json({ data: [] }),
+          [`${API_BASE}/horarios`]: () => json({ data: diasFechados() }),
+          [API_UNIDADES]: () => paginaUnidades(),
+          ...extras,
+        },
+      });
+    }
+
+    it('mostra os campos cadastrais e envia todos no PUT, só com dígitos', async () => {
+      const fetchMock = apiEmpresa({ razaoSocial: 'Torres Medical Ltda', cidade: 'Cuiabá' });
+      const { user } = renderTela(fetchMock);
+
+      expect(await screen.findByLabelText('Razão Social', {}, { timeout: 10_000 })).toHaveValue(
+        'Torres Medical Ltda',
+      );
+      expect(screen.getByLabelText('Cidade')).toHaveValue('Cuiabá');
+      await user.type(screen.getByLabelText('Inscrição Estadual'), '123456');
+      await user.type(screen.getByLabelText('CPF do Responsável'), '52998224725');
+      await user.type(screen.getByLabelText('CEP'), '78000000');
+      await user.type(screen.getByLabelText('Site'), 'https://www.exemplo.com.br');
+      await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
+
+      await waitFor(() =>
+        expect(chamadasPara(fetchMock, API_BASE).some(([, init]) => init?.method === 'PUT')).toBe(
+          true,
+        ),
+      );
+      const put = chamadasPara(fetchMock, API_BASE).find(([, init]) => init?.method === 'PUT');
+      expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({
+        razaoSocial: 'Torres Medical Ltda',
+        inscricaoEstadual: '123456',
+        responsavelCpf: '52998224725',
+        cep: '78000000',
+        site: 'https://www.exemplo.com.br',
+      });
+      expect(await screen.findByText('Alterações salvas.')).toBeVisible();
+    });
+
+    it('mostra as mensagens de CPF, CEP e site inválidos e não envia', async () => {
+      const fetchMock = apiEmpresa();
+      const { user } = renderTela(fetchMock);
+
+      await user.type(
+        await screen.findByLabelText('CPF do Responsável', {}, { timeout: 10_000 }),
+        '11111111111',
+      );
+      await user.type(screen.getByLabelText('CEP'), '123');
+      await user.type(screen.getByLabelText('Site'), 'sem-protocolo');
+      await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
+
+      expect(await screen.findByText('CPF inválido')).toBeVisible();
+      expect(screen.getByText('CEP inválido')).toBeVisible();
+      expect(screen.getByText(/Site inválido/)).toBeVisible();
+      expect(chamadasPara(fetchMock, API_BASE).some(([, init]) => init?.method === 'PUT')).toBe(
+        false,
+      );
+    });
+
+    it('"Buscar CEP" preenche o endereço e os campos continuam editáveis', async () => {
+      const fetchMock = apiEmpresa(
+        {},
+        {
+          [`${API_BASE}/cep/78000000`]: () =>
+            json({
+              cep: '78000000',
+              logradouro: 'Rua Teste',
+              bairro: 'Centro',
+              cidade: 'Cuiabá',
+              uf: 'MT',
+            }),
+        },
+      );
+      const { user } = renderTela(fetchMock);
+
+      await user.type(await screen.findByLabelText('CEP', {}, { timeout: 10_000 }), '78000000');
+      await user.click(screen.getByRole('button', { name: 'Buscar CEP' }));
+
+      await waitFor(() => expect(screen.getByLabelText('Logradouro')).toHaveValue('Rua Teste'));
+      expect(screen.getByLabelText('Bairro')).toHaveValue('Centro');
+      expect(screen.getByLabelText('Cidade')).toHaveValue('Cuiabá');
+      expect(screen.getByLabelText('UF')).toHaveTextContent('MT');
+      await user.clear(screen.getByLabelText('Logradouro'));
+      await user.type(screen.getByLabelText('Logradouro'), 'Av. Outra');
+      expect(screen.getByLabelText('Logradouro')).toHaveValue('Av. Outra');
+    });
+
+    it('"Buscar CEP" com CEP incompleto mostra o erro e não consulta a API', async () => {
+      const fetchMock = apiEmpresa();
+      const { user } = renderTela(fetchMock);
+
+      await user.type(await screen.findByLabelText('CEP', {}, { timeout: 10_000 }), '123');
+      await user.click(screen.getByRole('button', { name: 'Buscar CEP' }));
+
+      expect(await screen.findByText('CEP inválido')).toBeVisible();
+      expect(chamadasPara(fetchMock, `${API_BASE}/cep/123`)).toHaveLength(0);
+    });
+
+    it('mostra a mensagem do servidor quando o CEP não existe', async () => {
+      const fetchMock = apiEmpresa(
+        {},
+        {
+          [`${API_BASE}/cep/99999999`]: () =>
+            json(
+              { statusCode: 404, code: 'CEP_NAO_ENCONTRADO', message: 'CEP não encontrado' },
+              404,
+            ),
+        },
+      );
+      const { user } = renderTela(fetchMock);
+
+      await user.type(await screen.findByLabelText('CEP', {}, { timeout: 10_000 }), '99999999');
+      await user.click(screen.getByRole('button', { name: 'Buscar CEP' }));
+
+      expect(await screen.findByText('CEP não encontrado')).toBeVisible();
+      expect(screen.getByLabelText('Logradouro')).toHaveValue('');
+    });
+
+    it('em inglês, mostra os textos traduzidos', async () => {
+      const usuarioEn = {
+        ...USUARIO_TESTE,
+        preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' as const },
+      };
+      renderTela(apiEmpresa({}, {}, usuarioEn));
+
+      expect(await screen.findByLabelText('Legal Name', {}, { timeout: 10_000 })).toBeVisible();
+      expect(screen.getByLabelText('State Registration')).toBeVisible();
+      expect(screen.getByLabelText('Responsible Person CPF')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Look up ZIP Code' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeVisible();
+    });
   });
 
   it('aba Usuários: lista somente leitura', async () => {

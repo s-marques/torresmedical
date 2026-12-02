@@ -3034,5 +3034,40 @@
     "semFornecedor_one": "{{count}} product with no supplier (no received purchase) was left out. Create its order from the In-transit Orders screen.",
     "semFornecedor_other": "{{count}} products with no supplier (no received purchase) were left out. Create their orders from the In-transit Orders screen.",
     "nenhumFornecedor": "None of the selected products has a supplier (no received purchase). Create the order from the In-transit Orders screen."
+  },
+  "minhaEmpresa": {
+    "dados": {
+      "titulo": "Company Data",
+      "descricao": "Registration information about your company",
+      "salvar": "Save Changes",
+      "salvo": "Changes saved.",
+      "nome": "Company Name",
+      "documento": "CNPJ / CPF",
+      "email": "E-mail",
+      "telefone": "Phone",
+      "razaoSocial": "Legal Name",
+      "nomeFantasia": "Trade Name",
+      "inscricaoEstadual": "State Registration",
+      "inscricaoMunicipal": "Municipal Registration",
+      "site": "Website",
+      "secaoResponsavel": "Responsible Person",
+      "responsavelNome": "Responsible Person Name",
+      "responsavelCpf": "Responsible Person CPF",
+      "responsavelTelefone": "Responsible Person Phone",
+      "secaoEndereco": "Address",
+      "cep": "ZIP Code",
+      "buscarCep": "Look up ZIP Code",
+      "buscandoCep": "Looking up…",
+      "logradouro": "Street",
+      "numero": "Number",
+      "complemento": "Complement",
+      "bairro": "Neighborhood",
+      "cidade": "City",
+      "uf": "State",
+      "observacoes": "Notes",
+      "logo": "Company Logo",
+      "trocarLogo": "Change logo",
+      "logoAlt": "Company logo"
+    }
   }
 }

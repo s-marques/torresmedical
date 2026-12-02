@@ -81,5 +81,13 @@
   },
   "metaComercial": {
     "periodoInvalido": "Invalid period for the chosen type"
+  },
+  "empresa": {
+    "cpfInvalido": "Invalid CPF",
+    "cepInvalido": "Invalid ZIP code",
+    "ufInvalida": "Invalid state",
+    "siteInvalido": "Invalid website. Use an http:// or https:// address",
+    "telefoneInvalido": "Invalid phone",
+    "textoInvalido": "Invalid {{campo}}"
   }
 }

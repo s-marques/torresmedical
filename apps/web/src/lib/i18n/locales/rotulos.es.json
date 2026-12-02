@@ -65,5 +65,14 @@
   "Série NFSe": "Serie NFSe",
   "Próximo Número NFSe": "Próximo Número NFSe",
   "CSC ID": "CSC ID",
-  "CSC Token": "CSC Token"
+  "CSC Token": "CSC Token",
+  "Razão Social": "Razón Social",
+  "Nome Fantasia": "Nombre Comercial",
+  "Nome do Responsável": "Nombre del Responsable",
+  "Logradouro": "Calle",
+  "Número": "Número",
+  "Complemento": "Complemento",
+  "Bairro": "Barrio",
+  "Cidade": "Ciudad",
+  "Site": "Sitio web"
 }

@@ -80,5 +80,7 @@
   "SKU_UNIDADE_EM_USO": "No se puede cambiar la unidad: hay contratos de sala que usan este SKU",
   "SKU_EM_USO": "No se puede eliminar: hay contratos de sala que usan este SKU. Desactívalo",
   "SKU_PRECO_DUPLICADO": "Ya existe un precio de este SKU que comienza en esta fecha",
-  "CONTA_BANCARIA_SALDO_CONFIRMADO": "El saldo inicial está confirmado. Desmarca la confirmación para cambiar el saldo inicial o la fecha"
+  "CONTA_BANCARIA_SALDO_CONFIRMADO": "El saldo inicial está confirmado. Desmarca la confirmación para cambiar el saldo inicial o la fecha",
+  "CEP_NAO_ENCONTRADO": "Código postal no encontrado",
+  "CEP_SERVICO_INDISPONIVEL": "Consulta de código postal no disponible"
 }
