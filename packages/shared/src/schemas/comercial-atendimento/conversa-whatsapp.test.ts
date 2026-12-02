@@ -4,6 +4,11 @@ import {
   contadoresConversasWhatsappQuerySchema,
   enviarMensagemWhatsappSchema,
   formatarTelefoneWhatsapp,
+  lerContatoWhatsapp,
+  lerLocalizacaoWhatsapp,
+  MENSAGEM_WHATSAPP_ROTULO_TIPO,
+  MENSAGEM_WHATSAPP_TIPO,
+  MENSAGEM_WHATSAPP_TIPOS_COM_MIDIA,
   listConversasWhatsappQuerySchema,
   listMensagensWhatsappQuerySchema,
   MENSAGEM_WHATSAPP_MAX,
@@ -146,5 +151,48 @@ describe('formatarTelefoneWhatsapp', () => {
     // Sem DDI 55 não é brasileiro normalizado: não arrisca uma máscara errada.
     expect(formatarTelefoneWhatsapp('12025550100')).toBe('12025550100');
     expect(formatarTelefoneWhatsapp('+1 202 555 0100')).toBe('+1 202 555 0100');
+  });
+});
+
+describe('tipos de mensagem do legado', () => {
+  it('todo tipo tem rótulo e os tipos de mídia são tipos válidos', () => {
+    for (const tipo of MENSAGEM_WHATSAPP_TIPO) {
+      expect(MENSAGEM_WHATSAPP_ROTULO_TIPO[tipo]).toBeTruthy();
+    }
+    for (const tipo of MENSAGEM_WHATSAPP_TIPOS_COM_MIDIA) {
+      expect(MENSAGEM_WHATSAPP_TIPO).toContain(tipo);
+    }
+  });
+});
+
+describe('lerLocalizacaoWhatsapp', () => {
+  it('lê o formato lat:..,lng:.. do legado', () => {
+    expect(lerLocalizacaoWhatsapp('lat:-15.6060712,lng:-56.0456063')).toEqual({
+      lat: -15.6060712,
+      lng: -56.0456063,
+    });
+    expect(lerLocalizacaoWhatsapp(' lat:10,lng:20 ')).toEqual({ lat: 10, lng: 20 });
+  });
+
+  it('texto fora do formato ou coordenada impossível vira null', () => {
+    expect(lerLocalizacaoWhatsapp('Rua das Flores, 10')).toBeNull();
+    expect(lerLocalizacaoWhatsapp('lat:91,lng:0')).toBeNull();
+    expect(lerLocalizacaoWhatsapp('lat:0,lng:181')).toBeNull();
+    expect(lerLocalizacaoWhatsapp('')).toBeNull();
+  });
+});
+
+describe('lerContatoWhatsapp', () => {
+  it('separa nome e telefone do cartão de contato', () => {
+    expect(lerContatoWhatsapp('📇 Contato: Fulano de Tal\n📱 5565900000001')).toEqual({
+      nome: 'Fulano de Tal',
+      telefone: '5565900000001',
+    });
+  });
+
+  it('sem telefone ou fora do formato, mantém o texto como nome', () => {
+    expect(lerContatoWhatsapp('📇 Contato: Fulano')).toEqual({ nome: 'Fulano', telefone: null });
+    expect(lerContatoWhatsapp('Fulano')).toEqual({ nome: 'Fulano', telefone: null });
+    expect(lerContatoWhatsapp('')).toEqual({ nome: '', telefone: null });
   });
 });

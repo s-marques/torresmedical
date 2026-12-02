@@ -129,6 +129,8 @@ model Usuario {
   caixas            Caixa[]
   conversasWhatsapp ConversaWhatsapp[]
   mensagensWhatsapp MensagemWhatsapp[]
+  conversasWhatsappTransferidas ConversaWhatsapp[] @relation("ConversaTransferidaDe")
+  tagsWhatsappAplicadas ConversaTag[]
   canaisWhatsapp    CanalWhatsappUsuario[]
   profissionais     UsuarioProfissional[]
   baixasReceber     ContaReceberBaixa[]
@@ -1596,6 +1598,8 @@ model ContatoWhatsapp {
   /// Somente dígitos, com DDI (`normalizarTelefoneWhatsapp`).
   telefone   String   @unique
   pacienteId String?  @map("paciente_id") @db.Uuid
+  /// Foto do perfil no WhatsApp (URL do provedor), quando houver.
+  fotoUrl    String?  @map("foto_url")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1631,12 +1635,18 @@ model ConversaWhatsapp {
   anuncioOrigem    String?                @map("anuncio_origem")
   anuncioTitulo    String?                @map("anuncio_titulo")
   anuncioUrl       String?                @map("anuncio_url")
+  /// Usuário de quem a conversa foi transferida na última transferência, e quando.
+  transferidaDeId  String?                @map("transferida_de_id") @db.Uuid
+  transferidaEm    DateTime?              @map("transferida_em") @db.Timestamptz(3)
+  /// Resumo que o assistente virtual deixou para o atendente.
+  observacaoBot    String?                @map("observacao_bot")
   createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  contato   ContatoWhatsapp    @relation(fields: [contatoId], references: [id], onDelete: Restrict)
-  canal     CanalWhatsapp      @relation(fields: [canalId], references: [id], onDelete: Restrict)
-  atendente Usuario?           @relation(fields: [atendenteId], references: [id], onDelete: SetNull)
+  contato      ContatoWhatsapp    @relation(fields: [contatoId], references: [id], onDelete: Restrict)
+  canal        CanalWhatsapp      @relation(fields: [canalId], references: [id], onDelete: Restrict)
+  atendente    Usuario?           @relation(fields: [atendenteId], references: [id], onDelete: SetNull)
+  transferidaDe Usuario?          @relation("ConversaTransferidaDe", fields: [transferidaDeId], references: [id], onDelete: SetNull)
   mensagens MensagemWhatsapp[]
   tags      ConversaTag[]
   decisoesIa DecisaoIaWhatsapp[]
@@ -1645,6 +1655,7 @@ model ConversaWhatsapp {
   @@index([canalId, status, ultimaMensagemEm])
   @@index([contatoId])
   @@index([atendenteId])
+  @@index([transferidaDeId])
   @@map("conversas_whatsapp")
 }
 
@@ -1663,6 +1674,8 @@ enum MensagemWhatsappAutor {
   CELULAR
   /// Campanha ou mensagem automática (tela Campanhas).
   CAMPANHA
+  /// Aviso do sistema na conversa (ex.: "Chat transferido para …"), sem balão.
+  SISTEMA
 
   @@map("mensagem_whatsapp_autor")
 }
@@ -1684,6 +1697,19 @@ enum MensagemWhatsappTipo {
   IMAGEM
   DOCUMENTO
   VIDEO
+  /// Menu de botões ou lista enviado pelo assistente virtual (o texto vai em `conteudo`).
+  INTERATIVA
+  RESPOSTA_BOTAO
+  RESPOSTA_LISTA
+  /// Cartão de contato: nome e número no `conteudo`.
+  CONTATO
+  FIGURINHA
+  /// Localização: `lat:<n>,lng:<n>` no `conteudo`.
+  LOCALIZACAO
+  /// Reação (emoji) a outra mensagem.
+  REACAO
+  /// Mensagem revogada pelo remetente, sem conteúdo.
+  REVOGADA
 
   @@map("mensagem_whatsapp_tipo")
 }
@@ -1704,6 +1730,19 @@ model MensagemWhatsapp {
   duracaoSegundos Int?                    @map("duracao_segundos")
   /// Mensagem respondida (balão de citação).
   respondeAId     String?                 @map("responde_a_id") @db.Uuid
+  /// Id da mensagem no provedor. Indexado e não único: o legado repete o id entre conversas
+  /// do mesmo número.
+  idExterno       String?                 @map("id_externo")
+  /// Arquivo da mídia em `arquivos` (uso `whatsapp-midia`), sem FK.
+  arquivoId       String?                 @map("arquivo_id") @db.Uuid
+  /// A mensagem tinha mídia, mas o arquivo não veio na migração.
+  midiaIndisponivel Boolean               @default(false) @map("midia_indisponivel")
+  /// Última edição e histórico de edições (`[{ texto, editadaEm }]`, da mais antiga para a mais recente).
+  editadaEm       DateTime?               @map("editada_em") @db.Timestamptz(3)
+  edicoes         Json?
+  /// Exclusão pelo remetente: `conteudo` passa a "[Mensagem apagada]" e o texto fica aqui.
+  apagadaEm       DateTime?               @map("apagada_em") @db.Timestamptz(3)
+  conteudoOriginal String?                @map("conteudo_original")
   enviadaEm       DateTime                @map("enviada_em") @db.Timestamptz(3)
   createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -1720,6 +1759,7 @@ model MensagemWhatsapp {
   @@index([conversaId, enviadaEm])
   @@index([autorUsuarioId])
   @@index([respondeAId])
+  @@index([idExterno])
   @@map("mensagens_whatsapp")
 }
 
@@ -1798,15 +1838,19 @@ model TagAtendimento {
 
 /// Tags aplicadas a uma conversa.
 model ConversaTag {
-  conversaId String   @map("conversa_id") @db.Uuid
-  tagId      String   @map("tag_id") @db.Uuid
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  conversaId    String   @map("conversa_id") @db.Uuid
+  tagId         String   @map("tag_id") @db.Uuid
+  /// Usuário que aplicou a tag. Vazio nas tags da migração sem autor.
+  aplicadaPorId String?  @map("aplicada_por_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  conversa ConversaWhatsapp @relation(fields: [conversaId], references: [id], onDelete: Cascade)
-  tag      TagAtendimento   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  conversa    ConversaWhatsapp @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+  tag         TagAtendimento   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  aplicadaPor Usuario?         @relation(fields: [aplicadaPorId], references: [id], onDelete: SetNull)
 
   @@id([conversaId, tagId])
   @@index([tagId])
+  @@index([aplicadaPorId])
   @@map("conversas_tags")
 }
 

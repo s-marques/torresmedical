@@ -1,6 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import type {
+  ArquivoLink,
   EnviarMensagemWhatsappInput,
   ListMensagensWhatsappQuery,
   TransferirConversaWhatsappInput,
@@ -13,6 +14,7 @@ import type {
   Paciente,
   Prisma,
 } from '../../../generated/prisma/client';
+import { ArquivosService, type ArquivoDto } from '../../../common/storage/arquivos.service';
 import { RequestContextService } from '../../../common/context/request-context.service';
 import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
@@ -36,7 +38,7 @@ const COM_RELACOES = {
 type ConversaCompleta = Prisma.ConversaWhatsappGetPayload<{ include: typeof COM_RELACOES }>;
 
 const COM_CITACAO = {
-  respondeA: { select: { autor: true, autorUsuarioId: true, conteudo: true } },
+  respondeA: { select: { autor: true, autorUsuarioId: true, tipo: true, conteudo: true } },
 } satisfies Prisma.MensagemWhatsappInclude;
 
 type MensagemCompleta = Prisma.MensagemWhatsappGetPayload<{ include: typeof COM_CITACAO }>;
@@ -55,11 +57,14 @@ export interface ConversaWhatsappDetalheDto {
     email: string | null;
     observacoes: string | null;
     pacienteId: string | null;
+    fotoUrl: string | null;
   };
   canal: { id: string; nome: string };
   atendente: { id: string; nome: string } | null;
+  transferencia: { de: string | null; em: Date } | null;
+  observacaoBot: string | null;
   anuncio: { origem: string; titulo: string | null; url: string | null } | null;
-  tags: { id: string; nome: string; cor: string }[];
+  tags: { id: string; nome: string; cor: string; aplicadaPor: string | null }[];
 }
 
 /** `mensagemWhatsappSchema`. */
@@ -72,7 +77,18 @@ export interface MensagemWhatsappDto {
   conteudo: string;
   duracaoSegundos: number | null;
   enviadaEm: Date;
-  citacao: { autor: MensagemWhatsappAutor; autorNome: string | null; conteudo: string } | null;
+  idExterno: string | null;
+  midia: { nome: string; contentType: string } | null;
+  midiaIndisponivel: boolean;
+  editadaEm: Date | null;
+  apagadaEm: Date | null;
+  conteudoOriginal: string | null;
+  citacao: {
+    autor: MensagemWhatsappAutor;
+    autorNome: string | null;
+    tipo: MensagemWhatsappTipo;
+    conteudo: string;
+  } | null;
 }
 
 /**
@@ -90,6 +106,7 @@ export class AtendimentoWhatsappService {
     private readonly events: EventPublisher,
     private readonly contexto: RequestContextService,
     private readonly canais: CanaisWhatsappService,
+    private readonly arquivos: ArquivosService,
   ) {}
 
   async detalhe(id: string): Promise<ConversaWhatsappDetalheDto> {
@@ -112,11 +129,30 @@ export class AtendimentoWhatsappService {
           include: COM_CITACAO,
           ...page,
         });
-        const nomes = await this.nomesDosAutores(mensagens);
-        return mensagens.map((mensagem) => toMensagemDto(mensagem, nomes));
+        const [nomes, midias] = await Promise.all([
+          this.nomesDosAutores(mensagens),
+          this.midiasDasMensagens(mensagens),
+        ]);
+        return mensagens.map((mensagem) => toMensagemDto(mensagem, nomes, midias));
       },
       count: () => this.txHost.tx.mensagemWhatsapp.count({ where }),
     });
+  }
+
+  /**
+   * Link temporário da mídia da mensagem. A mídia é privada (`whatsapp-midia`): só sai por aqui,
+   * depois de conferir o acesso ao canal da conversa. 404 se a mensagem não tem arquivo.
+   */
+  async linkMidia(id: string, mensagemId: string): Promise<ArquivoLink> {
+    await this.carregar(id);
+    const mensagem = await this.txHost.tx.mensagemWhatsapp.findFirst({
+      where: { id: mensagemId, conversaId: id, arquivoId: { not: null } },
+      select: { arquivoId: true },
+    });
+    if (!mensagem?.arquivoId) {
+      throw new BusinessException(ErrorCode.NOT_FOUND, 'Mídia não encontrada', { status: 404 });
+    }
+    return this.arquivos.link(mensagem.arquivoId);
   }
 
   /** Só em atendimento. A mensagem fica "Pendente" até a integração entregá-la ao provedor. */
@@ -150,7 +186,7 @@ export class AtendimentoWhatsappService {
       data: { ultimaMensagemEm: enviadaEm },
     });
     await this.events.publish(COMANDO_ENVIAR_MENSAGEM, { mensagemId: mensagem.id });
-    return toMensagemDto(mensagem, await this.nomesDosAutores([mensagem]));
+    return toMensagemDto(mensagem, await this.nomesDosAutores([mensagem]), new Map());
   }
 
   /** Aguardando → Em Atendimento, com o usuário como atendente. */
@@ -204,7 +240,11 @@ export class AtendimentoWhatsappService {
     }
     await this.txHost.tx.conversaWhatsapp.update({
       where: { id },
-      data: { atendenteId: destino.id },
+      data: {
+        atendenteId: destino.id,
+        transferidaDeId: conversa.atendenteId,
+        transferidaEm: new Date(),
+      },
     });
     return this.detalhe(id);
   }
@@ -214,7 +254,7 @@ export class AtendimentoWhatsappService {
     await this.carregar(id);
     await this.tags.findById(tagId);
     await this.txHost.tx.conversaTag.createMany({
-      data: [{ conversaId: id, tagId }],
+      data: [{ conversaId: id, tagId, aplicadaPorId: this.contexto.getUserId() ?? null }],
       skipDuplicates: true,
     });
     return this.detalhe(id);
@@ -252,9 +292,14 @@ export class AtendimentoWhatsappService {
 
   private async toDetalhe(conversa: ConversaCompleta): Promise<ConversaWhatsappDetalheDto> {
     const { contato } = conversa;
+    const idsUsuarios = [
+      conversa.atendenteId,
+      conversa.transferidaDeId,
+      ...conversa.tags.map((t) => t.aplicadaPorId),
+    ].filter((uid): uid is string => Boolean(uid));
     const [paciente, nomes] = await Promise.all([
       this.pacienteOuNulo(contato.pacienteId),
-      this.usuarios.nomesPorIds(conversa.atendenteId ? [conversa.atendenteId] : []),
+      this.usuarios.nomesPorIds(idsUsuarios),
     ]);
     const atendenteNome = conversa.atendenteId ? nomes.get(conversa.atendenteId) : undefined;
     return {
@@ -270,12 +315,20 @@ export class AtendimentoWhatsappService {
         email: paciente?.email ?? null,
         observacoes: paciente?.observacoes ?? null,
         pacienteId: paciente?.id ?? null,
+        fotoUrl: contato.fotoUrl,
       },
       canal: conversa.canal,
       atendente:
         conversa.atendenteId && atendenteNome
           ? { id: conversa.atendenteId, nome: atendenteNome }
           : null,
+      transferencia: conversa.transferidaEm
+        ? {
+            de: conversa.transferidaDeId ? (nomes.get(conversa.transferidaDeId) ?? null) : null,
+            em: conversa.transferidaEm,
+          }
+        : null,
+      observacaoBot: conversa.observacaoBot,
       anuncio: conversa.anuncioOrigem
         ? {
             origem: conversa.anuncioOrigem,
@@ -285,7 +338,12 @@ export class AtendimentoWhatsappService {
         : null,
       tags: conversa.tags
         .filter(({ tag }) => tag.deletedAt === null)
-        .map(({ tag }) => ({ id: tag.id, nome: tag.nome, cor: tag.cor }))
+        .map(({ tag, aplicadaPorId }) => ({
+          id: tag.id,
+          nome: tag.nome,
+          cor: tag.cor,
+          aplicadaPor: aplicadaPorId ? (nomes.get(aplicadaPorId) ?? null) : null,
+        }))
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
     };
   }
@@ -301,6 +359,11 @@ export class AtendimentoWhatsappService {
     }
   }
 
+  private midiasDasMensagens(mensagens: MensagemCompleta[]): Promise<Map<string, ArquivoDto>> {
+    const ids = mensagens.map((m) => m.arquivoId).filter((id): id is string => Boolean(id));
+    return this.arquivos.metadadosPorIds(ids);
+  }
+
   private nomesDosAutores(mensagens: MensagemCompleta[]): Promise<Map<string, string>> {
     const ids = mensagens.flatMap((m) => [m.autorUsuarioId, m.respondeA?.autorUsuarioId]);
     return this.usuarios.nomesPorIds(ids.filter((id): id is string => Boolean(id)));
@@ -310,9 +373,11 @@ export class AtendimentoWhatsappService {
 function toMensagemDto(
   mensagem: MensagemCompleta,
   nomes: ReadonlyMap<string, string>,
+  midias: ReadonlyMap<string, ArquivoDto>,
 ): MensagemWhatsappDto {
   const nomeDe = (id: string | null | undefined) => (id ? (nomes.get(id) ?? null) : null);
   const { respondeA } = mensagem;
+  const arquivo = mensagem.arquivoId ? midias.get(mensagem.arquivoId) : undefined;
   return {
     id: mensagem.id,
     autor: mensagem.autor,
@@ -322,10 +387,17 @@ function toMensagemDto(
     conteudo: mensagem.conteudo,
     duracaoSegundos: mensagem.duracaoSegundos,
     enviadaEm: mensagem.enviadaEm,
+    idExterno: mensagem.idExterno,
+    midia: arquivo ? { nome: arquivo.nomeOriginal, contentType: arquivo.contentType } : null,
+    midiaIndisponivel: mensagem.midiaIndisponivel,
+    editadaEm: mensagem.editadaEm,
+    apagadaEm: mensagem.apagadaEm,
+    conteudoOriginal: mensagem.conteudoOriginal,
     citacao: respondeA
       ? {
           autor: respondeA.autor,
           autorNome: nomeDe(respondeA.autorUsuarioId),
+          tipo: respondeA.tipo,
           conteudo: respondeA.conteudo,
         }
       : null,

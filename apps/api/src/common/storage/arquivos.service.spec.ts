@@ -42,6 +42,7 @@ function setup() {
   const arquivo = {
     create: jest.fn().mockResolvedValue(DTO),
     findFirst: jest.fn().mockResolvedValue(DTO),
+    findMany: jest.fn().mockResolvedValue([DTO]),
     update: jest.fn().mockResolvedValue(DTO),
   };
   const txHost = { tx: { arquivo } } as unknown as TransactionHost<PrismaAdapter>;
@@ -176,6 +177,28 @@ describe('ArquivosService', () => {
       expect(error).toBeInstanceOf(BusinessException);
       expect((error as BusinessException).getStatus()).toBe(404);
       expect((error as BusinessException).message).toBe('Arquivo não encontrado');
+    });
+  });
+
+  describe('metadadosPorIds', () => {
+    it('busca uma vez, sem repetir ids nem a chave interna, e devolve por id', async () => {
+      const { service, arquivo } = setup();
+
+      const mapa = await service.metadadosPorIds([ID, ID]);
+
+      expect(arquivo.findMany).toHaveBeenCalledTimes(1);
+      expect(arquivo.findMany).toHaveBeenCalledWith({
+        where: { id: { in: [ID] }, deletedAt: null },
+        omit: { chave: true, deletedAt: true },
+      });
+      expect(mapa.get(ID)).toBe(DTO);
+    });
+
+    it('sem ids, nem consulta o banco', async () => {
+      const { service, arquivo } = setup();
+
+      expect((await service.metadadosPorIds([])).size).toBe(0);
+      expect(arquivo.findMany).not.toHaveBeenCalled();
     });
   });
 

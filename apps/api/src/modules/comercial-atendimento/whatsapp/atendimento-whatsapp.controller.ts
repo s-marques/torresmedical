@@ -1,12 +1,14 @@
 import { Body, Controller, Delete, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  arquivoLinkSchema,
   conversaWhatsappDetalheSchema,
   enviarMensagemWhatsappSchema,
   listMensagensWhatsappQuerySchema,
   mensagemWhatsappPageSchema,
   mensagemWhatsappSchema,
   transferirConversaWhatsappSchema,
+  type ArquivoLink,
   type EnviarMensagemWhatsappInput,
   type ListMensagensWhatsappQuery,
   type TransferirConversaWhatsappInput,
@@ -57,6 +59,19 @@ export class AtendimentoWhatsappController {
     query: ListMensagensWhatsappQuery,
   ): Promise<Page<MensagemWhatsappDto>> {
     return this.atendimento.mensagens(id, query);
+  }
+
+  @Get(':id/mensagens/:mensagemId/midia')
+  @RequirePermission('comercial-atendimento.whatsapp.ver')
+  @ApiOperation({
+    summary:
+      'Link temporário da mídia (áudio, imagem, documento, vídeo ou figurinha) da mensagem. ' +
+      '404 se a mensagem não tem arquivo',
+  })
+  @ApiZodResponse(200, arquivoLinkSchema)
+  @ApiErrorResponses(400, 401, 403, 404)
+  midia(@IdParam() id: string, @IdParam('mensagemId') mensagemId: string): Promise<ArquivoLink> {
+    return this.atendimento.linkMidia(id, mensagemId);
   }
 
   @Post(':id/mensagens')

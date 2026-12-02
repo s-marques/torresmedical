@@ -48,7 +48,7 @@ export function CabecalhoConversa({
 
   return (
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
-      <AvatarContato nome={contato.nome} />
+      <AvatarContato nome={contato.nome} fotoUrl={contato.fotoUrl} />
       <div className="grid min-w-0 gap-0.5">
         <h2 className="truncate text-sm font-semibold">
           {contato.nome ?? formatarTelefoneWhatsapp(contato.telefone)}

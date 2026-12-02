@@ -4,7 +4,7 @@ import {
   type ConversaWhatsappDetalhe,
   type MensagemWhatsapp,
 } from '@torres/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -44,9 +44,12 @@ function detalhe(parcial: Partial<ConversaWhatsappDetalhe> = {}): ConversaWhatsa
       email: 'ana@example.com',
       observacoes: 'Convênio de teste',
       pacienteId: PACIENTE_ID,
+      fotoUrl: null,
     },
     canal: { id: CANAL_ID, nome: 'Recepção' },
     atendente: { id: USUARIO_ID, nome: 'Atendente Teste' },
+    transferencia: null,
+    observacaoBot: null,
     anuncio: null,
     tags: [],
     ...parcial,
@@ -62,6 +65,12 @@ function mensagem(parcial: Partial<MensagemWhatsapp> & { id: string }): Mensagem
     conteudo: 'Mensagem de teste',
     duracaoSegundos: null,
     enviadaEm: HOJE,
+    idExterno: null,
+    midia: null,
+    midiaIndisponivel: false,
+    editadaEm: null,
+    apagadaEm: null,
+    conteudoOriginal: null,
     citacao: null,
     ...parcial,
   };
@@ -83,7 +92,7 @@ const MENSAGENS: MensagemWhatsapp[] = [
     autorNome: 'Atendente Teste',
     conteudo: 'Resposta do atendente',
     status: 'LIDA',
-    citacao: { autor: 'CLIENTE', autorNome: null, conteudo: 'Pergunta de hoje' },
+    citacao: { autor: 'CLIENTE', autorNome: null, tipo: 'TEXTO', conteudo: 'Pergunta de hoje' },
   }),
   mensagem({ id: uuid(5), autor: 'CELULAR', conteudo: 'Enviada do celular', status: 'ENVIADA' }),
   mensagem({
@@ -439,7 +448,7 @@ describe('Painel da conversa (/atendimento)', () => {
   describe('tags da conversa', () => {
     it('o ícone aplica e remove tags; o × do chip remove', async () => {
       const fetchMock = api({
-        conversa: { tags: [{ id: TAG_2, nome: 'Prioridade', cor: '#ef4444' }] },
+        conversa: { tags: [{ id: TAG_2, nome: 'Prioridade', cor: '#ef4444', aplicadaPor: null }] },
         rotas: {
           [`${CONVERSAS}/${ID}/tags/${TAG_1}`]: () => json(detalhe()),
           [`${CONVERSAS}/${ID}/tags/${TAG_2}`]: () => json(detalhe()),
@@ -473,7 +482,7 @@ describe('Painel da conversa (/atendimento)', () => {
 
     it('o × do chip remove a tag', async () => {
       const fetchMock = api({
-        conversa: { tags: [{ id: TAG_2, nome: 'Prioridade', cor: '#ef4444' }] },
+        conversa: { tags: [{ id: TAG_2, nome: 'Prioridade', cor: '#ef4444', aplicadaPor: null }] },
         rotas: { [`${CONVERSAS}/${ID}/tags/${TAG_2}`]: () => json(detalhe()) },
       });
       const { user } = await abrir(fetchMock);
@@ -493,7 +502,9 @@ describe('Painel da conversa (/atendimento)', () => {
       await abrir(
         api({
           usuario: semEditar,
-          conversa: { tags: [{ id: TAG_2, nome: 'Prioridade', cor: '#ef4444' }] },
+          conversa: {
+            tags: [{ id: TAG_2, nome: 'Prioridade', cor: '#ef4444', aplicadaPor: null }],
+          },
         }),
       );
 
@@ -523,6 +534,7 @@ describe('Painel da conversa (/atendimento)', () => {
             telefone: '5565900001234',
             email: null,
             observacoes: null,
+            fotoUrl: null,
             pacienteId: null,
           },
         },
@@ -635,5 +647,206 @@ describe('Painel da conversa (/atendimento)', () => {
     ).catch(() => undefined);
 
     expect(await screen.findByText('Não foi possível carregar a conversa.')).toBeVisible();
+  });
+});
+
+describe('Histórico do legado no painel', () => {
+  const MIDIA = (n: number) => `${CONVERSAS}/${ID}/mensagens/${uuid(n)}/midia`;
+  const link = (arquivo: string) =>
+    json({ url: `/api/arquivos/${arquivo}/conteudo?expira=1&assinatura=x`, expiraEm: ANTES });
+
+  async function abrirComMensagens(mensagens: MensagemWhatsapp[], rotas: Rotas = {}) {
+    const fetchMock = api({ mensagens, rotas });
+    const { user } = await abrir(fetchMock);
+    const linha = await screen.findByLabelText('Mensagens');
+    return { fetchMock, user, linha };
+  }
+
+  it('mídia disponível abre pelo link da API: imagem, áudio, vídeo e documento', async () => {
+    const midia = (nome: string, contentType: string) => ({ nome, contentType });
+    const { fetchMock, linha } = await abrirComMensagens(
+      [
+        mensagem({ id: uuid(11), tipo: 'IMAGEM', midia: midia('foto.jpg', 'image/jpeg') }),
+        mensagem({ id: uuid(12), tipo: 'AUDIO', midia: midia('voz.ogg', 'audio/ogg') }),
+        mensagem({ id: uuid(13), tipo: 'VIDEO', midia: midia('video.mp4', 'video/mp4') }),
+        mensagem({ id: uuid(14), tipo: 'DOCUMENTO', midia: midia('laudo.pdf', 'application/pdf') }),
+        mensagem({ id: uuid(15), tipo: 'FIGURINHA', midia: midia('fig.webp', 'image/webp') }),
+      ],
+      {
+        [MIDIA(11)]: () => link('a1'),
+        [MIDIA(12)]: () => link('a2'),
+        [MIDIA(13)]: () => link('a3'),
+        [MIDIA(14)]: () => link('a4'),
+        [MIDIA(15)]: () => link('a5'),
+      },
+    );
+
+    expect(await within(linha).findByAltText('Imagem')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/api/arquivos/a1/conteudo'),
+    );
+    expect(await within(linha).findByLabelText('Áudio')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/api/arquivos/a2/conteudo'),
+    );
+    expect(await within(linha).findByLabelText('Vídeo')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/api/arquivos/a3/conteudo'),
+    );
+    expect(await within(linha).findByRole('link', { name: 'laudo.pdf' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/api/arquivos/a4/conteudo'),
+    );
+    expect(await within(linha).findByAltText('Figurinha')).toBeVisible();
+    expect(chamadasPara(fetchMock, MIDIA(11))).toHaveLength(1);
+  });
+
+  it('sem arquivo: "Mídia indisponível"; erro no link também; sem integração, o aviso antigo', async () => {
+    const { linha } = await abrirComMensagens(
+      [
+        mensagem({ id: uuid(21), tipo: 'IMAGEM', midiaIndisponivel: true }),
+        mensagem({
+          id: uuid(22),
+          tipo: 'DOCUMENTO',
+          midia: { nome: 'x.pdf', contentType: 'application/pdf' },
+        }),
+        mensagem({ id: uuid(23), tipo: 'VIDEO' }),
+      ],
+      { [MIDIA(22)]: () => json({ statusCode: 404, code: 'NOT_FOUND', message: 'x' }, 404) },
+    );
+
+    await waitFor(() => expect(within(linha).getAllByText('Mídia indisponível')).toHaveLength(2));
+    expect(within(linha).getByText('Disponível com a integração')).toBeVisible();
+  });
+
+  it('tipos novos: interativa, resposta de botão e lista, contato, localização e reação', async () => {
+    const { linha } = await abrirComMensagens([
+      mensagem({
+        id: uuid(31),
+        autor: 'ASSISTENTE_VIRTUAL',
+        tipo: 'INTERATIVA',
+        conteudo: 'Escolha uma opção',
+      }),
+      mensagem({ id: uuid(32), tipo: 'RESPOSTA_BOTAO', conteudo: 'Confirmar' }),
+      mensagem({ id: uuid(33), tipo: 'RESPOSTA_LISTA', conteudo: 'Outras Informações' }),
+      mensagem({
+        id: uuid(34),
+        tipo: 'CONTATO',
+        conteudo: '📇 Contato: Fulano de Teste\n📱 5565900000009',
+      }),
+      mensagem({ id: uuid(35), tipo: 'LOCALIZACAO', conteudo: 'lat:-15.60,lng:-56.04' }),
+      mensagem({ id: uuid(36), tipo: 'REACAO', conteudo: '👍' }),
+      mensagem({ id: uuid(37), tipo: 'REACAO', conteudo: '[Mensagem nao disponivel]' }),
+    ]);
+
+    expect(within(linha).getByText('Escolha uma opção')).toBeVisible();
+    expect(within(linha).getByText('Mensagem interativa')).toBeVisible();
+    expect(within(linha).getByText('Resposta de botão')).toBeVisible();
+    expect(within(linha).getByText('Confirmar')).toBeVisible();
+    expect(within(linha).getByText('Resposta de lista')).toBeVisible();
+    expect(within(linha).getByText('Fulano de Teste')).toBeVisible();
+    expect(within(linha).getByText('5565900000009')).toBeVisible();
+    expect(within(linha).getByRole('link', { name: 'Ver localização no mapa' })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps?q=-15.6,-56.04',
+    );
+    expect(within(linha).getByText('Reação 👍')).toBeVisible();
+    expect(within(linha).getByText('Reação')).toBeVisible();
+    expect(within(linha).queryByText('[Mensagem nao disponivel]')).not.toBeInTheDocument();
+  });
+
+  it('apagada e revogada mostram "Mensagem apagada" sem o texto original; editada ganha a marca', async () => {
+    const { linha } = await abrirComMensagens([
+      mensagem({
+        id: uuid(41),
+        conteudo: '[Mensagem apagada]',
+        apagadaEm: HOJE,
+        conteudoOriginal: 'texto secreto',
+      }),
+      mensagem({ id: uuid(42), tipo: 'REVOGADA', conteudo: '' }),
+      mensagem({ id: uuid(43), conteudo: 'texto corrigido', editadaEm: HOJE }),
+    ]);
+
+    expect(within(linha).getAllByText('Mensagem apagada')).toHaveLength(2);
+    expect(within(linha).queryByText('texto secreto')).not.toBeInTheDocument();
+    expect(within(linha).queryByText('[Mensagem apagada]')).not.toBeInTheDocument();
+    const editada = within(linha).getByText('texto corrigido').closest('article') as HTMLElement;
+    expect(within(editada).getByText('editada')).toBeVisible();
+  });
+
+  it('aviso do sistema vira nota centralizada, sem legenda de autor', async () => {
+    const { linha } = await abrirComMensagens([
+      mensagem({
+        id: uuid(51),
+        autor: 'SISTEMA',
+        conteudo: '[SISTEMA] Chat transferido para Ana por Bia',
+      }),
+    ]);
+
+    expect(within(linha).getByRole('note')).toHaveTextContent(
+      '[SISTEMA] Chat transferido para Ana por Bia',
+    );
+    expect(within(linha).queryByRole('article')).not.toBeInTheDocument();
+  });
+
+  it('a citação de mensagem de mídia mostra o tipo quando não há texto', async () => {
+    const { linha } = await abrirComMensagens([
+      mensagem({ id: uuid(61), tipo: 'IMAGEM', midiaIndisponivel: true }),
+      mensagem({
+        id: uuid(62),
+        conteudo: 'Segue a foto',
+        citacao: { autor: 'CLIENTE', autorNome: null, tipo: 'IMAGEM', conteudo: '' },
+      }),
+    ]);
+
+    const resposta = within(linha).getByText('Segue a foto').closest('article') as HTMLElement;
+    expect(within(within(resposta).getByRole('blockquote')).getByText('Imagem')).toBeVisible();
+  });
+
+  it('painel direito: resumo do assistente, última transferência e quem aplicou a tag', async () => {
+    await abrir(
+      api({
+        conversa: {
+          observacaoBot: 'Cliente quer remarcar',
+          transferencia: { de: 'Bia Teste', em: '2026-09-10T14:00:00.000Z' },
+          tags: [{ id: TAG_1, nome: 'Retorno', cor: '#3b82f6', aplicadaPor: 'Bia Teste' }],
+        },
+      }),
+    );
+
+    const detalhes = screen.getByRole('complementary', { name: 'Detalhes da conversa' });
+    expect(within(detalhes).getByText('Cliente quer remarcar')).toBeVisible();
+    expect(within(detalhes).getByText(/De Bia Teste em 10\/09\/2026/)).toBeVisible();
+    expect(within(detalhes).getByText('Retorno').closest('li')).toHaveAttribute(
+      'title',
+      'Aplicada por Bia Teste',
+    );
+  });
+
+  it('foto do contato aparece no cabeçalho; se não carregar, voltam as iniciais', async () => {
+    await abrir(
+      api({
+        conversa: {
+          contato: {
+            id: '00000000-0000-4000-8000-0000000000b1',
+            nome: 'Ana Teste',
+            telefone: '5565900001234',
+            email: null,
+            observacoes: null,
+            pacienteId: null,
+            fotoUrl: 'https://example.com/foto.jpg',
+          },
+        },
+      }),
+    );
+
+    const painel = screen.getByRole('region', { name: 'Conversa aberta' });
+    const foto = painel.querySelector('img[src="https://example.com/foto.jpg"]');
+    expect(foto).not.toBeNull();
+    fireEvent.error(foto as Element);
+    await waitFor(() =>
+      expect(painel.querySelector('img[src="https://example.com/foto.jpg"]')).toBeNull(),
+    );
+    expect(within(painel).getAllByText('AT').length).toBeGreaterThan(0);
   });
 });
