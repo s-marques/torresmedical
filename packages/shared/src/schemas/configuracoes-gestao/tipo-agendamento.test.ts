@@ -18,6 +18,7 @@ describe('createTipoAgendamentoSchema', () => {
       permiteProcedimento: false,
       permitePacote: false,
       soroterapia: false,
+      agendavelIa: false,
     });
   });
 

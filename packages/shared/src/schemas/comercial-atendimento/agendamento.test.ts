@@ -5,6 +5,7 @@ import {
   AGENDAMENTO_STATUS_LEGADO,
   RECORRENCIA_FREQUENCIA_DIAS,
   createAgendamentoSchema,
+  horariosLivresQuerySchema,
   listAgendamentosQuerySchema,
   salaSugeridaQuerySchema,
   updateAgendamentoSchema,
@@ -223,5 +224,37 @@ describe('mapas do legado (#287)', () => {
 
   it('a recorrência semanal soma 7 dias e a quinzenal, 14', () => {
     expect(RECORRENCIA_FREQUENCIA_DIAS).toEqual({ SEMANAL: 7, QUINZENAL: 14 });
+  });
+});
+
+describe('horariosLivresQuerySchema (#175)', () => {
+  it('converte os números da query e usa 10 como limite padrão', () => {
+    expect(
+      horariosLivresQuerySchema.parse({
+        profissionalId: ID,
+        de: '2026-12-10',
+        duracaoMinutos: '45',
+        periodo: 'MANHA',
+      }),
+    ).toEqual({
+      profissionalId: ID,
+      de: '2026-12-10',
+      duracaoMinutos: 45,
+      periodo: 'MANHA',
+      limite: 10,
+    });
+  });
+
+  it('recusa período desconhecido, limite fora da faixa e intervalo invertido ou longo demais', () => {
+    const base = { profissionalId: ID, de: '2026-12-10' };
+    expect(horariosLivresQuerySchema.safeParse({ ...base, periodo: 'MADRUGADA' }).success).toBe(
+      false,
+    );
+    expect(horariosLivresQuerySchema.safeParse({ ...base, limite: '0' }).success).toBe(false);
+    expect(horariosLivresQuerySchema.safeParse({ ...base, limite: '51' }).success).toBe(false);
+    expect(horariosLivresQuerySchema.safeParse({ ...base, ate: '2026-12-09' }).success).toBe(false);
+    expect(horariosLivresQuerySchema.safeParse({ ...base, ate: '2027-01-10' }).success).toBe(false);
+    expect(horariosLivresQuerySchema.safeParse({ ...base, ate: '2027-01-09' }).success).toBe(true);
+    expect(horariosLivresQuerySchema.safeParse({ de: '2026-12-10' }).success).toBe(false);
   });
 });

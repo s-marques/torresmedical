@@ -16,7 +16,38 @@ describe('respostaIaSchema', () => {
       risco: false,
       profissionalDesejado: null,
       servico: null,
+      agenda: null,
     });
+  });
+
+  it('agenda (#175): lê o pedido e descarta o que vier fora do formato, sem invalidar a resposta', () => {
+    const base = { intencao: 'AGENDAR', resposta: '', sabeResponder: true };
+    expect(
+      respostaIaSchema.parse({
+        ...base,
+        agenda: { profissional: ' P1 ', tipo: 'T2', data: '2026-12-10', periodo: 'TARDE' },
+      }).agenda,
+    ).toEqual({
+      profissional: 'P1',
+      tipo: 'T2',
+      data: '2026-12-10',
+      periodo: 'TARDE',
+      opcao: null,
+      respostaAOferta: null,
+    });
+    expect(
+      respostaIaSchema.parse({
+        ...base,
+        agenda: { data: 'amanhã', periodo: 'MADRUGADA', opcao: 0, respostaAOferta: 'TALVEZ' },
+      }).agenda,
+    ).toMatchObject({ data: null, periodo: null, opcao: null, respostaAOferta: null });
+    expect(
+      respostaIaSchema.parse({ ...base, agenda: { opcao: 2, respostaAOferta: 'ACEITA' } }).agenda,
+    ).toMatchObject({ opcao: 2, respostaAOferta: 'ACEITA' });
+    // Campo inventado dentro da agenda invalida a resposta (vai para a recepção).
+    expect(respostaIaSchema.safeParse({ ...base, agenda: { horario: '09:00' } }).success).toBe(
+      false,
+    );
   });
 
   it('rejeita intenção desconhecida, campo extra e resposta grande demais', () => {

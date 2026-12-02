@@ -86,6 +86,7 @@ describe('recepcaoItemSchema', () => {
         'finalizadoEm',
         'id',
         'inicio',
+        'origem',
         'pacienteNome',
         'profissionalId',
         'profissionalNome',
