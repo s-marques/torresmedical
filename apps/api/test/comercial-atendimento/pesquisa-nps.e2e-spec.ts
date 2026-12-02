@@ -149,6 +149,50 @@ describe('Pesquisa NPS (e2e)', () => {
       expect(data[0]).toMatchObject({ paciente: 'Ana Fictícia', profissional: 'Dr. Fictício' });
     });
 
+    it('histórico do legado: pesquisa sem atendimento, sem paciente ou sem profissional entra no relatório', async () => {
+      const p = await paciente('Ana Fictícia');
+      const agendamentoId = crypto.randomUUID();
+      const historica = (extra: { pacienteId?: string; profissionalId?: string; nota: number }) =>
+        prisma.pesquisaNps.create({
+          data: {
+            agendamentoId,
+            pacienteId: extra.pacienteId,
+            profissionalId: extra.profissionalId,
+            status: 'RESPONDIDA',
+            nota: extra.nota,
+            enviadaEm: new Date('2026-06-09T15:00:00.000Z'),
+            respondidaEm: new Date('2026-06-09T15:15:00.000Z'),
+          },
+        });
+      // Sem atendimento (só agendamento, repetido), sem paciente e sem nenhum dos dois.
+      await historica({ pacienteId: p.id, profissionalId, nota: 10 });
+      await historica({ pacienteId: p.id, profissionalId, nota: 9 });
+      await historica({ profissionalId, nota: 8 });
+      await historica({ nota: 10 });
+
+      const { data, meta } = await lista(JUNHO);
+      expect(meta.total).toBe(4);
+      expect(data.map((x) => [x.paciente, x.profissional]).sort()).toEqual([
+        [null, null],
+        [null, 'Dr. Fictício'],
+        ['Ana Fictícia', 'Dr. Fictício'],
+        ['Ana Fictícia', 'Dr. Fictício'],
+      ]);
+      expect(await resumo(JUNHO)).toMatchObject({ avaliacoes: 4, promotores: 3, neutros: 1 });
+      const porPaciente = await http()
+        .get(BASE)
+        .query({ ...JUNHO, sort: 'paciente:asc' });
+      expect(porPaciente.status).toBe(200);
+      // A pesquisa sem profissional não aparece para perfil restrito (escopo).
+      const restrito = await criarUsuarioTeste(app, {
+        permissoes: ['comercial-atendimento.pesquisa-nps.ver'],
+        escopoDados: 'PROFISSIONAIS_VINCULADOS',
+        profissionalIds: [profissionalId],
+      });
+      const { body } = await comUsuario(app, restrito).get(BASE).query(JUNHO).expect(200);
+      expect(pesquisaNpsPageSchema.parse(body).meta.total).toBe(3);
+    });
+
     it('falha C3: o mês clicado no Dashboard abre as respostas do mesmo mês', async () => {
       await cenarioConhecido();
       for (const periodo of [JUNHO, AGOSTO]) {

@@ -38,8 +38,19 @@ const COLUNAS: ColunaGrid<PesquisaNps>[] = [
     ordenavel: true,
     celula: (p) => formatarDataHora(p.enviadaEm),
   },
-  { id: 'paciente', titulo: 'Paciente', ordenavel: true, ocultavel: false },
-  { id: 'profissional', titulo: 'Profissional', ordenavel: true },
+  {
+    id: 'paciente',
+    titulo: 'Paciente',
+    ordenavel: true,
+    ocultavel: false,
+    celula: (p) => p.paciente ?? <span className="text-muted-foreground">-</span>,
+  },
+  {
+    id: 'profissional',
+    titulo: 'Profissional',
+    ordenavel: true,
+    celula: (p) => p.profissional ?? <span className="text-muted-foreground">-</span>,
+  },
   {
     id: 'nota',
     titulo: 'Nota',

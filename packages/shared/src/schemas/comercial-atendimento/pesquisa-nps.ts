@@ -98,8 +98,10 @@ export type ResumoNps = z.infer<typeof resumoNpsSchema>;
 
 export const pesquisaNpsSchema = z.object({
   id: z.uuid(),
-  paciente: z.string(),
-  profissional: z.string(),
+  /** Vazio só no histórico migrado do legado (pesquisa sem cliente). */
+  paciente: z.string().nullable(),
+  /** Vazio só no histórico migrado do legado (pesquisa sem profissional). */
+  profissional: z.string().nullable(),
   status: z.enum(NPS_STATUS),
   nota: z.number().int().min(NPS_NOTA_MIN).max(NPS_NOTA_MAX).nullable(),
   classificacao: z.enum(NPS_CLASSIFICACOES).nullable(),
