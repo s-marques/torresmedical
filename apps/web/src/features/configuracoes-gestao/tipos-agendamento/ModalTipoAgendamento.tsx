@@ -5,6 +5,7 @@ import {
   type TipoAgendamento,
   type TipoAgendamentoFormulario,
 } from '@torres/shared';
+import { useTranslation } from 'react-i18next';
 import { FormAcoes } from '@/components/shared/form/FormAcoes';
 import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
@@ -22,6 +23,7 @@ function valoresIniciais(tipo?: TipoAgendamento): TipoAgendamentoFormulario {
     permiteProcedimento: tipo?.permiteProcedimento ?? false,
     permitePacote: tipo?.permitePacote ?? false,
     soroterapia: tipo?.soroterapia ?? false,
+    agendavelIa: tipo?.agendavelIa ?? false,
   };
 }
 
@@ -32,6 +34,7 @@ export interface ModalTipoAgendamentoProps {
 }
 
 export function ModalTipoAgendamento({ tipo, onFechar }: Readonly<ModalTipoAgendamentoProps>) {
+  const { t } = useTranslation();
   const criar = useCriarTipo();
   const alterar = useAlterarTipo(tipo?.id ?? '');
   const form = useFormulario(createTipoAgendamentoSchema, {
@@ -86,6 +89,12 @@ export function ModalTipoAgendamento({ tipo, onFechar }: Readonly<ModalTipoAgend
         <FormField
           name="soroterapia"
           label="É soroterapia (agenda separada)"
+          tipo="checkbox"
+          className="sm:col-span-2"
+        />
+        <FormField
+          name="agendavelIa"
+          label={t('tiposAgendamento.agendavelIa')}
           tipo="checkbox"
           className="sm:col-span-2"
         />

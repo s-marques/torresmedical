@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { listQuerySchema } from '../common/list-query';
 import { paginatedResponseSchema } from '../common/pagination';
-import { agendamentoStatusSchema, type AgendamentoStatus } from './agendamento';
+import {
+  agendamentoOrigemSchema,
+  agendamentoStatusSchema,
+  type AgendamentoStatus,
+} from './agendamento';
 
 /**
  * Tela Recepção (`/recepcao`, issue #147, R §7 e §12): "Atendimentos de hoje" com status rápidos,
@@ -89,6 +93,8 @@ export const recepcaoItemSchema = z.object({
   entradaEm: z.iso.datetime().nullable(),
   /** Horário em que o atendimento terminou. */
   finalizadoEm: z.iso.datetime().nullable(),
+  /** `IA_WHATSAPP` quando a IA de primeiro atendimento agendou (#175). */
+  origem: agendamentoOrigemSchema,
 });
 export type RecepcaoItem = z.infer<typeof recepcaoItemSchema>;
 

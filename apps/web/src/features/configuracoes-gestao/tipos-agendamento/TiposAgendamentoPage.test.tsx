@@ -17,6 +17,7 @@ function tipo(parcial: Partial<TipoAgendamento>): TipoAgendamento {
     permiteProcedimento: true,
     permitePacote: true,
     soroterapia: false,
+    agendavelIa: false,
     ativo: true,
     createdAt: '2026-10-14T12:00:00.000Z',
     updatedAt: '2026-10-14T12:00:00.000Z',
@@ -33,6 +34,7 @@ const TIPOS = [
     cor: '#aa5500',
     permiteProcedimento: false,
     permitePacote: false,
+    agendavelIa: true,
   }),
 ];
 
@@ -90,7 +92,7 @@ describe('Tipos de Agendamento (/config/tipos-agendamento)', () => {
     expect(await screen.findByText('Nenhum tipo de agendamento cadastrado.')).toBeVisible();
   });
 
-  it('Novo Tipo: abre com os padrões (30 min, #3b82f6) e os 3 checkboxes desmarcados', async () => {
+  it('Novo Tipo: abre com os padrões (30 min, #3b82f6) e os 4 checkboxes desmarcados', async () => {
     const { user } = renderTela();
     await screen.findByText('Avaliação');
 
@@ -104,6 +106,7 @@ describe('Tipos de Agendamento (/config/tipos-agendamento)', () => {
       'Permite vincular procedimento/produto',
       'Permite vincular pacote de sessões',
       'É soroterapia (agenda separada)',
+      'Agendável pela IA do WhatsApp (oferecido ao paciente)',
     ]) {
       expect(within(modal).getByRole('checkbox', { name: rotulo })).not.toBeChecked();
     }
@@ -146,6 +149,7 @@ describe('Tipos de Agendamento (/config/tipos-agendamento)', () => {
     await user.clear(within(modal).getByLabelText('Duração padrão (min)'));
     await user.type(within(modal).getByLabelText('Duração padrão (min)'), '45');
     await user.click(within(modal).getByRole('checkbox', { name: /soroterapia/ }));
+    await user.click(within(modal).getByRole('checkbox', { name: /Agendável pela IA/ }));
     await user.click(within(modal).getByRole('button', { name: 'Criar' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -156,6 +160,7 @@ describe('Tipos de Agendamento (/config/tipos-agendamento)', () => {
       permiteProcedimento: false,
       permitePacote: false,
       soroterapia: true,
+      agendavelIa: true,
     });
     expect(
       chamadasPara(fetchMock, API).filter(([, i]) => !i?.method || i.method === 'GET'),
@@ -181,6 +186,7 @@ describe('Tipos de Agendamento (/config/tipos-agendamento)', () => {
     expect(within(modal).getByLabelText(/Nome/)).toHaveValue('Retorno');
     expect(within(modal).getByLabelText('Duração padrão (min)')).toHaveValue(20);
     expect(within(modal).getByLabelText('Cor')).toHaveValue('#aa5500');
+    expect(within(modal).getByRole('checkbox', { name: /Agendável pela IA/ })).toBeChecked();
     await user.type(within(modal).getByLabelText(/Nome/), ' 2');
     await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
 

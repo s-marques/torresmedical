@@ -1101,6 +1101,10 @@
       "CONFIRMADO": "Confirmado",
       "REAGENDAR": "Reagendar",
       "CANCELADO": "Cancelado"
+    },
+    "origem": {
+      "iaWhatsapp": "IA/WhatsApp",
+      "dica": "Agendado pela IA de primeiro atendimento no WhatsApp"
     }
   },
   "alvarasLicencas": {
@@ -2963,5 +2967,8 @@
     "formaPagamentoPlaceholder": "Selecione (opcional)",
     "chaveNf": "Chave da NF",
     "chaveNfPlaceholder": "44 dígitos (opcional)"
+  },
+  "tiposAgendamento": {
+    "agendavelIa": "Agendável pela IA do WhatsApp (oferecido ao paciente)"
   }
 }

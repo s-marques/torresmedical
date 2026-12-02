@@ -40,6 +40,7 @@ export function toRecepcaoItem(a: AgendamentoRecepcao): RecepcaoItem {
     chegadaEm: a.chegadaEm?.toISOString() ?? null,
     entradaEm: a.entradaEm?.toISOString() ?? null,
     finalizadoEm: a.finalizadoEm?.toISOString() ?? null,
+    origem: a.origem,
   };
 }
 

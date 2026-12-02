@@ -14,7 +14,9 @@ import type { AgenteInstrucoesExtrasService } from '../../../../configuracoes-ge
 import type { AgenteInstrucoesService } from '../../../../configuracoes-gestao/instrucoes-agente/agente-instrucoes.service';
 import type { ProvedorIa } from '../../../../painel/assistente/provedor-ia';
 import { COMANDO_ENVIAR_MENSAGEM } from '../../atendimento-whatsapp.service';
+import { AgendamentoIaService } from '../agendamento-ia.service';
 import { AnalisadorIaService } from '../analisador-ia.service';
+import { TEXTO_PACIENTE_NAO_IDENTIFICADO } from '../mensagens-agenda-ia';
 import type { LeadsWhatsappService } from '../leads-whatsapp.service';
 import { PrimeiroAtendimentoIaService } from '../primeiro-atendimento-ia.service';
 
@@ -36,7 +38,7 @@ interface Roteiro {
     intencao: string;
     motivo?: string;
     transferiu: boolean;
-    texto: 'MODELO' | 'TRANSFERENCIA' | 'PROTOCOLO' | 'MIDIA' | 'NENHUM';
+    texto: 'MODELO' | 'TRANSFERENCIA' | 'PROTOCOLO' | 'MIDIA' | 'PACIENTE' | 'NENHUM';
     chamouModelo: boolean;
     criouLead?: boolean;
   };
@@ -50,6 +52,7 @@ const TEXTOS = {
   TRANSFERENCIA: MENSAGEM_TRANSFERENCIA,
   PROTOCOLO: MENSAGEM_PROTOCOLO_RISCO,
   MIDIA: MENSAGEM_MIDIA_NAO_SUPORTADA,
+  PACIENTE: TEXTO_PACIENTE_NAO_IDENTIFICADO,
 } as const;
 
 function montar(roteiro: Roteiro) {
@@ -86,6 +89,7 @@ function montar(roteiro: Roteiro) {
       findUnique: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue(undefined),
     },
+    propostaAgendaIa: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const responder = jest.fn().mockImplementation(() => {
     if (roteiro.modelo === 'FALHA') return Promise.reject(new Error('fora do ar'));
@@ -124,8 +128,27 @@ function montar(roteiro: Roteiro) {
     } as unknown as BaseConhecimentoService,
     new AnalisadorIaService({ responder } as unknown as ProvedorIa),
     leads as unknown as LeadsWhatsappService,
+    agendaSemPaciente(tx),
   );
   return { servico, tx, responder, leads, events };
+}
+
+/**
+ * Agenda automática real (#175) com as dependências falsas: nos roteiros o contato não é paciente
+ * cadastrado, então pedido de agenda vai para a recepção. O fluxo completo (oferta, reserva,
+ * confirmação) roda com banco em `test/comercial-atendimento/ia-agendamento.e2e-spec.ts`.
+ */
+function agendaSemPaciente(tx: object): AgendamentoIaService {
+  const vazio = {} as never;
+  return new AgendamentoIaService(
+    { tx } as unknown as TransactionHost<PrismaAdapter>,
+    vazio,
+    vazio,
+    vazio,
+    { listarParaAgenda: jest.fn().mockResolvedValue([]) } as never,
+    { agendaveisPelaIa: jest.fn().mockResolvedValue([]) } as never,
+    vazio,
+  );
 }
 
 describe('roteiros da IA de primeiro atendimento', () => {

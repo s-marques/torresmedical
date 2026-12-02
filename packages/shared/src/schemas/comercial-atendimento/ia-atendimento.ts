@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { periodoDoDiaSchema } from './agendamento';
 
 /**
  * IA de primeiro atendimento no WhatsApp (issue #174). Estes tipos descrevem o que o motor de
@@ -21,7 +22,16 @@ export const INTENCOES_IA = [
 export type IntencaoIa = (typeof INTENCOES_IA)[number];
 
 /** O que o motor fez com a mensagem. */
-export const DECISOES_IA = ['RESPONDEU', 'TRANSFERIU', 'RISCO'] as const;
+export const DECISOES_IA = [
+  'RESPONDEU',
+  'TRANSFERIU',
+  'RISCO',
+  /** Agenda automática (#175): ofereceu um horário reservado ou pediu confirmação. */
+  'OFERECEU_HORARIO',
+  'AGENDOU',
+  'REAGENDOU',
+  'CANCELOU',
+] as const;
 export type DecisaoIa = (typeof DECISOES_IA)[number];
 
 /** Por que a conversa foi para a recepção. */
@@ -33,10 +43,14 @@ export const MOTIVOS_TRANSFERENCIA_IA = [
   'RESPOSTA_INVALIDA',
   'NUMERO_EM_BYPASS',
   'RISCO_CLINICO',
+  /** Agenda automática (#175). */
+  'PACIENTE_NAO_IDENTIFICADO',
+  'SEM_HORARIO_DISPONIVEL',
+  'AGENDAMENTO_NAO_ENCONTRADO',
 ] as const;
 export type MotivoTransferenciaIa = (typeof MOTIVOS_TRANSFERENCIA_IA)[number];
 
-/** Intenções que a IA só qualifica: marcar, remarcar e cancelar dependem da agenda (#175). */
+/** Intenções atendidas pela agenda automática (#175): o código busca, reserva e grava. */
 export const INTENCOES_DE_AGENDA: readonly IntencaoIa[] = ['AGENDAR', 'REMARCAR', 'CANCELAR'];
 
 const textoCurto = (max: number) =>
@@ -49,6 +63,51 @@ const textoCurto = (max: number) =>
 
 export const RESPOSTA_IA_MAX = 1000;
 
+/** Resposta da pessoa ao horário oferecido ou ao pedido de confirmação (#175). */
+export const RESPOSTAS_A_OFERTA = ['ACEITA', 'RECUSA'] as const;
+export type RespostaAOferta = (typeof RESPOSTAS_A_OFERTA)[number];
+
+const codigoCurto = z
+  .string()
+  .trim()
+  .max(10)
+  .nullish()
+  .transform((valor) => valor || null);
+
+/**
+ * O que o modelo entendeu do pedido de agenda (#175). Só dados que a pessoa disse: os horários
+ * são buscados e escritos pelo sistema, nunca pelo modelo. Profissional e tipo vêm pelo código da
+ * lista enviada no prompt (`P1`, `T1`).
+ */
+export const agendaIaSchema = z.strictObject({
+  profissional: codigoCurto,
+  tipo: codigoCurto,
+  /** Dia a partir do qual a pessoa quer (`AAAA-MM-DD`). */
+  data: z.iso
+    .date()
+    .nullish()
+    .catch(null)
+    .transform((valor) => valor ?? null),
+  periodo: periodoDoDiaSchema
+    .nullish()
+    .catch(null)
+    .transform((valor) => valor ?? null),
+  /** Número do agendamento escolhido na lista enviada pela assistente (1, 2, ...). */
+  opcao: z
+    .number()
+    .int()
+    .min(1)
+    .nullish()
+    .catch(null)
+    .transform((valor) => valor ?? null),
+  respostaAOferta: z
+    .enum(RESPOSTAS_A_OFERTA)
+    .nullish()
+    .catch(null)
+    .transform((valor) => valor ?? null),
+});
+export type AgendaIa = z.output<typeof agendaIaSchema>;
+
 /** JSON que o modelo devolve. Qualquer outra forma é tratada como resposta inválida. */
 export const respostaIaSchema = z.strictObject({
   intencao: z.enum(INTENCOES_IA),
@@ -60,6 +119,7 @@ export const respostaIaSchema = z.strictObject({
   risco: z.boolean().default(false),
   profissionalDesejado: textoCurto(120),
   servico: textoCurto(120),
+  agenda: agendaIaSchema.nullish().transform((valor) => valor ?? null),
 });
 export type RespostaIa = z.output<typeof respostaIaSchema>;
 

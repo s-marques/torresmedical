@@ -50,6 +50,7 @@ function agendamento(parcial: Partial<Agendamento>): Agendamento {
     recorrenciaId: null,
     pacoteId: null,
     pacoteNome: null,
+    origem: 'RECEPCAO',
     ...parcial,
   };
 }
@@ -416,6 +417,26 @@ describe('Agenda: sala no agendamento (issue #136)', () => {
 
     const modal = await screen.findByRole('dialog', { name: 'Agendamento #1224' });
     expect(within(modal).getByText('Sem sala')).toBeVisible();
+  });
+
+  it('agendamento feito pela IA do WhatsApp mostra o selo no detalhe (#175)', async () => {
+    const { user } = renderTela(
+      api({ rotas: { [API]: () => json({ data: [agendamento({ origem: 'IA_WHATSAPP' })] }) } }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: /Ana Paciente Teste/ }));
+
+    const modal = await screen.findByRole('dialog', { name: 'Agendamento #1224' });
+    expect(within(modal).getByText('IA/WhatsApp')).toBeVisible();
+  });
+
+  it('agendamento da recepção não tem o selo da IA', async () => {
+    const { user } = renderTela();
+
+    await user.click(await screen.findByRole('button', { name: /Ana Paciente Teste/ }));
+
+    const modal = await screen.findByRole('dialog', { name: 'Agendamento #1224' });
+    expect(within(modal).queryByText('IA/WhatsApp')).toBeNull();
   });
 
   describe('Novo Agendamento', () => {

@@ -42,6 +42,7 @@ describe('TiposAgendamentoService', () => {
       permiteProcedimento: true,
       permitePacote: false,
       soroterapia: false,
+      agendavelIa: false,
     };
 
     it('list: sem excluídos, filtra status e busca por nome', async () => {

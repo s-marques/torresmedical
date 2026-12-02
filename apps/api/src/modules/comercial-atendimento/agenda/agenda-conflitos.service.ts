@@ -68,15 +68,34 @@ export class AgendaConflitosService {
    * Ordem fixa de travas (sala, depois profissional) para não gerar deadlock entre gravações.
    */
   async garantirLivre(pretendida: OcupacaoPretendida): Promise<void> {
-    const sala = await this.salas.travarParaAgendamento(pretendida.salaId);
-    await this.travarProfissional(pretendida.profissionalId);
+    const sala = await this.travar(pretendida.salaId, pretendida.profissionalId);
+    const erro = await this.conflito(pretendida, sala.nome);
+    if (erro) throw erro;
+  }
 
-    const inicioMin = minutosDoDia(pretendida.hora);
-    const fimMin = inicioMin + pretendida.duracaoMinutos;
-    await this.garantirProfissionalAtende(pretendida, inicioMin, fimMin);
-    await this.garantirProfissionalLivre(pretendida);
-    await this.garantirSalaLivre(pretendida);
-    await this.garantirSalaSemBloqueio(pretendida, sala.nome, inicioMin, fimMin);
+  /**
+   * Trava a sala e o profissional até o fim da transação, na mesma ordem do `garantirLivre`.
+   * A agenda automática da IA (#175) trava antes de reservar um horário.
+   */
+  async travar(salaId: string, profissionalId: string): Promise<{ id: string; nome: string }> {
+    const sala = await this.salas.travarParaAgendamento(salaId);
+    await this.travarProfissional(profissionalId);
+    return sala;
+  }
+
+  /**
+   * O conflito do horário, sem travar nem lançar (`null` = livre). A busca de horários livres
+   * (#175) usa para descartar os ocupados; a gravação continua passando pelo `garantirLivre`.
+   */
+  async conflito(p: OcupacaoPretendida, salaNome: string): Promise<BusinessException | null> {
+    const inicioMin = minutosDoDia(p.hora);
+    const fimMin = inicioMin + p.duracaoMinutos;
+    return (
+      (await this.profissionalNaoAtende(p, inicioMin, fimMin)) ??
+      (await this.profissionalOcupado(p)) ??
+      (await this.salaOcupada(p)) ??
+      (await this.salaBloqueada(p, salaNome, inicioMin, fimMin))
+    );
   }
 
   /** Trava por profissional sem depender de linha de outro módulo (liberada no fim da transação). */
@@ -85,19 +104,19 @@ export class AgendaConflitosService {
       .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`agenda-profissional:${profissionalId}`}, 0))`;
   }
 
-  private async garantirProfissionalAtende(
+  private async profissionalNaoAtende(
     p: OcupacaoPretendida,
     inicioMin: number,
     fimMin: number,
-  ): Promise<void> {
+  ): Promise<BusinessException | null> {
     const motivo = await this.agendaProfissional.disponibilidade(
       p.profissionalId,
       p.data,
       inicioMin,
       fimMin,
     );
-    if (!motivo) return;
-    throw this.excecaoIndisponivel(motivo, descreverIntervalo(p.inicio, p.duracaoMinutos));
+    if (!motivo) return null;
+    return this.excecaoIndisponivel(motivo, descreverIntervalo(p.inicio, p.duracaoMinutos));
   }
 
   private excecaoIndisponivel(
@@ -128,20 +147,20 @@ export class AgendaConflitosService {
     }
   }
 
-  private async garantirProfissionalLivre(p: OcupacaoPretendida): Promise<void> {
+  private async profissionalOcupado(p: OcupacaoPretendida): Promise<BusinessException | null> {
     const outro = await this.agendamentoSobreposto(p, { profissionalId: p.profissionalId });
-    if (!outro) return;
-    throw conflito(
+    if (!outro) return null;
+    return conflito(
       'AGENDA_PROFISSIONAL_CONFLITO',
       `${outro.profissional.nome} já tem agendamento ${descreverIntervalo(outro.inicio, outro.duracaoMinutos)}.`,
     );
   }
 
-  private async garantirSalaLivre(p: OcupacaoPretendida): Promise<void> {
+  private async salaOcupada(p: OcupacaoPretendida): Promise<BusinessException | null> {
     const outro = await this.agendamentoSobreposto(p, { salaId: p.salaId });
-    if (!outro) return;
+    if (!outro) return null;
     const nome = outro.sala?.nome ?? 'selecionada';
-    throw conflito(
+    return conflito(
       'AGENDA_SALA_CONFLITO',
       `A sala ${nome} já tem agendamento ${descreverIntervalo(outro.inicio, outro.duracaoMinutos)}.`,
     );
@@ -174,12 +193,12 @@ export class AgendaConflitosService {
     });
   }
 
-  private async garantirSalaSemBloqueio(
+  private async salaBloqueada(
     p: OcupacaoPretendida,
     salaNome: string,
     inicioMin: number,
     fimMin: number,
-  ): Promise<void> {
+  ): Promise<BusinessException | null> {
     const bloqueios: SalaBloqueio[] = await this.bloqueiosSala.sobrepostosAoHorario(
       p.salaId,
       p.data,
@@ -189,9 +208,9 @@ export class AgendaConflitosService {
     const impede = bloqueios.find(
       (b) => !(b.profissionalId === p.profissionalId && TIPOS_DO_PROFISSIONAL.includes(b.tipo)),
     );
-    if (!impede) return;
+    if (!impede) return null;
     const tipo = SALA_BLOQUEIO_TIPO_ROTULOS[impede.tipo].toLowerCase();
-    throw conflito(
+    return conflito(
       'AGENDA_SALA_BLOQUEADA',
       `A sala ${salaNome} tem ${tipo} ${descreverIntervalo(p.inicio, p.duracaoMinutos)} e não pode receber agendamentos.`,
     );

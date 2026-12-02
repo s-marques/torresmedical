@@ -36,6 +36,7 @@ const AGENDAMENTO = {
   chegadaEm: null,
   entradaEm: null,
   finalizadoEm: null,
+  origem: 'RECEPCAO' as const,
   createdAt: INICIO,
   updatedAt: INICIO,
   deletedAt: null,

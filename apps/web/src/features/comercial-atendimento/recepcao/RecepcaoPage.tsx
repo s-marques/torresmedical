@@ -13,6 +13,7 @@ import { DataGrid } from '@/components/shared/data-grid/DataGrid';
 import type { ColunaGrid, FiltroGrid } from '@/components/shared/data-grid/tipos';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { horaLocal } from '@/features/comercial-atendimento/agenda/agenda-datas';
+import { SeloOrigemIa } from '@/features/comercial-atendimento/agenda/SeloOrigemIa';
 import { usePermissao } from '@/lib/auth/use-sessao';
 import { formatarData } from '@/lib/formatar';
 import { hojeISO } from '@/lib/datas';
@@ -76,7 +77,12 @@ export default function RecepcaoPage() {
         tituloCartao: true,
         titulo: t('recepcao.colunas.paciente'),
         ordenavel: 'paciente',
-        celula: (linha) => <span className="font-medium">{linha.pacienteNome}</span>,
+        celula: (linha) => (
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{linha.pacienteNome}</span>
+            <SeloOrigemIa origem={linha.origem} />
+          </span>
+        ),
       },
       {
         id: 'profissionalNome',
