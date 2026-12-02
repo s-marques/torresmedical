@@ -220,8 +220,9 @@ describe('IA do WhatsApp: agendamento automático (e2e)', () => {
         where: { decisao: 'AGENDOU' },
       });
       expect(decisao.agendamentoId).toBe(agendamento.id);
-      expect(await prisma.propostaAgendaIa.findUniqueOrThrow({ where: { id: reserva.id } }))
-        .toMatchObject({ status: 'CONFIRMADA', agendamentoId: agendamento.id });
+      expect(
+        await prisma.propostaAgendaIa.findUniqueOrThrow({ where: { id: reserva.id } }),
+      ).toMatchObject({ status: 'CONFIRMADA', agendamentoId: agendamento.id });
 
       // A conversa segue com a IA e o agendamento aparece na agenda na hora, com o selo.
       const atual = await prisma.conversaWhatsapp.findUniqueOrThrow({ where: { id: conversa.id } });
@@ -457,7 +458,10 @@ describe('IA do WhatsApp: agendamento automático (e2e)', () => {
   });
 
   describe('GET /horarios-livres', () => {
-    const PERMISSOES = ['comercial-atendimento.agenda.ver', 'comercial-atendimento.agenda.criar'];
+    const PERMISSOES = [
+      'comercial-atendimento.agenda.ver',
+      'comercial-atendimento.agenda.criar',
+    ] as const;
 
     it('lista os horários livres na sala do contrato, com a duração do tipo', async () => {
       const { profissional, sala, consulta } = await clinica();
@@ -501,7 +505,10 @@ describe('IA do WhatsApp: agendamento automático (e2e)', () => {
       const usuario = await criarUsuarioTeste(app, { permissoes: PERMISSOES });
       const url = `${BASE}/horarios-livres`;
 
-      await comUsuario(app, usuario).get(url).query({ profissionalId: profissional.id }).expect(400);
+      await comUsuario(app, usuario)
+        .get(url)
+        .query({ profissionalId: profissional.id })
+        .expect(400);
       await comUsuario(app, usuario)
         .get(url)
         .query({ profissionalId: profissional.id, de: amanha(), periodo: 'MADRUGADA' })

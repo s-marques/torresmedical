@@ -75,7 +75,9 @@ export function textoEscolherAgendamento(
   agendamentos: readonly DescricaoDoAtendimento[],
   acao: 'remarcar' | 'cancelar',
 ): string {
-  const linhas = agendamentos.map((a, i) => `${i + 1}) ${descreverHorario(a.inicio)} ${comQuem(a)}`);
+  const linhas = agendamentos.map(
+    (a, i) => `${i + 1}) ${descreverHorario(a.inicio)} ${comQuem(a)}`,
+  );
   return `Encontrei estes agendamentos:\n${linhas.join('\n')}\nQual deles você quer ${acao}?`;
 }
 

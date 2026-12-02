@@ -86,7 +86,8 @@ export class AgendaController {
   @Get('horarios-livres')
   @RequirePermission('comercial-atendimento.agenda.criar')
   @ApiOperation({
-    summary: 'Horários livres do profissional na sala do contrato dele (serviço de disponibilidade, #175)',
+    summary:
+      'Horários livres do profissional na sala do contrato dele (serviço de disponibilidade, #175)',
   })
   @ApiZodQuery(horariosLivresQuerySchema)
   @ApiZodResponse(200, horariosLivresSchema)

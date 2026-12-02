@@ -431,7 +431,12 @@ export class AgendamentoIaService {
     await this.marcar(proposta.id, 'LIBERADA');
     if (agenda.respostaAOferta === 'RECUSA') {
       if (proposta.acao === 'CANCELAR') {
-        return decisao('CANCELAR', 'RESPONDEU', TEXTO_CANCELAMENTO_DESISTIU, proposta.agendamentoId);
+        return decisao(
+          'CANCELAR',
+          'RESPONDEU',
+          TEXTO_CANCELAMENTO_DESISTIU,
+          proposta.agendamentoId,
+        );
       }
       // Outro horário: depois do recusado, ou no dia/período que a pessoa pediu agora.
       const pedido = await this.pedidoDaProposta(proposta);

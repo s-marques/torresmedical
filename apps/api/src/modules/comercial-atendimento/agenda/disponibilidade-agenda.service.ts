@@ -97,7 +97,9 @@ export class DisponibilidadeAgendaService {
   /** Endpoint da Agenda: aplica o escopo de dados e usa a duração do tipo quando não informada. */
   async listar(query: HorariosLivresQuery): Promise<HorarioLivre[]> {
     this.escopo.garantirProfissional(query.profissionalId);
-    const tipo = query.tipoAgendamentoId ? await this.tipos.findById(query.tipoAgendamentoId) : null;
+    const tipo = query.tipoAgendamentoId
+      ? await this.tipos.findById(query.tipoAgendamentoId)
+      : null;
     return this.buscar({
       profissionalId: query.profissionalId,
       duracaoMinutos: query.duracaoMinutos ?? tipo?.duracaoMinutos ?? 30,
