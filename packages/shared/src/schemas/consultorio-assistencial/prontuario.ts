@@ -204,7 +204,15 @@ export type AnamnesePage = z.infer<typeof anamnesePageSchema>;
 
 // --- Histórico Clínico (aba somente leitura: Atendimentos, Anamneses e Prescrições) -------
 
-export const HISTORICO_CLINICO_TIPOS = ['ATENDIMENTO', 'ANAMNESE', 'PRESCRICAO'] as const;
+export const HISTORICO_CLINICO_TIPOS = [
+  'ATENDIMENTO',
+  'ANAMNESE',
+  'PRESCRICAO',
+  /** Evolução registrada no atendimento (tela Atendimento Médico ou migrada do legado, #290). */
+  'EVOLUCAO',
+  /** Receita manual do atendimento (aba "Receita" do Atendimento Médico), distinta da #42. */
+  'RECEITA_ATENDIMENTO',
+] as const;
 export const historicoClinicoTipoSchema = z.enum(HISTORICO_CLINICO_TIPOS);
 export type HistoricoClinicoTipo = z.infer<typeof historicoClinicoTipoSchema>;
 

@@ -2068,6 +2068,13 @@
       "DECLARACAO": "Declaración",
       "SOLICITACAO_EXAME": "Solicitud de examen"
     },
+    "tiposEvolucao": {
+      "EVOLUCAO": "Evolución/Anotación",
+      "DIAGNOSTICO": "Diagnóstico",
+      "PRESCRICAO": "Prescripción",
+      "OBSERVACAO": "Observación",
+      "ENCAMINHAMENTO": "Derivación"
+    },
     "tiposVersao": {
       "ASSINATURA": "Firma",
       "ADENDO": "Adenda"
@@ -2079,6 +2086,18 @@
       "baixar": "Descargar {{nome}}",
       "excluir": "Eliminar {{nome}}",
       "confirmarExcluir": "¿Eliminar este examen o adjunto?"
+    },
+    "evolucoes": {
+      "titulo": "Evoluciones",
+      "vazio": "Ninguna evolución registrada."
+    },
+    "receitas": {
+      "titulo": "Recetas",
+      "vazio": "Ninguna receta registrada.",
+      "controlada": "Controlada",
+      "simples": "Simple",
+      "validade_one": "Validez: {{count}} día",
+      "validade_other": "Validez: {{count}} días"
     },
     "documentos": {
       "titulo": "Documentos emitidos",

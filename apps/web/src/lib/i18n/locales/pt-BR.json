@@ -1956,6 +1956,13 @@
       "DECLARACAO": "Declaração",
       "SOLICITACAO_EXAME": "Solicitação de exame"
     },
+    "tiposEvolucao": {
+      "EVOLUCAO": "Evolução/Anotação",
+      "DIAGNOSTICO": "Diagnóstico",
+      "PRESCRICAO": "Prescrição",
+      "OBSERVACAO": "Observação",
+      "ENCAMINHAMENTO": "Encaminhamento"
+    },
     "tiposVersao": {
       "ASSINATURA": "Assinatura",
       "ADENDO": "Adendo"
@@ -1967,6 +1974,18 @@
       "baixar": "Baixar {{nome}}",
       "excluir": "Excluir {{nome}}",
       "confirmarExcluir": "Excluir este exame ou anexo?"
+    },
+    "evolucoes": {
+      "titulo": "Evoluções",
+      "vazio": "Nenhuma evolução registrada."
+    },
+    "receitas": {
+      "titulo": "Receitas",
+      "vazio": "Nenhuma receita registrada.",
+      "controlada": "Controlada",
+      "simples": "Simples",
+      "validade_one": "Validade: {{count}} dia",
+      "validade_other": "Validade: {{count}} dias"
     },
     "documentos": {
       "titulo": "Documentos emitidos",

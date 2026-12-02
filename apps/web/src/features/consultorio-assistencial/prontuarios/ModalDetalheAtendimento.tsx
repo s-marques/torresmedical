@@ -15,7 +15,13 @@ import { ModalAdendoAtendimento } from './ModalAdendoAtendimento';
 import { ModalAssinarAtendimento } from './ModalAssinarAtendimento';
 import { ModalEditarAtendimento } from './ModalEditarAtendimento';
 import { RespostasDoModelo } from './CamposDoModelo';
-import { SecaoAnexos, SecaoDocumentos, SecaoVersoes } from './SecoesAtendimento';
+import {
+  SecaoAnexos,
+  SecaoDocumentos,
+  SecaoEvolucoes,
+  SecaoReceitas,
+  SecaoVersoes,
+} from './SecoesAtendimento';
 
 const CAMPOS = ['queixa', 'evolucao', 'diagnostico', 'conduta', 'observacoes'] as const;
 
@@ -119,6 +125,8 @@ export function ModalDetalheAtendimento({
           ))}
         </dl>
 
+        <SecaoEvolucoes atendimento={atendimento} />
+        <SecaoReceitas atendimento={atendimento} />
         <SecaoAnexos atendimento={atendimento} />
         <SecaoDocumentos atendimento={atendimento} />
         {assinado && <SecaoVersoes atendimento={atendimento} />}

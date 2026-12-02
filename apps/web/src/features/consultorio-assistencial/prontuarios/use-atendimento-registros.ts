@@ -5,6 +5,8 @@ import {
   atendimentoAnexoSchema,
   atendimentoDocumentoListaSchema,
   atendimentoDocumentoSchema,
+  atendimentoEvolucaoListaSchema,
+  atendimentoReceitaListaSchema,
   atendimentoSchema,
   atendimentoVersaoListaSchema,
   atendimentoVersaoSchema,
@@ -44,6 +46,28 @@ export function useDocumentos(pacienteId: string, atendimentoId: string) {
     queryFn: ({ signal }) =>
       apiFetch(urlAtendimento(pacienteId, atendimentoId, '/documentos'), {
         schema: atendimentoDocumentoListaSchema,
+        signal,
+      }),
+  });
+}
+
+export function useEvolucoesDoAtendimento(pacienteId: string, atendimentoId: string) {
+  return useQuery({
+    queryKey: chave('evolucoes', atendimentoId),
+    queryFn: ({ signal }) =>
+      apiFetch(urlAtendimento(pacienteId, atendimentoId, '/evolucoes'), {
+        schema: atendimentoEvolucaoListaSchema,
+        signal,
+      }),
+  });
+}
+
+export function useReceitasDoAtendimento(pacienteId: string, atendimentoId: string) {
+  return useQuery({
+    queryKey: chave('receitas', atendimentoId),
+    queryFn: ({ signal }) =>
+      apiFetch(urlAtendimento(pacienteId, atendimentoId, '/receitas'), {
+        schema: atendimentoReceitaListaSchema,
         signal,
       }),
   });

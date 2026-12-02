@@ -2068,6 +2068,13 @@
       "DECLARACAO": "Statement",
       "SOLICITACAO_EXAME": "Exam request"
     },
+    "tiposEvolucao": {
+      "EVOLUCAO": "Progress note",
+      "DIAGNOSTICO": "Diagnosis",
+      "PRESCRICAO": "Prescription",
+      "OBSERVACAO": "Observation",
+      "ENCAMINHAMENTO": "Referral"
+    },
     "tiposVersao": {
       "ASSINATURA": "Signature",
       "ADENDO": "Addendum"
@@ -2079,6 +2086,18 @@
       "baixar": "Download {{nome}}",
       "excluir": "Delete {{nome}}",
       "confirmarExcluir": "Delete this exam or attachment?"
+    },
+    "evolucoes": {
+      "titulo": "Progress notes",
+      "vazio": "No progress notes recorded."
+    },
+    "receitas": {
+      "titulo": "Prescriptions",
+      "vazio": "No prescriptions recorded.",
+      "controlada": "Controlled",
+      "simples": "Standard",
+      "validade_one": "Valid for {{count}} day",
+      "validade_other": "Valid for {{count}} days"
     },
     "documentos": {
       "titulo": "Issued documents",

@@ -21,6 +21,8 @@ import {
   linkDoAnexo,
   useAnexos,
   useDocumentos,
+  useEvolucoesDoAtendimento,
+  useReceitasDoAtendimento,
   useRemoverAnexo,
   useRemoverDocumentoAtendimento,
   useVersoes,
@@ -154,6 +156,91 @@ export function SecaoAnexos({ atendimento }: Readonly<SecaoProps>) {
         rotuloConfirmar={t('atendimentoRegistros.acoes.excluir')}
         onConfirmar={() => (removendo ? remover.mutateAsync(removendo.id) : undefined)}
       />
+    </Secao>
+  );
+}
+
+/**
+ * Evoluções registradas no atendimento (tela Atendimento Médico ou migradas do legado), somente
+ * leitura, com a data original de cada uma (issue #290).
+ */
+export function SecaoEvolucoes({ atendimento }: Readonly<SecaoProps>) {
+  const { t } = useTranslation();
+  const consulta = useEvolucoesDoAtendimento(atendimento.pacienteId, atendimento.id);
+
+  return (
+    <Secao id={`evolucoes-${atendimento.id}`} titulo={t('atendimentoRegistros.evolucoes.titulo')}>
+      {consulta.isPending && (
+        <Skeleton className="h-10 w-full" aria-label={t('comum.carregando')} />
+      )}
+      {consulta.data?.data.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t('atendimentoRegistros.evolucoes.vazio')}</p>
+      )}
+      {consulta.data && consulta.data.data.length > 0 && (
+        <ul className="divide-y rounded-lg border">
+          {consulta.data.data.map((evolucao) => (
+            <li key={evolucao.id} className="grid gap-1 px-3 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">
+                  {t(`atendimentoRegistros.tiposEvolucao.${evolucao.tipo}`)}
+                </Badge>
+                <span className="text-muted-foreground">
+                  {formatarDataHora(evolucao.createdAt)}
+                </span>
+                {evolucao.profissionalNome && (
+                  <span className="text-muted-foreground">{evolucao.profissionalNome}</span>
+                )}
+              </span>
+              <p className="whitespace-pre-wrap">{evolucao.texto}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Secao>
+  );
+}
+
+/** Receitas manuais do atendimento, somente leitura, com a data original (issue #290). */
+export function SecaoReceitas({ atendimento }: Readonly<SecaoProps>) {
+  const { t } = useTranslation();
+  const consulta = useReceitasDoAtendimento(atendimento.pacienteId, atendimento.id);
+
+  return (
+    <Secao id={`receitas-${atendimento.id}`} titulo={t('atendimentoRegistros.receitas.titulo')}>
+      {consulta.isPending && (
+        <Skeleton className="h-10 w-full" aria-label={t('comum.carregando')} />
+      )}
+      {consulta.data?.data.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t('atendimentoRegistros.receitas.vazio')}</p>
+      )}
+      {consulta.data && consulta.data.data.length > 0 && (
+        <ul className="divide-y rounded-lg border">
+          {consulta.data.data.map((receita) => (
+            <li key={receita.id} className="grid gap-1 px-3 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
+                <Badge variant={receita.controlada ? 'default' : 'secondary'}>
+                  {t(
+                    receita.controlada
+                      ? 'atendimentoRegistros.receitas.controlada'
+                      : 'atendimentoRegistros.receitas.simples',
+                  )}
+                </Badge>
+                <span className="text-muted-foreground">{formatarDataHora(receita.createdAt)}</span>
+                <span className="text-muted-foreground">
+                  {t('atendimentoRegistros.receitas.validade', { count: receita.validadeDias })}
+                </span>
+                {receita.profissionalNome && (
+                  <span className="text-muted-foreground">{receita.profissionalNome}</span>
+                )}
+              </span>
+              <p className="whitespace-pre-wrap">{receita.texto}</p>
+              {receita.observacoes && (
+                <p className="whitespace-pre-wrap text-muted-foreground">{receita.observacoes}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </Secao>
   );
 }
