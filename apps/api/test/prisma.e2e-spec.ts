@@ -165,6 +165,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'profissionais_rqe',
       'prontuario_acessos',
       'prontuarios',
+      'propostas_agenda_ia',
       'protocolo_itens',
       'protocolo_mae_semanas',
       'protocolos',
