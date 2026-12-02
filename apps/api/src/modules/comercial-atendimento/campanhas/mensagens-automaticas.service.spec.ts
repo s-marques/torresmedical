@@ -24,7 +24,9 @@ function automacao() {
 
 describe('MensagensAutomaticasService', () => {
   it('o total enviado soma os envios do sistema novo e o histórico migrado do legado', async () => {
-    const groupBy = jest.fn(async () => [{ mensagemAutomaticaId: ID, _count: { _all: 80 } }]);
+    const groupBy = jest.fn(async (_args: { where: unknown }) => [
+      { mensagemAutomaticaId: ID, _count: { _all: 80 } },
+    ]);
     const tx = {
       mensagemAutomatica: { findMany: jest.fn(async () => [automacao()]) },
       envioCampanha: { groupBy },
@@ -34,7 +36,7 @@ describe('MensagensAutomaticasService', () => {
     const [dto] = await service.list();
 
     expect(dto?.totalEnviados).toBe(80);
-    expect(groupBy.mock.calls[0]?.[0].where).toEqual({
+    expect(groupBy.mock.calls[0]?.[0]?.where).toEqual({
       mensagemAutomaticaId: { in: [ID] },
       status: { in: ['ENFILEIRADO', 'ENVIADO'] },
     });
