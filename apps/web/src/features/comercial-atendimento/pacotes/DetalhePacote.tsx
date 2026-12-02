@@ -171,6 +171,12 @@ export function DetalhePacote({
                     {uso.quantidade > 1 && ` · ${uso.quantidade} sessões`}
                   </p>
                   <p className="text-xs text-muted-foreground">{uso.profissional}</p>
+                  {uso.agendamento && (
+                    <p className="text-xs text-muted-foreground">
+                      Agendamento #{uso.agendamento.numero} ·{' '}
+                      {formatarDataHora(uso.agendamento.inicio)}
+                    </p>
+                  )}
                   {uso.observacoes && (
                     <p className="text-xs text-muted-foreground">{uso.observacoes}</p>
                   )}

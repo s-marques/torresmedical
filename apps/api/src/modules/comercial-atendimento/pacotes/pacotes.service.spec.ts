@@ -81,7 +81,10 @@ describe('toPacote', () => {
       profissionalId: 'prof',
       quantidade: 1,
       observacoes: null,
-      createdAt: new Date('2026-11-05T15:00:00Z'),
+      dataUso: new Date('2026-11-05T15:00:00Z'),
+      agendamentoId: null,
+      agendamento: null,
+      pacoteItemId: null,
       profissional: { nome: 'Dra. Teste' },
     };
     const dto = toPacote(pacote({ usos: [uso] as unknown as Entrada['usos'] }), '2026-11-12');
@@ -93,8 +96,42 @@ describe('toPacote', () => {
         quantidade: 1,
         observacoes: null,
         data: '2026-11-05T15:00:00.000Z',
+        agendamentoId: null,
+        agendamento: null,
+        pacoteItemId: null,
       },
     ]);
+  });
+
+  it('mostra o agendamento de origem do uso (#291)', () => {
+    const uso = {
+      id: 'u2',
+      profissionalId: 'prof',
+      quantidade: 1,
+      observacoes: null,
+      dataUso: new Date('2026-07-26T22:34:00Z'),
+      agendamentoId: 'ag',
+      agendamento: {
+        id: 'ag',
+        numero: 352,
+        inicio: new Date('2026-07-20T16:00:00Z'),
+        profissional: { nome: 'Dra. Origem' },
+      },
+      pacoteItemId: 'i1',
+      profissional: { nome: 'Dra. Teste' },
+    };
+    const [dto] = toPacote(pacote({ usos: [uso] as unknown as Entrada['usos'] })).usos;
+    expect(dto).toMatchObject({
+      data: '2026-07-26T22:34:00.000Z',
+      agendamentoId: 'ag',
+      pacoteItemId: 'i1',
+      agendamento: {
+        id: 'ag',
+        numero: 352,
+        inicio: '2026-07-20T16:00:00.000Z',
+        profissional: 'Dra. Origem',
+      },
+    });
   });
 });
 

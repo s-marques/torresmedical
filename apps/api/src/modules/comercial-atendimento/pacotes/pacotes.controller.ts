@@ -10,11 +10,13 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
 import {
   catalogoPacotePageSchema,
   catalogoPacoteQuerySchema,
   exportPacotesQuerySchema,
   listPacotesQuerySchema,
+  pacoteAgendamentoOpcaoSchema,
   pacoteInputSchema,
   pacotePageSchema,
   pacoteSchema,
@@ -24,6 +26,7 @@ import {
   type ExportPacotesQuery,
   type ListPacotesQuery,
   type Pacote,
+  type PacoteAgendamentoOpcao,
   type PacoteInput,
   type RegistrarUsoPacoteInput,
 } from '@torres/shared';
@@ -103,6 +106,17 @@ export class PacotesController {
   @ApiErrorResponses(400, 401, 403, 404)
   findById(@IdParam() id: string): Promise<Pacote> {
     return this.pacotes.findById(id);
+  }
+
+  @Get(':id/agendamentos')
+  @RequirePermission('comercial-atendimento.pacotes.editar')
+  @ApiOperation({
+    summary: 'Agendamentos do paciente que ainda não deram baixa (escolha no Registrar Uso)',
+  })
+  @ApiZodResponse(200, z.array(pacoteAgendamentoOpcaoSchema))
+  @ApiErrorResponses(400, 401, 403, 404)
+  agendamentosParaUso(@IdParam() id: string): Promise<PacoteAgendamentoOpcao[]> {
+    return this.pacotes.agendamentosParaUso(id);
   }
 
   @Post()

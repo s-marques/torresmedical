@@ -12,35 +12,35 @@ datasource db {
 }
 
 model Empresa {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  nome          String
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome                String
   /// CNPJ ou CPF, somente dígitos.
-  documento     String    @unique
-  email         String?
-  telefone      String?
-  razaoSocial         String? @map("razao_social") @db.VarChar(255)
-  nomeFantasia        String? @map("nome_fantasia") @db.VarChar(255)
-  inscricaoEstadual   String? @map("inscricao_estadual") @db.VarChar(20)
-  inscricaoMunicipal  String? @map("inscricao_municipal") @db.VarChar(20)
-  responsavelNome     String? @map("responsavel_nome") @db.VarChar(255)
+  documento           String    @unique
+  email               String?
+  telefone            String?
+  razaoSocial         String?   @map("razao_social") @db.VarChar(255)
+  nomeFantasia        String?   @map("nome_fantasia") @db.VarChar(255)
+  inscricaoEstadual   String?   @map("inscricao_estadual") @db.VarChar(20)
+  inscricaoMunicipal  String?   @map("inscricao_municipal") @db.VarChar(20)
+  responsavelNome     String?   @map("responsavel_nome") @db.VarChar(255)
   /// CPF do responsável, somente dígitos.
-  responsavelCpf      String? @map("responsavel_cpf") @db.VarChar(11)
-  responsavelTelefone String? @map("responsavel_telefone") @db.VarChar(11)
+  responsavelCpf      String?   @map("responsavel_cpf") @db.VarChar(11)
+  responsavelTelefone String?   @map("responsavel_telefone") @db.VarChar(11)
   /// CEP, somente dígitos.
-  cep                 String? @db.VarChar(8)
-  logradouro          String? @db.VarChar(255)
-  numero              String? @db.VarChar(20)
-  complemento         String? @db.VarChar(100)
-  bairro              String? @db.VarChar(100)
-  cidade              String? @db.VarChar(100)
-  uf                  String? @db.VarChar(2)
-  site                String? @db.VarChar(255)
+  cep                 String?   @db.VarChar(8)
+  logradouro          String?   @db.VarChar(255)
+  numero              String?   @db.VarChar(20)
+  complemento         String?   @db.VarChar(100)
+  bairro              String?   @db.VarChar(100)
+  cidade              String?   @db.VarChar(100)
+  uf                  String?   @db.VarChar(2)
+  site                String?   @db.VarChar(255)
   observacoes         String?
   /// Id do Arquivo (common/storage) com o logo. Sem FK: módulos não acessam tabelas um do outro.
-  logoArquivoId String?   @map("logo_arquivo_id") @db.Uuid
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
+  logoArquivoId       String?   @map("logo_arquivo_id") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   unidades              Unidade[]
   usuarios              Usuario[]
@@ -140,21 +140,21 @@ model Usuario {
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  empresa           Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict)
-  perfil            Perfil?                @relation(fields: [perfilId], references: [id], onDelete: Restrict)
-  sessoes           Sessao[]
-  redefinicoes      RedefinicaoSenha[]
-  caixas            Caixa[]
-  conversasWhatsapp ConversaWhatsapp[]
-  mensagensWhatsapp MensagemWhatsapp[]
-  conversasWhatsappTransferidas ConversaWhatsapp[] @relation("ConversaTransferidaDe")
-  tagsWhatsappAplicadas ConversaTag[]
-  canaisWhatsapp    CanalWhatsappUsuario[]
-  profissionais     UsuarioProfissional[]
-  baixasReceber     ContaReceberBaixa[]
-  receitasBaixadas  ContaReceber[] @relation("UsuarioBaixaReceita")
-  preferencias      PreferenciaUsuario?
-  conversasAssistente ConversaAssistente[]
+  empresa                       Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  perfil                        Perfil?                @relation(fields: [perfilId], references: [id], onDelete: Restrict)
+  sessoes                       Sessao[]
+  redefinicoes                  RedefinicaoSenha[]
+  caixas                        Caixa[]
+  conversasWhatsapp             ConversaWhatsapp[]
+  mensagensWhatsapp             MensagemWhatsapp[]
+  conversasWhatsappTransferidas ConversaWhatsapp[]     @relation("ConversaTransferidaDe")
+  tagsWhatsappAplicadas         ConversaTag[]
+  canaisWhatsapp                CanalWhatsappUsuario[]
+  profissionais                 UsuarioProfissional[]
+  baixasReceber                 ContaReceberBaixa[]
+  receitasBaixadas              ContaReceber[]         @relation("UsuarioBaixaReceita")
+  preferencias                  PreferenciaUsuario?
+  conversasAssistente           ConversaAssistente[]
 
   @@index([empresaId])
   @@index([perfilId])
@@ -601,10 +601,10 @@ model Profissional {
   onboarding              ProfissionalOnboarding?
   classificacoes          ProfissionalClassificacao[]
 
-  baixasInsumos BaixaInsumo[]
-  receitas      ContaReceber[] @relation("ReceitaProfissional")
+  baixasInsumos       BaixaInsumo[]
+  receitas            ContaReceber[] @relation("ReceitaProfissional")
   contasReceberSacado ContaReceber[] @relation("SacadoProfissional")
-  bloqueiosSala SalaBloqueio[]
+  bloqueiosSala       SalaBloqueio[]
 
   @@index([especialidadeId])
   @@index([classificacao])
@@ -850,28 +850,28 @@ enum ProdutoTipo {
 
 /// Dono: compras-estoque. Produto ou serviço do catálogo da clínica.
 model Produto {
-  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  nome            String
-  tipo            ProdutoTipo
-  categoriaId     String?     @map("categoria_id") @db.Uuid
-  unidadeMedidaId String?     @map("unidade_medida_id") @db.Uuid
-  marca           String?
-  codigoBarras    String?     @map("codigo_barras")
-  sku             String?
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome             String
+  tipo             ProdutoTipo
+  categoriaId      String?     @map("categoria_id") @db.Uuid
+  unidadeMedidaId  String?     @map("unidade_medida_id") @db.Uuid
+  marca            String?
+  codigoBarras     String?     @map("codigo_barras")
+  sku              String?
   /// Código do item no fornecedor, útil na reposição. No legado: `produtos.codigo_fornecedor`.
-  codigoFornecedor String?    @map("codigo_fornecedor")
-  precoCusto      Decimal?    @map("preco_custo") @db.Decimal(12, 2)
-  precoVenda      Decimal     @default(0) @map("preco_venda") @db.Decimal(12, 2)
-  estoqueMinimo   Decimal     @default(0) @map("estoque_minimo") @db.Decimal(12, 3)
-  controlaEstoque Boolean     @default(true) @map("controla_estoque")
+  codigoFornecedor String?     @map("codigo_fornecedor")
+  precoCusto       Decimal?    @map("preco_custo") @db.Decimal(12, 2)
+  precoVenda       Decimal     @default(0) @map("preco_venda") @db.Decimal(12, 2)
+  estoqueMinimo    Decimal     @default(0) @map("estoque_minimo") @db.Decimal(12, 3)
+  controlaEstoque  Boolean     @default(true) @map("controla_estoque")
   /// Saldo atual. Só leitura em Produtos/Serviços: a tela Estoque (#20) é quem movimenta.
-  estoqueAtual    Decimal     @default(0) @map("estoque_atual") @db.Decimal(12, 3)
-  ncm             String?
-  descricao       String?
-  ativo           Boolean     @default(true)
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz(3)
+  estoqueAtual     Decimal     @default(0) @map("estoque_atual") @db.Decimal(12, 3)
+  ncm              String?
+  descricao        String?
+  ativo            Boolean     @default(true)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
   categoria     Categoria?     @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
   unidadeMedida UnidadeMedida? @relation(fields: [unidadeMedidaId], references: [id], onDelete: Restrict)
@@ -1442,8 +1442,8 @@ model FormaPagamento {
   deletedAt              DateTime?           @map("deleted_at") @db.Timestamptz(3)
 
   orcamentos              Orcamento[]
-  agendamentos            Agendamento[]           @relation("AgendamentoRecebimentoForma")
-  agendamentosConvenio    Agendamento[]           @relation("AgendamentoConvenio")
+  agendamentos            Agendamento[]            @relation("AgendamentoRecebimentoForma")
+  agendamentosConvenio    Agendamento[]            @relation("AgendamentoConvenio")
   vendas                  Venda[]
   contasPagar             ContaPagar[]
   baixasContaPagar        ContaPagarBaixa[]
@@ -1664,14 +1664,14 @@ model ConversaWhatsapp {
   createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  contato      ContatoWhatsapp    @relation(fields: [contatoId], references: [id], onDelete: Restrict)
-  canal        CanalWhatsapp      @relation(fields: [canalId], references: [id], onDelete: Restrict)
-  atendente    Usuario?           @relation(fields: [atendenteId], references: [id], onDelete: SetNull)
-  transferidaDe Usuario?          @relation("ConversaTransferidaDe", fields: [transferidaDeId], references: [id], onDelete: SetNull)
-  mensagens MensagemWhatsapp[]
-  tags      ConversaTag[]
-  decisoesIa DecisaoIaWhatsapp[]
-  negocios  Negocio[]
+  contato       ContatoWhatsapp     @relation(fields: [contatoId], references: [id], onDelete: Restrict)
+  canal         CanalWhatsapp       @relation(fields: [canalId], references: [id], onDelete: Restrict)
+  atendente     Usuario?            @relation(fields: [atendenteId], references: [id], onDelete: SetNull)
+  transferidaDe Usuario?            @relation("ConversaTransferidaDe", fields: [transferidaDeId], references: [id], onDelete: SetNull)
+  mensagens     MensagemWhatsapp[]
+  tags          ConversaTag[]
+  decisoesIa    DecisaoIaWhatsapp[]
+  negocios      Negocio[]
 
   @@index([canalId, status, ultimaMensagemEm])
   @@index([contatoId])
@@ -1737,35 +1737,35 @@ enum MensagemWhatsappTipo {
 
 /// Dono: comercial-atendimento. Mensagem de uma conversa. Conteúdo é dado pessoal: nunca logar.
 model MensagemWhatsapp {
-  id              String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  conversaId      String                  @map("conversa_id") @db.Uuid
-  direcao         MensagemWhatsappDirecao
-  autor           MensagemWhatsappAutor   @default(CLIENTE)
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversaId        String                  @map("conversa_id") @db.Uuid
+  direcao           MensagemWhatsappDirecao
+  autor             MensagemWhatsappAutor   @default(CLIENTE)
   /// Atendente que escreveu a mensagem (autor ATENDENTE).
-  autorUsuarioId  String?                 @map("autor_usuario_id") @db.Uuid
-  status          MensagemWhatsappStatus  @default(ENVIADA)
-  tipo            MensagemWhatsappTipo    @default(TEXTO)
+  autorUsuarioId    String?                 @map("autor_usuario_id") @db.Uuid
+  status            MensagemWhatsappStatus  @default(ENVIADA)
+  tipo              MensagemWhatsappTipo    @default(TEXTO)
   /// Texto, ou a legenda de mídia. Vazio quando a mensagem é só mídia.
-  conteudo        String
+  conteudo          String
   /// Duração de áudio e vídeo.
-  duracaoSegundos Int?                    @map("duracao_segundos")
+  duracaoSegundos   Int?                    @map("duracao_segundos")
   /// Mensagem respondida (balão de citação).
-  respondeAId     String?                 @map("responde_a_id") @db.Uuid
+  respondeAId       String?                 @map("responde_a_id") @db.Uuid
   /// Id da mensagem no provedor. Indexado e não único: o legado repete o id entre conversas
   /// do mesmo número.
-  idExterno       String?                 @map("id_externo")
+  idExterno         String?                 @map("id_externo")
   /// Arquivo da mídia em `arquivos` (uso `whatsapp-midia`), sem FK.
-  arquivoId       String?                 @map("arquivo_id") @db.Uuid
+  arquivoId         String?                 @map("arquivo_id") @db.Uuid
   /// A mensagem tinha mídia, mas o arquivo não veio na migração.
-  midiaIndisponivel Boolean               @default(false) @map("midia_indisponivel")
+  midiaIndisponivel Boolean                 @default(false) @map("midia_indisponivel")
   /// Última edição e histórico de edições (`[{ texto, editadaEm }]`, da mais antiga para a mais recente).
-  editadaEm       DateTime?               @map("editada_em") @db.Timestamptz(3)
-  edicoes         Json?
+  editadaEm         DateTime?               @map("editada_em") @db.Timestamptz(3)
+  edicoes           Json?
   /// Exclusão pelo remetente: `conteudo` passa a "[Mensagem apagada]" e o texto fica aqui.
-  apagadaEm       DateTime?               @map("apagada_em") @db.Timestamptz(3)
-  conteudoOriginal String?                @map("conteudo_original")
-  enviadaEm       DateTime                @map("enviada_em") @db.Timestamptz(3)
-  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  apagadaEm         DateTime?               @map("apagada_em") @db.Timestamptz(3)
+  conteudoOriginal  String?                 @map("conteudo_original")
+  enviadaEm         DateTime                @map("enviada_em") @db.Timestamptz(3)
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
 
   conversa             ConversaWhatsapp      @relation(fields: [conversaId], references: [id], onDelete: Cascade)
   autorUsuario         Usuario?              @relation(fields: [autorUsuarioId], references: [id], onDelete: SetNull)
@@ -1902,59 +1902,60 @@ enum AgendamentoConfirmacao {
 
 /// Dono: comercial-atendimento. Consulta/procedimento marcado na tela Agenda (`/agenda`).
 model Agendamento {
-  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                       String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Número exibido ao usuário ("Agendamento #1224").
-  numero            Int               @unique @default(autoincrement())
-  pacienteId        String            @map("paciente_id") @db.Uuid
-  profissionalId    String            @map("profissional_id") @db.Uuid
+  numero                   Int                    @unique @default(autoincrement())
+  pacienteId               String                 @map("paciente_id") @db.Uuid
+  profissionalId           String                 @map("profissional_id") @db.Uuid
   /// Sala ocupada no intervalo (issue #136). Obrigatória na API; nula só nos agendamentos antigos.
-  salaId            String?           @map("sala_id") @db.Uuid
-  tipoAgendamentoId String?           @map("tipo_agendamento_id") @db.Uuid
+  salaId                   String?                @map("sala_id") @db.Uuid
+  tipoAgendamentoId        String?                @map("tipo_agendamento_id") @db.Uuid
   /// Instante de início (UTC); o dia e a hora exibidos seguem o fuso da clínica.
-  inicio            DateTime          @db.Timestamptz(3)
-  duracaoMinutos    Int               @default(30) @map("duracao_minutos")
-  valor             Decimal?          @db.Decimal(12, 2)
+  inicio                   DateTime               @db.Timestamptz(3)
+  duracaoMinutos           Int                    @default(30) @map("duracao_minutos")
+  valor                    Decimal?               @db.Decimal(12, 2)
   /// Atendimento por convênio (checkbox "Convênio" do modal Novo Agendamento).
-  convenio          Boolean           @default(false)
-  observacoes       String?
-  status            AgendamentoStatus @default(AGENDADO)
+  convenio                 Boolean                @default(false)
+  observacoes              String?
+  status                   AgendamentoStatus      @default(AGENDADO)
   /// Estado da confirmação, independente do `status` (#287).
-  confirmacao       AgendamentoConfirmacao @default(PENDENTE)
-  confirmadoEm      DateTime?         @map("confirmado_em") @db.Timestamptz(3)
+  confirmacao              AgendamentoConfirmacao @default(PENDENTE)
+  confirmadoEm             DateTime?              @map("confirmado_em") @db.Timestamptz(3)
   /// Procedimento do agendamento (#287); só quando `TipoAgendamento.permiteProcedimento`.
-  produtoId         String?           @map("produto_id") @db.Uuid
+  produtoId                String?                @map("produto_id") @db.Uuid
   /// Qual convênio ou permuta (forma de pagamento tipo CONVENIO/PERMUTA), diferente da forma de
   /// recebimento (#287). Quando preenchido, `convenio` é verdadeiro.
-  convenioFormaPagamentoId String?    @map("convenio_forma_pagamento_id") @db.Uuid
+  convenioFormaPagamentoId String?                @map("convenio_forma_pagamento_id") @db.Uuid
   /// Agrupador da série "Agendamento recorrente" (#287); cada ocorrência é um agendamento próprio.
-  recorrenciaId     String?           @map("recorrencia_id") @db.Uuid
+  recorrenciaId            String?                @map("recorrencia_id") @db.Uuid
   /// Pacote do paciente que o atendimento consome; só quando `TipoAgendamento.permitePacote` (#287).
-  pacoteId          String?           @map("pacote_id") @db.Uuid
+  pacoteId                 String?                @map("pacote_id") @db.Uuid
   /// Forma e data do recebimento da consulta (aba Consultas Realizadas da tela Vendas/PDV). Nulos
   /// = "Sem cobrança"/pendente. Preenchidos pelo futuro fluxo "Receber" (aguardando a QA, #15).
-  formaPagamentoId  String?           @map("forma_pagamento_id") @db.Uuid
-  pagoEm            DateTime?         @map("pago_em") @db.Timestamptz(3)
+  formaPagamentoId         String?                @map("forma_pagamento_id") @db.Uuid
+  pagoEm                   DateTime?              @map("pago_em") @db.Timestamptz(3)
   /// Horários da tela Recepção (#147): chegada (Chegou/Aguardando), entrada no consultório
   /// ("Atender") e fim do atendimento. Base do tempo médio de espera e da duração (R §12).
-  chegadaEm         DateTime?         @map("chegada_em") @db.Timestamptz(3)
-  entradaEm         DateTime?         @map("entrada_em") @db.Timestamptz(3)
-  finalizadoEm      DateTime?         @map("finalizado_em") @db.Timestamptz(3)
-  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt         DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  chegadaEm                DateTime?              @map("chegada_em") @db.Timestamptz(3)
+  entradaEm                DateTime?              @map("entrada_em") @db.Timestamptz(3)
+  finalizadoEm             DateTime?              @map("finalizado_em") @db.Timestamptz(3)
+  createdAt                DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt                DateTime?              @map("deleted_at") @db.Timestamptz(3)
 
-  paciente          Paciente                 @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
-  profissional      Profissional             @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
-  tipoAgendamento   TipoAgendamento?         @relation(fields: [tipoAgendamentoId], references: [id], onDelete: Restrict)
-  sala              Sala?                    @relation(fields: [salaId], references: [id], onDelete: Restrict)
-  formaPagamento    FormaPagamento?          @relation("AgendamentoRecebimentoForma", fields: [formaPagamentoId], references: [id], onDelete: Restrict)
-  convenioFormaPagamento FormaPagamento?     @relation("AgendamentoConvenio", fields: [convenioFormaPagamentoId], references: [id], onDelete: Restrict)
-  produto           Produto?                 @relation(fields: [produtoId], references: [id], onDelete: Restrict)
-  pacote            Pacote?                  @relation(fields: [pacoteId], references: [id], onDelete: Restrict)
-  recebimentos      AgendamentoRecebimento[]
-  receitasProfissional ContaReceber[]
-  enviosConfirmacao EnvioConfirmacao[]
-  respostasConfirmacao RespostaConfirmacao[]
+  paciente               Paciente                 @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+  profissional           Profissional             @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
+  tipoAgendamento        TipoAgendamento?         @relation(fields: [tipoAgendamentoId], references: [id], onDelete: Restrict)
+  sala                   Sala?                    @relation(fields: [salaId], references: [id], onDelete: Restrict)
+  formaPagamento         FormaPagamento?          @relation("AgendamentoRecebimentoForma", fields: [formaPagamentoId], references: [id], onDelete: Restrict)
+  convenioFormaPagamento FormaPagamento?          @relation("AgendamentoConvenio", fields: [convenioFormaPagamentoId], references: [id], onDelete: Restrict)
+  produto                Produto?                 @relation(fields: [produtoId], references: [id], onDelete: Restrict)
+  pacote                 Pacote?                  @relation(fields: [pacoteId], references: [id], onDelete: Restrict)
+  pacoteUsos             PacoteUso[]
+  recebimentos           AgendamentoRecebimento[]
+  receitasProfissional   ContaReceber[]
+  enviosConfirmacao      EnvioConfirmacao[]
+  respostasConfirmacao   RespostaConfirmacao[]
 
   @@index([recorrenciaId])
   @@index([produtoId])
@@ -2043,10 +2044,10 @@ model Protocolo {
 
 /// Dono: gestao-profissionais. Item da composição de um protocolo (produto/serviço e quantidade).
 model ProtocoloItem {
-  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  protocoloId String @map("protocolo_id") @db.Uuid
-  produtoId   String @map("produto_id") @db.Uuid
-  quantidade  Int    @default(1)
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  protocoloId   String  @map("protocolo_id") @db.Uuid
+  produtoId     String  @map("produto_id") @db.Uuid
+  quantidade    Int     @default(1)
   /// Preço do item no protocolo (informativo: não compõe o total do protocolo).
   valorUnitario Decimal @default(0) @map("valor_unitario") @db.Decimal(12, 2)
   /// Ordem do item na composição (0 = primeiro).
@@ -2228,15 +2229,15 @@ model ContratoSala {
   updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime?                  @map("deleted_at") @db.Timestamptz(3)
 
-  sala         Sala                     @relation(fields: [salaId], references: [id])
-  profissional Profissional?            @relation(fields: [profissionalId], references: [id])
-  sku          SkuCoworking?            @relation(fields: [skuId], references: [id], onDelete: Restrict)
-  dias         ContratoSalaDia[]
-  horas        ContratoSalaHora[]
-  cobrancas    ContratoSalaCobranca[]
-  reajustes    ContratoSalaReajuste[]
+  sala          Sala                     @relation(fields: [salaId], references: [id])
+  profissional  Profissional?            @relation(fields: [profissionalId], references: [id])
+  sku           SkuCoworking?            @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  dias          ContratoSalaDia[]
+  horas         ContratoSalaHora[]
+  cobrancas     ContratoSalaCobranca[]
+  reajustes     ContratoSalaReajuste[]
   contasReceber ContaReceber[]
-  onboardings  ProfissionalOnboarding[]
+  onboardings   ProfissionalOnboarding[]
 
   @@index([salaId])
   @@index([skuId])
@@ -2652,7 +2653,8 @@ model PacoteItem {
   valorUnitario Decimal @map("valor_unitario") @db.Decimal(12, 2)
   posicao       Int     @default(0)
 
-  pacote Pacote @relation(fields: [pacoteId], references: [id], onDelete: Cascade)
+  pacote Pacote      @relation(fields: [pacoteId], references: [id], onDelete: Cascade)
+  usos   PacoteUso[]
 
   @@index([pacoteId])
   @@map("pacote_itens")
@@ -2665,13 +2667,22 @@ model PacoteUso {
   profissionalId String   @map("profissional_id") @db.Uuid
   quantidade     Int      @default(1)
   observacoes    String?
+  /// Quando a sessão foi usada. Separada do `createdAt` para preservar a data original do legado.
+  dataUso        DateTime @default(now()) @map("data_uso") @db.Timestamptz(3)
+  /// Agendamento de origem (#291). Nulo no uso lançado à mão.
+  agendamentoId  String?  @map("agendamento_id") @db.Uuid
+  pacoteItemId   String?  @map("pacote_item_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   pacote       Pacote       @relation(fields: [pacoteId], references: [id], onDelete: Cascade)
   profissional Profissional @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
+  agendamento  Agendamento? @relation(fields: [agendamentoId], references: [id], onDelete: SetNull)
+  pacoteItem   PacoteItem?  @relation(fields: [pacoteItemId], references: [id], onDelete: SetNull)
 
   @@index([pacoteId])
   @@index([profissionalId])
+  @@index([agendamentoId])
+  @@index([pacoteItemId])
   @@map("pacote_usos")
 }
 
@@ -2761,19 +2772,19 @@ model CentroCusto {
 }
 
 model PlanoConta {
-  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  codigo     String         @unique
+  id         String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  codigo     String              @unique
   nome       String
   tipo       PlanoContaTipo
   /// Opcional: o legado tem contas sem natureza.
   natureza   PlanoContaNatureza?
   /// 1 para raiz; nível do pai + 1 nas demais.
-  nivel      Int            @default(1)
-  contaPaiId String?        @map("conta_pai_id") @db.Uuid
-  ativo      Boolean        @default(true)
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt  DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  nivel      Int                 @default(1)
+  contaPaiId String?             @map("conta_pai_id") @db.Uuid
+  ativo      Boolean             @default(true)
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt  DateTime?           @map("deleted_at") @db.Timestamptz(3)
 
   contaPai      PlanoConta?    @relation("PlanoContaHierarquia", fields: [contaPaiId], references: [id], onDelete: Restrict)
   filhas        PlanoConta[]   @relation("PlanoContaHierarquia")
@@ -2802,67 +2813,67 @@ enum ContaReceberStatus {
 /// Dono: financeiro. Conta a receber (tela Contas a Receber, `/receber`). Exclusão lógica:
 /// histórico financeiro.
 model ContaReceber {
-  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Número exibido na coluna "#".
-  numero           Int                @unique @default(autoincrement())
-  descricao        String
+  numero               Int                @unique @default(autoincrement())
+  descricao            String
   /// Opcional: o modal permite cadastrar sem cliente ("Buscar cliente (nome, telefone)...").
-  pacienteId       String?            @map("paciente_id") @db.Uuid
-  valor            Decimal            @db.Decimal(12, 2)
-  dataVencimento   DateTime           @map("data_vencimento") @db.Date
-  formaPagamentoId String?            @map("forma_pagamento_id") @db.Uuid
-  planoContaId     String?            @map("plano_conta_id") @db.Uuid
+  pacienteId           String?            @map("paciente_id") @db.Uuid
+  valor                Decimal            @db.Decimal(12, 2)
+  dataVencimento       DateTime           @map("data_vencimento") @db.Date
+  formaPagamentoId     String?            @map("forma_pagamento_id") @db.Uuid
+  planoContaId         String?            @map("plano_conta_id") @db.Uuid
   /// Receita do profissional (tela Receita Profissionais, #55). Preenchido: a conta é do
   /// profissional e fica fora de Contas a Receber, Conciliação e saldos do Torres.
-  profissionalId   String?            @map("profissional_id") @db.Uuid
+  profissionalId       String?            @map("profissional_id") @db.Uuid
   /// Sacado profissional (locatário de contrato de sala, issue #165). Diferente de
   /// `profissionalId`: a conta continua sendo do Torres e aparece em Contas a Receber.
-  profissionalSacadoId String?        @map("profissional_sacado_id") @db.Uuid
+  profissionalSacadoId String?            @map("profissional_sacado_id") @db.Uuid
   /// Contrato de sala que originou a cobrança.
-  contratoSalaId   String?            @map("contrato_sala_id") @db.Uuid
+  contratoSalaId       String?            @map("contrato_sala_id") @db.Uuid
   /// Agendamento que originou a receita do profissional (issue #313).
-  agendamentoId    String?            @map("agendamento_id") @db.Uuid
+  agendamentoId        String?            @map("agendamento_id") @db.Uuid
   /// Quando e por quê o recebimento foi estornado (status ESTORNADO, issue #313).
-  estornadoEm      DateTime?          @map("estornado_em") @db.Timestamptz(3)
-  motivoEstorno    String?            @map("motivo_estorno")
+  estornadoEm          DateTime?          @map("estornado_em") @db.Timestamptz(3)
+  motivoEstorno        String?            @map("motivo_estorno")
   /// Usuário que deu a baixa da receita do profissional (issue #313).
-  usuarioBaixaId   String?            @map("usuario_baixa_id") @db.Uuid
+  usuarioBaixaId       String?            @map("usuario_baixa_id") @db.Uuid
   /// Comprovante do recebimento (chave no armazenamento ou URL migrada do legado).
-  comprovanteUrl   String?            @map("comprovante_url")
+  comprovanteUrl       String?            @map("comprovante_url")
   /// Título original, quando esta conta nasceu de uma renegociação.
-  renegociadoDeId  String?            @map("renegociado_de_id") @db.Uuid
+  renegociadoDeId      String?            @map("renegociado_de_id") @db.Uuid
   /// Competência (`AAAA-MM`) para o relatório de provisão.
-  competencia      String?            @db.VarChar(7)
-  documento        String?
-  totalParcelas    Int                @default(1) @map("total_parcelas")
+  competencia          String?            @db.VarChar(7)
+  documento            String?
+  totalParcelas        Int                @default(1) @map("total_parcelas")
   /// Posição da parcela no parcelamento (3 em "3/12"). Nulo: título sem parcelamento informado.
-  numeroParcela    Int?               @map("numero_parcela")
+  numeroParcela        Int?               @map("numero_parcela")
   /// Liga as parcelas geradas juntas (renegociação). Títulos migrados do legado ficam sem grupo.
-  grupoParcelaId   String?            @map("grupo_parcela_id") @db.Uuid
+  grupoParcelaId       String?            @map("grupo_parcela_id") @db.Uuid
   /// Data de emissão do título (editável; difere do cadastro em lançamentos retroativos).
-  dataEmissao      DateTime           @default(dbgenerated("CURRENT_DATE")) @map("data_emissao") @db.Date
-  status           ContaReceberStatus @default(PENDENTE)
+  dataEmissao          DateTime           @default(dbgenerated("CURRENT_DATE")) @map("data_emissao") @db.Date
+  status               ContaReceberStatus @default(PENDENTE)
   /// Conta bancária e data do recebimento (status RECEBIDO), usadas pela Conciliação (#46).
-  contaBancariaId  String?            @map("conta_bancaria_id") @db.Uuid
-  dataRecebimento  DateTime?          @map("data_recebimento") @db.Date
-  observacoes      String?
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(3)
+  contaBancariaId      String?            @map("conta_bancaria_id") @db.Uuid
+  dataRecebimento      DateTime?          @map("data_recebimento") @db.Date
+  observacoes          String?
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?          @map("deleted_at") @db.Timestamptz(3)
 
-  paciente       Paciente?       @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
-  formaPagamento FormaPagamento? @relation(fields: [formaPagamentoId], references: [id], onDelete: Restrict)
-  planoConta     PlanoConta?     @relation(fields: [planoContaId], references: [id], onDelete: Restrict)
-  contaBancaria  ContaBancaria?  @relation(fields: [contaBancariaId], references: [id], onDelete: Restrict)
-  profissional   Profissional?   @relation("ReceitaProfissional", fields: [profissionalId], references: [id], onDelete: Restrict)
-  profissionalSacado Profissional? @relation("SacadoProfissional", fields: [profissionalSacadoId], references: [id], onDelete: Restrict)
-  contratoSala   ContratoSala?   @relation(fields: [contratoSalaId], references: [id], onDelete: Restrict)
-  agendamento    Agendamento?    @relation(fields: [agendamentoId], references: [id], onDelete: Restrict)
-  usuarioBaixa   Usuario?        @relation("UsuarioBaixaReceita", fields: [usuarioBaixaId], references: [id], onDelete: Restrict)
-  renegociadoDe  ContaReceber?   @relation("Renegociacao", fields: [renegociadoDeId], references: [id], onDelete: Restrict)
-  renegociacoes  ContaReceber[]  @relation("Renegociacao")
-  baixas         ContaReceberBaixa[]
-  cobrancas      CobrancaEnvio[]
+  paciente           Paciente?           @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+  formaPagamento     FormaPagamento?     @relation(fields: [formaPagamentoId], references: [id], onDelete: Restrict)
+  planoConta         PlanoConta?         @relation(fields: [planoContaId], references: [id], onDelete: Restrict)
+  contaBancaria      ContaBancaria?      @relation(fields: [contaBancariaId], references: [id], onDelete: Restrict)
+  profissional       Profissional?       @relation("ReceitaProfissional", fields: [profissionalId], references: [id], onDelete: Restrict)
+  profissionalSacado Profissional?       @relation("SacadoProfissional", fields: [profissionalSacadoId], references: [id], onDelete: Restrict)
+  contratoSala       ContratoSala?       @relation(fields: [contratoSalaId], references: [id], onDelete: Restrict)
+  agendamento        Agendamento?        @relation(fields: [agendamentoId], references: [id], onDelete: Restrict)
+  usuarioBaixa       Usuario?            @relation("UsuarioBaixaReceita", fields: [usuarioBaixaId], references: [id], onDelete: Restrict)
+  renegociadoDe      ContaReceber?       @relation("Renegociacao", fields: [renegociadoDeId], references: [id], onDelete: Restrict)
+  renegociacoes      ContaReceber[]      @relation("Renegociacao")
+  baixas             ContaReceberBaixa[]
+  cobrancas          CobrancaEnvio[]
 
   @@index([pacienteId])
   @@index([formaPagamentoId])
@@ -2926,21 +2937,21 @@ enum ContaBancariaTipo {
 /// (#46) e usada nas baixas de Contas a Pagar e nos recebimentos de Contas a Receber. Exclusão
 /// lógica: histórico financeiro.
 model ContaBancaria {
-  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  nome             String
-  tipo             ContaBancariaTipo @default(CORRENTE)
-  banco            String?
-  agencia          String?
-  conta            String?
-  saldoInicial     Decimal           @default(0) @map("saldo_inicial") @db.Decimal(14, 2)
+  id                     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome                   String
+  tipo                   ContaBancariaTipo @default(CORRENTE)
+  banco                  String?
+  agencia                String?
+  conta                  String?
+  saldoInicial           Decimal           @default(0) @map("saldo_inicial") @db.Decimal(14, 2)
   /// Pagamentos e recebimentos a partir desta data somam no saldo. Nula: todos.
-  dataSaldoInicial DateTime?         @map("data_saldo_inicial") @db.Date
+  dataSaldoInicial       DateTime?         @map("data_saldo_inicial") @db.Date
   /// Saldo inicial conferido (issue #310): trava o saldo inicial e a data para edição.
-  saldoInicialConfirmado Boolean     @default(false) @map("saldo_inicial_confirmado")
-  ativo            Boolean           @default(true)
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt        DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  saldoInicialConfirmado Boolean           @default(false) @map("saldo_inicial_confirmado")
+  ativo                  Boolean           @default(true)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt              DateTime?         @map("deleted_at") @db.Timestamptz(3)
 
   baixas        ContaPagarBaixa[]
   contasReceber ContaReceber[]
@@ -3518,12 +3529,12 @@ model Negocio {
   updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt              DateTime?           @map("deleted_at") @db.Timestamptz(3)
 
-  pipeline      Pipeline           @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
-  estagio       EstagioPipeline    @relation(fields: [estagioId], references: [id], onDelete: Restrict)
-  origemCliente OrigemCliente?     @relation(fields: [origemClienteId], references: [id], onDelete: Restrict)
-  motivoPerda   MotivoPerda?       @relation(fields: [motivoPerdaId], references: [id], onDelete: Restrict)
-  atividades    AtividadeNegocio[]
-  conversaWhatsapp ConversaWhatsapp? @relation(fields: [conversaWhatsappId], references: [id], onDelete: SetNull)
+  pipeline         Pipeline           @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
+  estagio          EstagioPipeline    @relation(fields: [estagioId], references: [id], onDelete: Restrict)
+  origemCliente    OrigemCliente?     @relation(fields: [origemClienteId], references: [id], onDelete: Restrict)
+  motivoPerda      MotivoPerda?       @relation(fields: [motivoPerdaId], references: [id], onDelete: Restrict)
+  atividades       AtividadeNegocio[]
+  conversaWhatsapp ConversaWhatsapp?  @relation(fields: [conversaWhatsappId], references: [id], onDelete: SetNull)
 
   @@index([conversaWhatsappId])
   @@index([pipelineId, status])
@@ -4391,29 +4402,29 @@ enum VeiculoUso {
 /// Dados do Veículo, Valores e Impostos e Financiamento/Leasing. Tabela própria, independente de
 /// `Bem` (tela Patrimônio, #62). Exclusão lógica.
 model Veiculo {
-  id                      String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                      String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   descricao               String
-  tipo                    VeiculoTipo  @default(CARRO)
+  tipo                    VeiculoTipo @default(CARRO)
   placa                   String?
   renavam                 String?
   chassi                  String?
   ano                     Int?
   cor                     String?
-  uso                     VeiculoUso   @default(CLINICA)
-  valorCompra             Decimal?     @map("valor_compra") @db.Decimal(12, 2)
-  dataCompra              DateTime?    @map("data_compra") @db.Date
-  ipvaAnual               Decimal?     @map("ipva_anual") @db.Decimal(12, 2)
-  licenciamento           Decimal?     @db.Decimal(12, 2)
-  seguroAnual             Decimal?     @map("seguro_anual") @db.Decimal(12, 2)
-  vencimentoSeguro        DateTime?    @map("vencimento_seguro") @db.Date
+  uso                     VeiculoUso  @default(CLINICA)
+  valorCompra             Decimal?    @map("valor_compra") @db.Decimal(12, 2)
+  dataCompra              DateTime?   @map("data_compra") @db.Date
+  ipvaAnual               Decimal?    @map("ipva_anual") @db.Decimal(12, 2)
+  licenciamento           Decimal?    @db.Decimal(12, 2)
+  seguroAnual             Decimal?    @map("seguro_anual") @db.Decimal(12, 2)
+  vencimentoSeguro        DateTime?   @map("vencimento_seguro") @db.Date
   banco                   String?
-  financiamentoParcela    Decimal?     @map("financiamento_parcela") @db.Decimal(12, 2)
-  saldoDevedor            Decimal?     @map("saldo_devedor") @db.Decimal(12, 2)
-  vencimentoFinanciamento DateTime?    @map("vencimento_financiamento") @db.Date
+  financiamentoParcela    Decimal?    @map("financiamento_parcela") @db.Decimal(12, 2)
+  saldoDevedor            Decimal?    @map("saldo_devedor") @db.Decimal(12, 2)
+  vencimentoFinanciamento DateTime?   @map("vencimento_financiamento") @db.Date
   observacoes             String?
-  createdAt               DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt               DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt               DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  createdAt               DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt               DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
   @@index([descricao])
   @@map("veiculos")

@@ -13,6 +13,7 @@ const ID_PACIENTE = '00000000-0000-4000-8000-0000000000b1';
 const ID_PROFISSIONAL = '00000000-0000-4000-8000-0000000000c1';
 const ID_PRODUTO = '00000000-0000-4000-8000-0000000000a1';
 const ID_USO = '00000000-0000-4000-8000-0000000000e1';
+const ID_AGENDAMENTO = '00000000-0000-4000-8000-0000000000a9';
 
 function pacote(parcial: Partial<Pacote> = {}): Pacote {
   return {
@@ -49,6 +50,14 @@ function pacote(parcial: Partial<Pacote> = {}): Pacote {
         quantidade: 1,
         observacoes: 'Primeira sessão',
         data: '2026-11-05T15:00:00.000Z',
+        agendamentoId: ID_AGENDAMENTO,
+        agendamento: {
+          id: ID_AGENDAMENTO,
+          numero: 352,
+          inicio: '2026-11-04T16:00:00.000Z',
+          profissional: 'Dra. Ana Teste',
+        },
+        pacoteItemId: null,
       },
     ],
     ...parcial,
@@ -103,6 +112,17 @@ function apiPacotes(aoEscrever?: (metodo: string, caminho: string, corpo: unknow
         init?.method ? escrever(`${API}/${ID_1}`)(init) : json(pacote()),
       [`${API}/${ID_1}/usos`]: escrever(`${API}/${ID_1}/usos`),
       [`${API}/${ID_1}/usos/${ID_USO}`]: escrever(`${API}/${ID_1}/usos/${ID_USO}`),
+      [`${API}/${ID_1}/agendamentos`]: () =>
+        json([
+          {
+            id: ID_AGENDAMENTO,
+            numero: 353,
+            inicio: '2026-11-10T16:00:00.000Z',
+            profissionalId: ID_PROFISSIONAL,
+            profissional: 'Dra. Ana Teste',
+            status: 'CONFIRMADO',
+          },
+        ]),
       [`${API}/catalogo`]: () =>
         pagina([{ id: ID_PRODUTO, nome: 'Drenagem', categoria: null, valor: 100 }]),
       '/api/lookups/pacientes': () => LOOKUP(ID_PACIENTE, 'Cliente Teste'),
@@ -355,10 +375,47 @@ describe('Pacotes (/pacotes)', () => {
       ).not.toBeInTheDocument(),
     );
     expect(corpos).toEqual([
-      { profissionalId: ID_PROFISSIONAL, quantidade: 1, observacoes: 'Tudo certo' },
+      {
+        profissionalId: ID_PROFISSIONAL,
+        quantidade: 1,
+        observacoes: 'Tudo certo',
+        agendamentoId: null,
+        pacoteItemId: null,
+        dataUso: null,
+      },
     ]);
     // O detalhe passa a mostrar o saldo devolvido pela API.
     expect(await screen.findByText('Saldo: 8 sessão(ões)')).toBeVisible();
+  });
+
+  it('Usar Sessão: liga a sessão a um agendamento do cliente', async () => {
+    const corpos: unknown[] = [];
+    const { user } = renderTela(
+      apiPacotes((m, c, corpo) => m === 'POST' && c.endsWith('/usos') && corpos.push(corpo)),
+    );
+    await user.click(await screen.findByText('Cliente Teste'));
+    const detalhe = await screen.findByRole('dialog', { name: 'Pacote 10 sessões' });
+    await user.click(within(detalhe).getByRole('button', { name: 'Usar Sessão' }));
+    const uso = await screen.findByRole('dialog', { name: 'Registrar Uso de Sessão' });
+
+    await user.click(within(uso).getByRole('combobox', { name: 'Profissional' }));
+    await user.click(await screen.findByRole('option', { name: /Dra. Ana Teste/ }));
+    await user.click(within(uso).getByRole('combobox', { name: 'Agendamento de origem' }));
+    await user.click(await screen.findByRole('option', { name: /#353/ }));
+    await user.click(within(uso).getByRole('button', { name: 'Confirmar Uso' }));
+
+    await waitFor(() => expect(corpos).toHaveLength(1));
+    expect(corpos[0]).toMatchObject({
+      profissionalId: ID_PROFISSIONAL,
+      agendamentoId: ID_AGENDAMENTO,
+    });
+  });
+
+  it('o histórico mostra o agendamento de origem do uso', async () => {
+    const { user } = renderTela();
+    await user.click(await screen.findByText('Cliente Teste'));
+    const detalhe = await screen.findByRole('dialog', { name: 'Pacote 10 sessões' });
+    expect(await within(detalhe).findByText(/Agendamento #352/)).toBeVisible();
   });
 
   it('remove um uso do histórico depois de confirmar', async () => {

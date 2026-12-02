@@ -138,6 +138,21 @@ export const registrarUsoPacoteSchema = z.strictObject({
     })
     .default(1),
   observacoes: textoOpcional('As observações'),
+  /** Agendamento de origem da sessão (opcional; precisa ser do paciente do pacote). */
+  agendamentoId: z
+    .union([z.uuid({ error: 'Agendamento inválido' }), z.literal(''), z.null()])
+    .optional()
+    .transform((valor) => valor || null),
+  /** Item do pacote abatido (opcional; sem ele a sessão abate só o total). */
+  pacoteItemId: z
+    .uuid({ error: 'Item inválido' })
+    .nullish()
+    .transform((valor) => valor ?? null),
+  /** Data e hora em que a sessão foi usada. Sem ela, vale o momento do registro. */
+  dataUso: z.iso
+    .datetime({ offset: true, error: 'Data do uso inválida' })
+    .nullish()
+    .transform((valor) => valor ?? null),
 });
 export type RegistrarUsoPacoteInput = z.output<typeof registrarUsoPacoteSchema>;
 export type RegistrarUsoPacoteFormulario = z.input<typeof registrarUsoPacoteSchema>;
@@ -192,14 +207,27 @@ export const pacoteItemSchema = z.object({
 });
 export type PacoteItem = z.infer<typeof pacoteItemSchema>;
 
+/** Agendamento que originou o uso da sessão. */
+export const pacoteUsoAgendamentoSchema = z.object({
+  id: z.uuid(),
+  numero: z.number().int(),
+  inicio: z.iso.datetime(),
+  profissional: z.string(),
+});
+export type PacoteUsoAgendamento = z.infer<typeof pacoteUsoAgendamentoSchema>;
+
 export const pacoteUsoSchema = z.object({
   id: z.uuid(),
   profissionalId: z.uuid(),
   profissional: z.string(),
   quantidade: z.number().int(),
   observacoes: z.string().nullable(),
-  /** Data e hora do registro. */
+  /** Data e hora em que a sessão foi usada (preserva a data original da migração). */
   data: z.iso.datetime(),
+  agendamentoId: z.uuid().nullable(),
+  /** Agendamento de origem; null quando o uso foi lançado à mão, sem agendamento. */
+  agendamento: pacoteUsoAgendamentoSchema.nullable(),
+  pacoteItemId: z.uuid().nullable(),
 });
 export type PacoteUso = z.infer<typeof pacoteUsoSchema>;
 
@@ -250,3 +278,14 @@ export type CatalogoPacoteItem = z.infer<typeof catalogoPacoteItemSchema>;
 
 export const catalogoPacotePageSchema = paginatedResponseSchema(catalogoPacoteItemSchema);
 export type CatalogoPacotePage = z.infer<typeof catalogoPacotePageSchema>;
+
+/** `GET /api/comercial-atendimento/pacotes/:id/agendamentos`: agendamentos do paciente para o modal de uso. */
+export const pacoteAgendamentoOpcaoSchema = z.object({
+  id: z.uuid(),
+  numero: z.number().int(),
+  inicio: z.iso.datetime(),
+  profissionalId: z.uuid(),
+  profissional: z.string(),
+  status: z.string(),
+});
+export type PacoteAgendamentoOpcao = z.infer<typeof pacoteAgendamentoOpcaoSchema>;

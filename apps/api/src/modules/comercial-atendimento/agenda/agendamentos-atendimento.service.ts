@@ -21,6 +21,7 @@ import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { intervaloDoPeriodo } from '../../../common/relatorios/periodo';
 import { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
+import { PacotesService } from '../pacotes/pacotes.service';
 import { horariosDaTransicao } from '../recepcao/recepcao-horarios';
 
 const INCLUDE = {
@@ -101,6 +102,7 @@ export class AgendamentosAtendimentoService {
     private readonly audit: AuditService,
     private readonly formasPagamento: FormasPagamentoService,
     private readonly escopo: EscopoDadosService,
+    private readonly pacotes: PacotesService,
   ) {}
 
   /** Card "Registrar Recebimento": valor da consulta, já recebido, saldo e formas aceitas. */
@@ -293,7 +295,23 @@ export class AgendamentosAtendimentoService {
       before: estadoAuditado(antes),
       after: estadoAuditado(depois),
     });
+    await this.ajustarPacote(antes.status, depois);
     return toAtendimentoMedicoItem(depois);
+  }
+
+  /**
+   * Agendamento ligado a pacote: ao virar `ATENDIDO` baixa uma sessão; ao sair de `ATENDIDO`
+   * devolve. Sem saldo no pacote, o atendimento segue sem baixa.
+   */
+  private async ajustarPacote(
+    anterior: AgendamentoStatus,
+    depois: AgendamentoCompleto,
+  ): Promise<void> {
+    if (depois.status === 'ATENDIDO' && anterior !== 'ATENDIDO') {
+      if (depois.pacoteId) await this.pacotes.baixarPorAgendamento(depois);
+    } else if (anterior === 'ATENDIDO' && depois.status !== 'ATENDIDO') {
+      await this.pacotes.estornarPorAgendamento(depois.id);
+    }
   }
 
   /** 404 se não existe; 403 se é de um profissional fora do escopo do usuário (issue #153). */
