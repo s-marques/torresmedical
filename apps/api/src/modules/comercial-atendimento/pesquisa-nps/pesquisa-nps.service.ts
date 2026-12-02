@@ -38,8 +38,8 @@ const NOTAS_DA_CLASSIFICACAO = {
 export function toPesquisaNps(p: PesquisaLinha): PesquisaNps {
   return {
     id: p.id,
-    paciente: p.paciente.nome,
-    profissional: p.profissional.nome,
+    paciente: p.paciente?.nome ?? null,
+    profissional: p.profissional?.nome ?? null,
     status: p.status,
     nota: p.nota,
     classificacao: p.nota === null ? null : classificarNota(p.nota),

@@ -158,6 +158,23 @@ describe('Pesquisa NPS (/pesquisa-satisfacao)', () => {
     );
   });
 
+  it('Respostas: histórico do legado sem paciente ou profissional mostra traço', async () => {
+    const historica: PesquisaNps = {
+      ...PESQUISAS[0]!,
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      paciente: null,
+      profissional: null,
+      comentario: 'Histórico migrado',
+    };
+    const { user } = renderTela({ pesquisas: [historica] });
+    await user.click(await screen.findByRole('tab', { name: 'Respostas' }));
+    const linha = (await screen.findByText('Histórico migrado')).closest('tr')!;
+    const celulas = within(linha).getAllByRole('cell');
+    expect(celulas[1]).toHaveTextContent('-');
+    expect(celulas[2]).toHaveTextContent('-');
+    expect(linha).toHaveTextContent('Promotor');
+  });
+
   it('Respostas vazias mostram a mensagem do legado', async () => {
     const { user } = renderTela({ pesquisas: [] });
     await user.click(await screen.findByRole('tab', { name: 'Respostas' }));

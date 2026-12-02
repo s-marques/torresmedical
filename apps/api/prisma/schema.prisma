@@ -3872,10 +3872,16 @@ enum PesquisaNpsStatus {
 /// com uma nota de 0 a 10. Uma por atendimento (garante que o envio não se repete).
 model PesquisaNps {
   id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Atendimento (consultorio-assistencial) que originou a pesquisa, sem FK.
-  atendimentoId      String            @unique @map("atendimento_id") @db.Uuid
-  pacienteId         String            @map("paciente_id") @db.Uuid
-  profissionalId     String            @map("profissional_id") @db.Uuid
+  /// Atendimento (consultorio-assistencial) que originou a pesquisa, sem FK. Vazio só no histórico
+  /// migrado do legado, em que o agendamento não virou atendimento (ver `agendamentoId`).
+  atendimentoId      String?           @unique @map("atendimento_id") @db.Uuid
+  /// Agendamento de origem (comercial-atendimento), sem FK: a ligação do legado, que não tinha
+  /// atendimento. Não é único (o legado tem agendamento com mais de uma pesquisa).
+  agendamentoId      String?           @map("agendamento_id") @db.Uuid
+  /// Vazio só no histórico migrado do legado (pesquisa sem cliente).
+  pacienteId         String?           @map("paciente_id") @db.Uuid
+  /// Vazio só no histórico migrado do legado (pesquisa sem profissional).
+  profissionalId     String?           @map("profissional_id") @db.Uuid
   status             PesquisaNpsStatus
   /// Motivo da falha (sem dados pessoais), ex.: SEM_CANAL, SEM_CELULAR.
   erro               String?
@@ -3888,12 +3894,13 @@ model PesquisaNps {
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  paciente         Paciente          @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
-  profissional     Profissional      @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
+  paciente         Paciente?         @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+  profissional     Profissional?     @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
   mensagemWhatsapp MensagemWhatsapp? @relation(fields: [mensagemWhatsappId], references: [id], onDelete: SetNull)
 
   @@index([enviadaEm])
   @@index([pacienteId, status])
+  @@index([agendamentoId])
   @@map("pesquisas_nps")
 }
 
