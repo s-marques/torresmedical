@@ -442,6 +442,153 @@ describe('Pacotes (e2e)', () => {
       await http().post(`${BASE}/${INEXISTENTE}/usos`).send({ profissionalId }).expect(404);
     });
 
+    describe('ligado ao agendamento (#291)', () => {
+      const agendar = (extra: Record<string, unknown> = {}) =>
+        prisma.agendamento.create({
+          data: {
+            pacienteId,
+            profissionalId,
+            inicio: new Date('2026-07-20T16:00:00.000Z'),
+            status: 'ATENDIDO',
+            ...extra,
+          },
+        });
+
+      it('201: guarda agendamento, item e a data original do uso, e mostra a origem', async () => {
+        const agendamento = await agendar();
+        const itemId = (await prisma.pacoteItem.findFirstOrThrow({ where: { pacoteId: id } })).id;
+        const res = await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({
+            profissionalId,
+            agendamentoId: agendamento.id,
+            pacoteItemId: itemId,
+            dataUso: '2026-07-26T22:34:20.000Z',
+          })
+          .expect(201);
+        expect(pacoteSchema.parse(res.body).usos).toEqual([
+          expect.objectContaining({
+            agendamentoId: agendamento.id,
+            pacoteItemId: itemId,
+            data: '2026-07-26T22:34:20.000Z',
+            agendamento: {
+              id: agendamento.id,
+              numero: agendamento.numero,
+              inicio: '2026-07-20T16:00:00.000Z',
+              profissional: 'Dra. Ana Teste',
+            },
+          }),
+        ]);
+        const detalhe = await http().get(`${BASE}/${id}`).expect(200);
+        expect(detalhe.body.usos[0].agendamento.id).toBe(agendamento.id);
+      });
+
+      it('uso sem agendamento continua valendo, com origem nula e data = registro', async () => {
+        const res = await http().post(`${BASE}/${id}/usos`).send({ profissionalId }).expect(201);
+        expect(res.body.usos[0]).toMatchObject({ agendamentoId: null, agendamento: null });
+        expect(res.body.usos[0].pacoteItemId).toBeNull();
+      });
+
+      it('422: agendamento de outro paciente, de outro pacote ou item de outro pacote', async () => {
+        const outro = await prisma.paciente.create({ data: { nome: 'Outro Cliente' } });
+        const deOutro = await agendar({ pacienteId: outro.id });
+        const r1 = await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, agendamentoId: deOutro.id })
+          .expect(422);
+        expect(r1.body.message).toBe('O agendamento não é do paciente do pacote.');
+
+        const outroPacote = await criarNoBanco();
+        const ligado = await agendar({ pacoteId: outroPacote.id });
+        await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, agendamentoId: ligado.id })
+          .expect(422);
+
+        const itemAlheio = await prisma.pacoteItem.create({
+          data: {
+            pacoteId: outroPacote.id,
+            produtoId,
+            descricao: 'X',
+            quantidade: 1,
+            valorUnitario: 1,
+          },
+        });
+        await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, pacoteItemId: itemAlheio.id })
+          .expect(422);
+        await expectNoAudit(prisma, { entity: ENTITY, action: 'UPDATE' });
+      });
+
+      it('422 PACOTE_AGENDAMENTO_JA_BAIXADO na segunda baixa do mesmo agendamento', async () => {
+        const agendamento = await agendar();
+        const corpoUso = { profissionalId, agendamentoId: agendamento.id };
+        await http().post(`${BASE}/${id}/usos`).send(corpoUso).expect(201);
+        const res = await http().post(`${BASE}/${id}/usos`).send(corpoUso).expect(422);
+        expect(res.body.code).toBe('PACOTE_AGENDAMENTO_JA_BAIXADO');
+      });
+
+      it('404 agendamento inexistente e 400 id inválido', async () => {
+        await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, agendamentoId: INEXISTENTE })
+          .expect(404);
+        await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, agendamentoId: 'x' })
+          .expect(400);
+      });
+
+      it('remover o uso libera o agendamento para uma nova baixa', async () => {
+        const agendamento = await agendar();
+        const usado = await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, agendamentoId: agendamento.id })
+          .expect(201);
+        await http().delete(`${BASE}/${id}/usos/${usado.body.usos[0].id}`).expect(200);
+        await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, agendamentoId: agendamento.id })
+          .expect(201);
+      });
+
+      it('GET /:id/agendamentos lista os do paciente sem baixa, sem cancelados', async () => {
+        const livre = await agendar();
+        const baixado = await agendar({ inicio: new Date('2026-07-21T16:00:00.000Z') });
+        await agendar({ status: 'CANCELADO' });
+        const outro = await prisma.paciente.create({ data: { nome: 'Outro Cliente' } });
+        await agendar({ pacienteId: outro.id });
+        await http()
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, agendamentoId: baixado.id })
+          .expect(201);
+        const res = await http().get(`${BASE}/${id}/agendamentos`).expect(200);
+        expect(res.body).toEqual([
+          expect.objectContaining({ id: livre.id, profissional: 'Dra. Ana Teste' }),
+        ]);
+        await http().get(`${BASE}/${INEXISTENTE}/agendamentos`).expect(404);
+        const sem = await criarUsuarioTeste(app, {
+          permissoes: ['comercial-atendimento.pacotes.ver'],
+        });
+        await comUsuario(app, sem).get(`${BASE}/${id}/agendamentos`).expect(403);
+      });
+
+      it('403 para agendamento de profissional fora do escopo do usuário', async () => {
+        const outroProf = await prisma.profissional.create({ data: { nome: 'Dr. Fora' } });
+        const fora = await agendar({ profissionalId: outroProf.id });
+        const restrito = await criarUsuarioTeste(app, {
+          permissoes: PERMISSOES,
+          escopoDados: 'PROFISSIONAIS_VINCULADOS',
+          profissionalIds: [profissionalId],
+        });
+        await comUsuario(app, restrito)
+          .post(`${BASE}/${id}/usos`)
+          .send({ profissionalId, agendamentoId: fora.id })
+          .expect(403);
+      });
+    });
+
     it('403 sem permissão de editar', async () => {
       const sem = await criarUsuarioTeste(app, {
         permissoes: ['comercial-atendimento.pacotes.ver'],

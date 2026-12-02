@@ -564,6 +564,72 @@ describe('Atendimento Médico (e2e)', () => {
       expect(evolucaoDepois.body.code).toBe('ATENDIMENTO_FINALIZADO');
     });
 
+    describe('pacote (#291)', () => {
+      async function pacoteDoAgendamento(sessoesUsadas = 0) {
+        const { paciente, confirmado, profissional } = await cenario();
+        const pacote = await prisma.pacote.create({
+          data: {
+            pacienteId: paciente.id,
+            nome: 'Pacote fictício',
+            valorTotal: 100,
+            sessoesTotal: 2,
+            sessoesUsadas,
+          },
+        });
+        await prisma.agendamento.update({
+          where: { id: confirmado.id },
+          data: { pacoteId: pacote.id },
+        });
+        await http().post(`${BASE}/${confirmado.id}/iniciar`).expect(201);
+        return { pacote, confirmado, profissional };
+      }
+
+      it('finalizar dá baixa de uma sessão ligada ao agendamento e audita o pacote', async () => {
+        const { pacote, confirmado, profissional } = await pacoteDoAgendamento();
+        await http().post(`${BASE}/${confirmado.id}/finalizar`).expect(201);
+
+        const depois = await prisma.pacote.findUniqueOrThrow({ where: { id: pacote.id } });
+        expect(depois.sessoesUsadas).toBe(1);
+        const usos = await prisma.pacoteUso.findMany({ where: { pacoteId: pacote.id } });
+        expect(usos).toEqual([
+          expect.objectContaining({
+            agendamentoId: confirmado.id,
+            profissionalId: profissional.id,
+            quantidade: 1,
+            pacoteItemId: null,
+          }),
+        ]);
+        await expectAudit(prisma, {
+          action: 'UPDATE',
+          entity: 'Pacote',
+          entityId: pacote.id,
+          before: { sessoesUsadas: 0 },
+          after: { sessoesUsadas: 1 },
+          userId: usuario.id,
+        });
+      });
+
+      it('sem saldo no pacote, o atendimento finaliza sem baixa', async () => {
+        const { pacote, confirmado } = await pacoteDoAgendamento(2);
+        await http().post(`${BASE}/${confirmado.id}/finalizar`).expect(201);
+        const agendamento = await prisma.agendamento.findUniqueOrThrow({
+          where: { id: confirmado.id },
+        });
+        expect(agendamento.status).toBe('ATENDIDO');
+        expect(await prisma.pacoteUso.count({ where: { pacoteId: pacote.id } })).toBe(0);
+        expect(
+          (await prisma.pacote.findUniqueOrThrow({ where: { id: pacote.id } })).sessoesUsadas,
+        ).toBe(2);
+      });
+
+      it('agendamento sem pacote não gera uso', async () => {
+        const { confirmado } = await cenario();
+        await http().post(`${BASE}/${confirmado.id}/iniciar`).expect(201);
+        await http().post(`${BASE}/${confirmado.id}/finalizar`).expect(201);
+        expect(await prisma.pacoteUso.count()).toBe(0);
+      });
+    });
+
     it('422 sem iniciar, 404 inexistente e 403 sem a permissão de editar', async () => {
       const { confirmado } = await cenario();
       const naoIniciado = await http().post(`${BASE}/${confirmado.id}/finalizar`).expect(422);

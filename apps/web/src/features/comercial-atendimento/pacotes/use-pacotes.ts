@@ -1,11 +1,13 @@
 import {
   catalogoPacotePageSchema,
+  pacoteAgendamentoOpcaoSchema,
   pacoteSchema,
   type Pacote,
   type PacoteInput,
   type RegistrarUsoPacoteInput,
 } from '@torres/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api/client';
 import { META_FORMULARIO } from '@/lib/api/query-client';
@@ -24,6 +26,7 @@ function useAposEscrita() {
   const queryClient = useQueryClient();
   return async (pacote: Pacote, sucesso: string) => {
     queryClient.setQueryData(['pacotes', pacote.id], pacote);
+    await queryClient.invalidateQueries({ queryKey: ['pacotes', pacote.id, 'agendamentos'] });
     await queryClient.invalidateQueries({ queryKey: ['data-grid', URL_PACOTES] });
     toast.success(sucesso);
   };
@@ -74,6 +77,18 @@ export function useRegistrarUso(id: string) {
     mutationFn: (dados: RegistrarUsoPacoteInput) => chamar(`/${id}/usos`, 'POST', dados),
     meta: META_FORMULARIO,
     onSuccess: (pacote) => aposEscrita(pacote, 'Uso de sessão registrado.'),
+  });
+}
+
+/** Agendamentos do paciente do pacote que ainda não deram baixa (campo do modal de uso). */
+export function useAgendamentosParaUso(id: string) {
+  return useQuery({
+    queryKey: ['pacotes', id, 'agendamentos'],
+    queryFn: ({ signal }) =>
+      apiFetch(`${URL_PACOTES}/${id}/agendamentos`, {
+        schema: z.array(pacoteAgendamentoOpcaoSchema),
+        signal,
+      }),
   });
 }
 

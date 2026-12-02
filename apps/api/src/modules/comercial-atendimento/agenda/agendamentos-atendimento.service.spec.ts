@@ -1,4 +1,5 @@
 import { escopoFalso } from '../../../../test/utils/escopo-falso';
+import type { PacotesService } from '../pacotes/pacotes.service';
 import type { TransactionHost } from '@nestjs-cls/transactional';
 import type { AuditService } from '../../../common/audit/audit.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
@@ -67,6 +68,10 @@ function setup(registro = AGENDAMENTO, recebidos: number[] = [], escopo?: string
     tx: { agendamento, agendamentoRecebimento },
   } as unknown as TransactionHost<PrismaAdapter>;
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const pacotes = {
+    baixarPorAgendamento: jest.fn().mockResolvedValue(true),
+    estornarPorAgendamento: jest.fn().mockResolvedValue(undefined),
+  };
   const formas = {
     paraRecebimentoSemCartao: jest.fn().mockResolvedValue(FORMAS),
     ehCartao: jest.fn().mockResolvedValue(false),
@@ -76,8 +81,9 @@ function setup(registro = AGENDAMENTO, recebidos: number[] = [], escopo?: string
     audit as unknown as AuditService,
     formas as unknown as FormasPagamentoService,
     escopoFalso(escopo),
+    pacotes as unknown as PacotesService,
   );
-  return { service, agendamento, agendamentoRecebimento, audit, formas };
+  return { service, agendamento, agendamentoRecebimento, audit, formas, pacotes };
 }
 
 const QUERY = {
@@ -175,6 +181,46 @@ describe('AgendamentosAtendimentoService', () => {
     await service.alterarStatus(ID, 'EM_ATENDIMENTO');
     expect(agendamento.update).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  describe('pacote (#291)', () => {
+    const DO_PACOTE = { ...AGENDAMENTO, pacoteId: ID_FORMA };
+
+    it('ao virar ATENDIDO, dá baixa no pacote do agendamento', async () => {
+      const { service, pacotes } = setup(DO_PACOTE);
+      await service.alterarStatus(ID, 'ATENDIDO');
+      expect(pacotes.baixarPorAgendamento).toHaveBeenCalledWith(
+        expect.objectContaining({ id: ID, pacoteId: ID_FORMA }),
+      );
+      expect(pacotes.estornarPorAgendamento).not.toHaveBeenCalled();
+    });
+
+    it('agendamento sem pacote não mexe em pacote', async () => {
+      const { service, pacotes } = setup();
+      await service.alterarStatus(ID, 'ATENDIDO');
+      expect(pacotes.baixarPorAgendamento).not.toHaveBeenCalled();
+    });
+
+    it('outros status não dão baixa', async () => {
+      const { service, pacotes } = setup(DO_PACOTE);
+      await service.alterarStatus(ID, 'EM_ATENDIMENTO');
+      expect(pacotes.baixarPorAgendamento).not.toHaveBeenCalled();
+      expect(pacotes.estornarPorAgendamento).not.toHaveBeenCalled();
+    });
+
+    it('ao sair de ATENDIDO, estorna a baixa', async () => {
+      const { service, pacotes } = setup({ ...DO_PACOTE, status: 'ATENDIDO' as never });
+      await service.alterarStatus(ID, 'EM_ATENDIMENTO');
+      expect(pacotes.estornarPorAgendamento).toHaveBeenCalledWith(ID);
+    });
+
+    it('sem saldo no pacote, o atendimento segue (baixa devolve false)', async () => {
+      const { service, pacotes } = setup(DO_PACOTE);
+      pacotes.baixarPorAgendamento.mockResolvedValue(false);
+      await expect(service.alterarStatus(ID, 'ATENDIDO')).resolves.toMatchObject({
+        status: 'ATENDIDO',
+      });
+    });
   });
 
   describe('pagamento', () => {

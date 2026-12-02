@@ -11,10 +11,13 @@ import {
   type Pacote,
   type PacoteExportColumn,
   type PacoteInput,
+  type PacoteAgendamentoOpcao,
   type PacoteItem,
   type RegistrarUsoPacoteInput,
 } from '@torres/shared';
 import type { Prisma } from '../../../generated/prisma/client';
+import { AuditService } from '../../../common/audit/audit.service';
+import { EscopoDadosService } from '../../../common/auth/escopo-dados.service';
 import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { ExportService, selectColumns } from '../../../common/export/export.service';
@@ -31,13 +34,19 @@ const INCLUDE = {
   profissional: { select: { nome: true } },
   itens: { orderBy: { posicao: 'asc' } },
   usos: {
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    include: { profissional: { select: { nome: true } } },
+    orderBy: [{ dataUso: 'desc' }, { id: 'desc' }],
+    include: {
+      profissional: { select: { nome: true } },
+      agendamento: {
+        select: { id: true, numero: true, inicio: true, profissional: { select: { nome: true } } },
+      },
+    },
   },
 } satisfies Prisma.PacoteInclude;
 type PacoteCompleto = Prisma.PacoteGetPayload<{ include: typeof INCLUDE }>;
 
 const NAO_EXCLUIDOS = { deletedAt: null } as const;
+const ENTITY_AUDITORIA = 'Pacote';
 
 /** Hoje (`AAAA-MM-DD`) no fuso da clínica, para decidir se o pacote está vencido. */
 export function hojeNaClinica(agora = new Date()): string {
@@ -97,7 +106,15 @@ export function toPacote(p: PacoteCompleto, hoje = hojeNaClinica()): Pacote {
       profissional: u.profissional.nome,
       quantidade: u.quantidade,
       observacoes: u.observacoes,
-      data: u.createdAt.toISOString(),
+      data: u.dataUso.toISOString(),
+      agendamentoId: u.agendamentoId,
+      agendamento: u.agendamento && {
+        id: u.agendamento.id,
+        numero: u.agendamento.numero,
+        inicio: u.agendamento.inicio.toISOString(),
+        profissional: u.agendamento.profissional.nome,
+      },
+      pacoteItemId: u.pacoteItemId,
     })),
   };
 }
@@ -122,6 +139,8 @@ export class PacotesService {
     private readonly pacientes: PacientesService,
     private readonly profissionais: ProfissionaisService,
     private readonly produtos: ProdutosService,
+    private readonly audit: AuditService,
+    private readonly escopo: EscopoDadosService,
   ) {}
 
   async list(query: ListPacotesQuery): Promise<Page<Pacote>> {
@@ -183,9 +202,102 @@ export class PacotesService {
     return toPacote(excluido);
   }
 
-  /** Modal "Registrar Uso de Sessão": baixa a quantidade do saldo do pacote. */
+  /**
+   * Modal "Registrar Uso de Sessão": baixa a quantidade do saldo do pacote. Com `agendamentoId`, o
+   * uso fica ligado ao agendamento de origem (do mesmo paciente, uma baixa por agendamento).
+   */
   async registrarUso(id: string, input: RegistrarUsoPacoteInput): Promise<Pacote> {
     const pacote = await this.buscar(id);
+    this.garantirUsavel(pacote, input.quantidade);
+    await this.profissionais.garantirExiste(input.profissionalId);
+    if (input.agendamentoId) await this.validarAgendamentoDoUso(pacote, input.agendamentoId);
+    if (input.pacoteItemId) this.validarItemDoUso(pacote, input.pacoteItemId);
+    return this.gravarUso(pacote, input);
+  }
+
+  /**
+   * Baixa automática ao atender (#291): agendamento ligado a pacote que vira `ATENDIDO` consome
+   * uma sessão. Idempotente (um uso por agendamento). Sem saldo, o atendimento segue sem baixa e
+   * o retorno `false` permite avisar. Grava o `audit_log` do pacote, pois roda dentro da
+   * requisição de outro recurso.
+   */
+  async baixarPorAgendamento(agendamento: {
+    id: string;
+    pacoteId: string | null;
+    profissionalId: string;
+    inicio: Date;
+  }): Promise<boolean> {
+    if (!agendamento.pacoteId) return false;
+    const jaBaixado = await this.txHost.tx.pacoteUso.findFirst({
+      where: { agendamentoId: agendamento.id },
+      select: { id: true },
+    });
+    if (jaBaixado) return true;
+    const pacote = await this.txHost.tx.pacote.findFirst({
+      where: { id: agendamento.pacoteId, ...NAO_EXCLUIDOS },
+      include: INCLUDE,
+    });
+    if (pacote?.status !== 'ATIVO' || pacote.sessoesUsadas >= pacote.sessoesTotal) return false;
+    const depois = await this.gravarUso(pacote, {
+      profissionalId: agendamento.profissionalId,
+      quantidade: 1,
+      observacoes: null,
+      agendamentoId: agendamento.id,
+      pacoteItemId: null,
+      dataUso: null,
+    });
+    await this.audit.record({
+      action: 'UPDATE',
+      entity: ENTITY_AUDITORIA,
+      entityId: pacote.id,
+      before: toPacote(pacote),
+      after: depois,
+    });
+    return true;
+  }
+
+  /** Desfaz a baixa automática quando o atendimento deixa de estar `ATENDIDO`. */
+  async estornarPorAgendamento(agendamentoId: string): Promise<void> {
+    const uso = await this.txHost.tx.pacoteUso.findFirst({ where: { agendamentoId } });
+    if (!uso) return;
+    const antes = await this.buscar(uso.pacoteId);
+    const depois = await this.removerUso(uso.pacoteId, uso.id);
+    await this.audit.record({
+      action: 'UPDATE',
+      entity: ENTITY_AUDITORIA,
+      entityId: uso.pacoteId,
+      before: toPacote(antes),
+      after: depois,
+    });
+  }
+
+  /** Agendamentos do paciente do pacote que ainda não deram baixa, para o modal de uso. */
+  async agendamentosParaUso(id: string): Promise<PacoteAgendamentoOpcao[]> {
+    const pacote = await this.buscar(id);
+    const agendamentos = await this.txHost.tx.agendamento.findMany({
+      where: {
+        pacienteId: pacote.pacienteId,
+        deletedAt: null,
+        status: { notIn: ['CANCELADO', 'REAGENDAR', 'FALTOU'] },
+        profissionalId: this.escopo.filtroProfissional(),
+        OR: [{ pacoteId: id }, { pacoteId: null }],
+        pacoteUsos: { none: {} },
+      },
+      orderBy: [{ inicio: 'desc' }, { numero: 'desc' }],
+      take: 50,
+      include: { profissional: { select: { nome: true } } },
+    });
+    return agendamentos.map((a) => ({
+      id: a.id,
+      numero: a.numero,
+      inicio: a.inicio.toISOString(),
+      profissionalId: a.profissionalId,
+      profissional: a.profissional.nome,
+      status: a.status,
+    }));
+  }
+
+  private garantirUsavel(pacote: PacoteCompleto, quantidade: number): void {
     if (pacote.status === 'CANCELADO') {
       throw new BusinessException(
         ErrorCode.BUSINESS_RULE,
@@ -193,24 +305,74 @@ export class PacotesService {
       );
     }
     const saldo = pacote.sessoesTotal - pacote.sessoesUsadas;
-    if (input.quantidade > saldo) {
+    if (quantidade > saldo) {
       throw new BusinessException(
         ErrorCode.BUSINESS_RULE,
         `O pacote tem apenas ${saldo} sessão(ões) de saldo.`,
       );
     }
-    await this.profissionais.garantirExiste(input.profissionalId);
+  }
 
+  /** Agendamento existe, é do paciente do pacote, não é de outro pacote e ainda não deu baixa. */
+  private async validarAgendamentoDoUso(
+    pacote: PacoteCompleto,
+    agendamentoId: string,
+  ): Promise<void> {
+    const agendamento = await this.txHost.tx.agendamento.findFirst({
+      where: { id: agendamentoId, deletedAt: null },
+      select: { pacienteId: true, pacoteId: true, profissionalId: true },
+    });
+    if (!agendamento) {
+      throw new BusinessException(ErrorCode.NOT_FOUND, 'Agendamento não encontrado', {
+        status: 404,
+      });
+    }
+    this.escopo.garantirProfissional(agendamento.profissionalId);
+    if (agendamento.pacienteId !== pacote.pacienteId) {
+      throw new BusinessException(
+        ErrorCode.BUSINESS_RULE,
+        'O agendamento não é do paciente do pacote.',
+      );
+    }
+    if (agendamento.pacoteId && agendamento.pacoteId !== pacote.id) {
+      throw new BusinessException(
+        ErrorCode.BUSINESS_RULE,
+        'O agendamento está ligado a outro pacote.',
+      );
+    }
+    const jaBaixado = await this.txHost.tx.pacoteUso.findFirst({
+      where: { agendamentoId },
+      select: { id: true },
+    });
+    if (jaBaixado) {
+      throw new BusinessException(
+        'PACOTE_AGENDAMENTO_JA_BAIXADO',
+        'Este agendamento já deu baixa em uma sessão de pacote.',
+      );
+    }
+  }
+
+  private validarItemDoUso(pacote: PacoteCompleto, pacoteItemId: string): void {
+    if (!pacote.itens.some((i) => i.id === pacoteItemId)) {
+      throw new BusinessException(ErrorCode.BUSINESS_RULE, 'O item não pertence ao pacote.');
+    }
+  }
+
+  /** Cria o uso e soma ao saldo usado. Sempre dentro da transação da requisição. */
+  private async gravarUso(pacote: PacoteCompleto, input: RegistrarUsoPacoteInput): Promise<Pacote> {
     await this.txHost.tx.pacoteUso.create({
       data: {
-        pacoteId: id,
+        pacoteId: pacote.id,
         profissionalId: input.profissionalId,
         quantidade: input.quantidade,
         observacoes: input.observacoes,
+        agendamentoId: input.agendamentoId,
+        pacoteItemId: input.pacoteItemId,
+        ...(input.dataUso && { dataUso: new Date(input.dataUso) }),
       },
     });
     const atualizado = await this.txHost.tx.pacote.update({
-      where: { id },
+      where: { id: pacote.id },
       data: { sessoesUsadas: { increment: input.quantidade } },
       include: INCLUDE,
     });

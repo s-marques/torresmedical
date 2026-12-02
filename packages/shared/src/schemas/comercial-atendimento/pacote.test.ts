@@ -80,10 +80,36 @@ describe('registrarUsoPacoteSchema', () => {
       profissionalId: ID,
       quantidade: 1,
       observacoes: null,
+      agendamentoId: null,
+      pacoteItemId: null,
+      dataUso: null,
     });
     expect(registrarUsoPacoteSchema.safeParse({ profissionalId: ID, quantidade: 0 }).success).toBe(
       false,
     );
+  });
+
+  it('aceita agendamento, item e data do uso; agendamento vazio vira null (#291)', () => {
+    expect(
+      registrarUsoPacoteSchema.parse({
+        profissionalId: ID,
+        agendamentoId: ID,
+        pacoteItemId: ID,
+        dataUso: '2026-07-26T22:34:20.000Z',
+      }),
+    ).toMatchObject({ agendamentoId: ID, pacoteItemId: ID, dataUso: '2026-07-26T22:34:20.000Z' });
+    expect(registrarUsoPacoteSchema.parse({ profissionalId: ID, agendamentoId: '' })).toMatchObject(
+      { agendamentoId: null },
+    );
+    for (const invalido of [
+      { agendamentoId: 'x' },
+      { pacoteItemId: 'x' },
+      { dataUso: '26/07/2026' },
+    ]) {
+      expect(registrarUsoPacoteSchema.safeParse({ profissionalId: ID, ...invalido }).success).toBe(
+        false,
+      );
+    }
   });
 });
 
