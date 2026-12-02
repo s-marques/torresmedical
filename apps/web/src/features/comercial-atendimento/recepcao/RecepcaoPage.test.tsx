@@ -24,6 +24,7 @@ function item(n: number, extra: Partial<RecepcaoItem> = {}): RecepcaoItem {
     chegadaEm: null,
     entradaEm: null,
     finalizadoEm: null,
+    origem: 'RECEPCAO',
     ...extra,
   };
 }
@@ -235,8 +236,21 @@ describe('Recepção (/recepcao)', () => {
     expect(await screen.findByText('Paciente Fictício 5')).toBeVisible();
   });
 
+  it('agendamento feito pela IA do WhatsApp aparece com o selo (#175)', async () => {
+    renderTela({ lista: () => [item(1), item(5, { origem: 'IA_WHATSAPP' })] });
+
+    await screen.findByText('Paciente Fictício 5');
+    const daIa = within(linha('Paciente Fictício 5'));
+    expect(daIa.getByText('IA/WhatsApp')).toBeVisible();
+    expect(daIa.getByTitle('Agendado pela IA de primeiro atendimento no WhatsApp')).toBeVisible();
+    expect(within(linha('Paciente Fictício 1')).queryByText('IA/WhatsApp')).toBeNull();
+  });
+
   it('em inglês, traduz a tela e o vocabulário dos status', async () => {
-    renderTela({ idioma: 'en' });
+    renderTela({
+      idioma: 'en',
+      lista: () => [item(1), { ...CHEGOU, origem: 'IA_WHATSAPP' }, EM_ATENDIMENTO],
+    });
 
     expect(await screen.findByRole('heading', { name: 'Reception' })).toBeVisible();
     expect(await screen.findByText('Waiting queue')).toBeVisible();
@@ -244,6 +258,7 @@ describe('Recepção (/recepcao)', () => {
       within(linha('Paciente Fictício 2')).getByText('Arrived', { selector: '[data-tom]' }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Arrived: Paciente Fictício 1' })).toBeVisible();
+    expect(within(linha('Paciente Fictício 2')).getByText('AI/WhatsApp')).toBeVisible();
   });
 
   it('em espanhol, traduz o título e a fila', async () => {

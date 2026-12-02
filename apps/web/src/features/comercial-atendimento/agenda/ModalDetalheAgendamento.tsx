@@ -14,6 +14,7 @@ import { formatarData } from '@/lib/formatar';
 import { cn } from '@/lib/utils';
 import { diaLocal, horaLocal } from './agenda-datas';
 import { COR_STATUS } from './agenda-status';
+import { SeloOrigemIa } from './SeloOrigemIa';
 
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -83,6 +84,7 @@ export function ModalDetalheAgendamento({
           <div>
             <p className="text-lg font-semibold">{a.pacienteNome}</p>
             <p className="text-muted-foreground text-sm uppercase">{a.profissionalNome}</p>
+            <SeloOrigemIa origem={a.origem} />
           </div>
         </div>
 

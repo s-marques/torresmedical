@@ -1213,6 +1213,10 @@
       "CONFIRMADO": "Confirmed",
       "REAGENDAR": "Reschedule",
       "CANCELADO": "Cancelled"
+    },
+    "origem": {
+      "iaWhatsapp": "AI/WhatsApp",
+      "dica": "Booked by the first-contact AI on WhatsApp"
     }
   },
   "alvarasLicencas": {
@@ -3075,5 +3079,8 @@
     "formaPagamentoPlaceholder": "Select (optional)",
     "chaveNf": "Invoice Key",
     "chaveNfPlaceholder": "44 digits (optional)"
+  },
+  "tiposAgendamento": {
+    "agendavelIa": "Bookable by the WhatsApp AI (offered to the patient)"
   }
 }
