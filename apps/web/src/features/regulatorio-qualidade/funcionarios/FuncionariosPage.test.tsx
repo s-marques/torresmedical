@@ -100,6 +100,24 @@ describe('Funcionários (/funcionarios)', () => {
     expect(within(linha).getByText('Ativo')).toBeVisible();
   });
 
+  it('coluna Data de Demissão começa oculta e pode ser mostrada pelo menu Colunas', async () => {
+    const fetchMock = apiFalsa({
+      rotas: {
+        [API_FUNCIONARIOS]: () =>
+          pagina([funcionario({ ativo: false, dataDemissao: '2026-06-30' })]),
+        [API_CARGOS]: () => pagina([cargo()]),
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    const linha = (await screen.findByText('Ana Teste')).closest('tr') as HTMLElement;
+    expect(within(linha).queryByText('30/06/2026')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Colunas' }));
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Data de Demissão' }));
+
+    expect(await within(linha).findByText('30/06/2026')).toBeVisible();
+  });
+
   it('troca para a aba Cargos e mostra a listagem de cargos', async () => {
     const { user } = renderTela();
     await screen.findByText('Ana Teste');

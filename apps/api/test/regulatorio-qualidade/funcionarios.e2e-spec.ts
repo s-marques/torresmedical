@@ -50,7 +50,7 @@ describe('Funcionários (e2e)', () => {
 
   function criarNoBanco(
     nome: string,
-    extra: { cargoId?: string; ativo?: boolean; deletedAt?: Date } = {},
+    extra: { cargoId?: string; ativo?: boolean; deletedAt?: Date; dataDemissao?: Date } = {},
   ) {
     return prisma.funcionario.create({ data: { nome, ...extra } });
   }
@@ -284,6 +284,7 @@ describe('Funcionários (e2e)', () => {
       await criarNoBanco('Beta', { cargoId: cargo.id });
       await criarNoBanco('Alfa');
       await criarNoBanco('Gama', { ativo: false });
+      await criarNoBanco('Demitido', { dataDemissao: new Date('2026-06-30') });
 
       const res = await binary(
         http().get(`${BASE}/export`).query({ format: 'xlsx', status: 'ativo', sort: 'nome:asc' }),
@@ -303,7 +304,8 @@ describe('Funcionários (e2e)', () => {
         'Data de Demissão',
         'Status',
       ]);
-      expect(rows.slice(1).map((r) => r[0])).toEqual(['Alfa', 'Beta']);
+      expect(rows.slice(1).map((r) => r[0])).toEqual(['Alfa', 'Beta', 'Demitido']);
+      expect(rows[3]?.[6]).toBe('2026-06-30');
       expect(rows[2]).toEqual(['Beta', 'Gerente', 'Diretoria', '', '', undefined, '', 'Ativo']);
       await expectAudit(prisma, {
         action: 'EXPORT',
