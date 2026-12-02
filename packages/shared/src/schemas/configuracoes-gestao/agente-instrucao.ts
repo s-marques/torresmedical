@@ -3,6 +3,8 @@ import { ativoStatusSchema, listQuerySchema } from '../common/list-query';
 import { erroObrigatorio, textoObrigatorio } from '../common/obrigatorio';
 import { paginatedResponseSchema } from '../common/pagination';
 import { normalizarTelefoneWhatsapp } from '../comercial-atendimento/conversa-whatsapp';
+import { traduzirValidacao } from '../../i18n/validacao';
+import { agenteCondicaoSchema } from './agente-regra-condicao';
 
 /**
  * Tela Instruções Agente (`/agentes-ia/instrucoes`): instruções (system prompt), instruções
@@ -150,6 +152,16 @@ export const agenteInstrucaoVersoesSchema = z.array(agenteInstrucaoVersaoSchema)
 export const AGENTE_EXTRA_TITULO_MAX = 150;
 export const AGENTE_TEXTO_MAX = 5000;
 
+/** Texto opcional: apara, e vazio ou ausente vira `null`. */
+function textoOpcional(max: number) {
+  return z
+    .string()
+    .trim()
+    .max(max, { error: () => traduzirValidacao('validacao.textoMax', { count: max }) })
+    .nullish()
+    .transform((valor) => (valor ? valor : null));
+}
+
 /** Modal "Nova Instrução Extra". Campos inferidos dos cards do inventário (a confirmar). */
 export const agenteInstrucaoExtraInputSchema = z.strictObject({
   titulo: textoObrigatorio('Título', { max: AGENTE_EXTRA_TITULO_MAX }),
@@ -273,36 +285,80 @@ export const AGENTE_REGRA_ACAO_ROTULO: Record<AgenteRegraAcao, string> = {
   ALERTAR: 'alertar',
 };
 
+/** Modo da regra (issue #297): em observação a regra só registra; ativa, aplica a ação. */
+export const AGENTE_REGRA_MODOS = ['ATIVO', 'OBSERVACAO'] as const;
+export const agenteRegraModoSchema = z.enum(AGENTE_REGRA_MODOS, {
+  error: () => traduzirValidacao('validacao.agenteRegra.modoInvalido'),
+});
+export type AgenteRegraModo = z.infer<typeof agenteRegraModoSchema>;
+export const AGENTE_REGRA_MODO_ROTULO: Record<AgenteRegraModo, string> = {
+  ATIVO: 'ativo',
+  OBSERVACAO: 'observação',
+};
+
 export const AGENTE_REGRA_NOME_MAX = 100;
+export const AGENTE_REGRA_ORDEM_MAX = 9999;
 export const AGENTE_REGRA_NOME_FORMATO =
   'Nome deve usar apenas letras minúsculas, números e sublinhado (ex.: uma_pergunta_por_vez)';
 export const AGENTE_REGRA_NOME_DUPLICADO = 'Já existe uma regra com este nome';
 
 /** Modais "Nova Regra" e "Editar Regra": colunas do grid do inventário (campos a confirmar). */
-export const agenteRegraInputSchema = z.strictObject({
-  nome: textoObrigatorio('Nome', { max: AGENTE_REGRA_NOME_MAX }).regex(/^[a-z0-9_]+$/, {
-    error: AGENTE_REGRA_NOME_FORMATO,
-  }),
-  descricao: textoObrigatorio('Descrição', { genero: 'f', max: AGENTE_TEXTO_MAX }),
-  tipo: agenteRegraTipoSchema,
-  gatilho: agenteRegraGatilhoSchema,
-  acao: agenteRegraAcaoSchema,
-  ativo: z.boolean({ error: 'Ativo inválido' }),
-});
+export const agenteRegraInputSchema = z
+  .strictObject({
+    nome: textoObrigatorio('Nome', { max: AGENTE_REGRA_NOME_MAX }).regex(/^[a-z0-9_]+$/, {
+      error: AGENTE_REGRA_NOME_FORMATO,
+    }),
+    descricao: textoObrigatorio('Descrição', { genero: 'f', max: AGENTE_TEXTO_MAX }),
+    tipo: agenteRegraTipoSchema,
+    gatilho: agenteRegraGatilhoSchema,
+    acao: agenteRegraAcaoSchema,
+    ativo: z.boolean({ error: 'Ativo inválido' }),
+    modo: agenteRegraModoSchema,
+    ordem: z
+      .number({ error: () => traduzirValidacao('validacao.agenteRegra.ordemInvalida') })
+      .int({ error: () => traduzirValidacao('validacao.agenteRegra.ordemInvalida') })
+      .min(0, { error: () => traduzirValidacao('validacao.agenteRegra.ordemInvalida') })
+      .max(AGENTE_REGRA_ORDEM_MAX, {
+        error: () => traduzirValidacao('validacao.agenteRegra.ordemInvalida'),
+      }),
+    condicao: agenteCondicaoSchema,
+    /** Texto enviado ao cliente no lugar da resposta (obrigatório para bloquear e substituir). */
+    mensagemCliente: textoOpcional(AGENTE_TEXTO_MAX),
+    /** Texto gravado no log quando a regra dispara. */
+    mensagemLog: textoOpcional(AGENTE_TEXTO_MAX),
+  })
+  .superRefine((regra, ctx) => {
+    if (regra.acao !== 'ALERTAR' && regra.mensagemCliente === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mensagemCliente'],
+        message: traduzirValidacao('validacao.agenteRegra.mensagemClienteObrigatoria'),
+      });
+    }
+  });
 export type AgenteRegraFormulario = z.input<typeof agenteRegraInputSchema>;
 export type CreateAgenteRegraInput = z.output<typeof agenteRegraInputSchema>;
 export type UpdateAgenteRegraInput = CreateAgenteRegraInput;
 export const createAgenteRegraSchema = agenteRegraInputSchema;
 export const updateAgenteRegraSchema = agenteRegraInputSchema;
 
-export const AGENTE_REGRA_SORT_FIELDS = ['nome', 'tipo', 'gatilho', 'acao', 'createdAt'] as const;
+export const AGENTE_REGRA_SORT_FIELDS = [
+  'nome',
+  'tipo',
+  'gatilho',
+  'acao',
+  'modo',
+  'ordem',
+  'createdAt',
+] as const;
 export const listAgenteRegraQuerySchema = listQuerySchema({
   sortFields: AGENTE_REGRA_SORT_FIELDS,
-  defaultSort: 'createdAt:asc',
+  defaultSort: 'ordem:asc',
   filters: {
     status: ativoStatusSchema.optional(),
     tipo: agenteRegraTipoSchema.optional(),
     acao: agenteRegraAcaoSchema.optional(),
+    modo: agenteRegraModoSchema.optional(),
   },
 });
 export type ListAgenteRegraQuery = z.infer<typeof listAgenteRegraQuerySchema>;
@@ -315,6 +371,11 @@ export const agenteRegraSchema = z.object({
   gatilho: agenteRegraGatilhoSchema,
   acao: agenteRegraAcaoSchema,
   ativo: z.boolean(),
+  modo: agenteRegraModoSchema,
+  ordem: z.number().int(),
+  condicao: agenteCondicaoSchema,
+  mensagemCliente: z.string().nullable(),
+  mensagemLog: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

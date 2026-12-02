@@ -4092,6 +4092,14 @@ enum AgenteRegraTipo {
   @@map("agente_regra_tipo")
 }
 
+/// Em observação a regra só registra; ativa, aplica a ação (issue #297).
+enum AgenteRegraModo {
+  ATIVO
+  OBSERVACAO
+
+  @@map("agente_regra_modo")
+}
+
 enum AgenteRegraAcao {
   BLOQUEAR
   SUBSTITUIR
@@ -4184,11 +4192,19 @@ model AgenteRegra {
   gatilho   String
   acao      AgenteRegraAcao
   ativo     Boolean         @default(true)
+  modo      AgenteRegraModo @default(OBSERVACAO)
+  ordem     Int             @default(0)
+  /// `{ operador: 'AND' | 'OR', regras: [{ campo, op, valor }] }`, no formato do legado (valida o Zod).
+  condicao  Json            @default("{\"regras\": [], \"operador\": \"AND\"}")
+  /// Texto enviado ao cliente no lugar da resposta (bloquear e substituir).
+  mensagemCliente String?   @map("mensagem_cliente")
+  mensagemLog     String?   @map("mensagem_log")
   createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime?       @map("deleted_at") @db.Timestamptz(3)
 
   @@index([nome])
+  @@index([ordem])
   @@map("agente_regras")
 }
 

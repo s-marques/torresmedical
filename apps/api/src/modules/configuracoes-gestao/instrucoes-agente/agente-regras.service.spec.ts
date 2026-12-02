@@ -1,16 +1,25 @@
+import type { CreateAgenteRegraInput } from '@torres/shared';
 import { txHostFalso } from '../../../../test/utils/tx-host-falso';
 import { AgenteAlertasDestinosService } from './agente-alertas-destinos.service';
 import { AgenteRegrasService } from './agente-regras.service';
 
 const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
-const REGRA = {
+const REGRA: CreateAgenteRegraInput = {
   nome: 'uma_pergunta_por_vez',
   descricao: 'Limita a uma pergunta.',
   tipo: 'POS_RESPOSTA',
   gatilho: 'qualquer',
   acao: 'BLOQUEAR',
   ativo: true,
-} as const;
+  modo: 'OBSERVACAO',
+  ordem: 0,
+  condicao: {
+    operador: 'AND',
+    regras: [{ campo: 'resposta_contem', op: 'contains', valor: '?' }],
+  },
+  mensagemCliente: 'Responda uma pergunta por vez.',
+  mensagemLog: null,
+};
 
 function regras(findFirst: unknown[] = [{ id: ID, ...REGRA }]) {
   const fake = txHostFalso('agenteRegra', [{ id: ID, ...REGRA }]);
@@ -30,6 +39,7 @@ describe('AgenteRegrasService', () => {
       status: 'ativo',
       tipo: 'PRE_TOOL',
       acao: 'ALERTAR',
+      modo: 'ATIVO',
     });
     const contem = { contains: 'valor', mode: 'insensitive' };
     expect(delegate.findMany).toHaveBeenCalledWith(
@@ -39,10 +49,22 @@ describe('AgenteRegrasService', () => {
           ativo: true,
           tipo: 'PRE_TOOL',
           acao: 'ALERTAR',
+          modo: 'ATIVO',
           OR: [{ nome: contem }, { descricao: contem }],
         },
       }),
     );
+  });
+
+  it('create e update: gravam modo, ordem, condição e mensagens', async () => {
+    const { service, delegate } = regras([null, { id: ID }, null]);
+    await service.create(REGRA);
+    expect(delegate.create).toHaveBeenCalledWith({ data: REGRA });
+    await service.update(ID, { ...REGRA, modo: 'ATIVO', ordem: 3 });
+    expect(delegate.update).toHaveBeenCalledWith({
+      where: { id: ID },
+      data: { ...REGRA, modo: 'ATIVO', ordem: 3 },
+    });
   });
 
   it('create: 409 DUPLICATE quando o nome já existe', async () => {

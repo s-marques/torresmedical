@@ -43,6 +43,14 @@ const REGRA = {
   gatilho: 'qualquer',
   acao: 'BLOQUEAR',
   ativo: true,
+  modo: 'OBSERVACAO',
+  ordem: 1,
+  condicao: {
+    operador: 'AND',
+    regras: [{ campo: 'resposta_contem', op: 'regex', valor: String.raw`\?.*\?` }],
+  },
+  mensagemCliente: 'Responda uma pergunta por vez.',
+  mensagemLog: 'Mensagem bloqueada por conter mais de uma pergunta.',
 };
 
 describe('Instruções Agente (e2e)', () => {
@@ -398,6 +406,9 @@ describe('Instruções Agente (e2e)', () => {
           tipo: 'PRE_TOOL',
           acao: 'ALERTAR',
           gatilho: 'venda',
+          modo: 'ATIVO',
+          ordem: 0,
+          mensagemCliente: null,
         })
         .expect(201);
       await expectAudit(prisma, {
@@ -405,7 +416,13 @@ describe('Instruções Agente (e2e)', () => {
         entity: 'AgenteRegra',
         entityId: criada.body.id,
         before: null,
-        after: { nome: 'uma_pergunta_por_vez', tipo: 'POS_RESPOSTA' },
+        after: {
+          nome: 'uma_pergunta_por_vez',
+          tipo: 'POS_RESPOSTA',
+          modo: 'OBSERVACAO',
+          ordem: 1,
+          mensagemCliente: 'Responda uma pergunta por vez.',
+        },
         userId: usuario.id,
       });
 
@@ -414,6 +431,13 @@ describe('Instruções Agente (e2e)', () => {
           .parse((await http().get(REGRAS).query(query).expect(200)).body)
           .data.map((d) => d.nome);
       expect(await buscar({ sort: 'nome:asc' })).toEqual(['nao_inventar', 'uma_pergunta_por_vez']);
+      expect(await buscar({})).toEqual(['nao_inventar', 'uma_pergunta_por_vez']);
+      expect(await buscar({ sort: 'ordem:desc' })).toEqual([
+        'uma_pergunta_por_vez',
+        'nao_inventar',
+      ]);
+      expect(await buscar({ modo: 'ATIVO' })).toEqual(['nao_inventar']);
+      expect(await buscar({ modo: 'OBSERVACAO' })).toEqual(['uma_pergunta_por_vez']);
       expect(await buscar({ tipo: 'PRE_TOOL' })).toEqual(['nao_inventar']);
       expect(await buscar({ acao: 'BLOQUEAR' })).toEqual(['uma_pergunta_por_vez']);
       expect(await buscar({ search: 'limita' })).toEqual(['uma_pergunta_por_vez']);
@@ -457,6 +481,32 @@ describe('Instruções Agente (e2e)', () => {
         ]),
       );
       await http().get(REGRAS).query({ tipo: 'X' }).expect(400);
+      await http().get(REGRAS).query({ modo: 'X' }).expect(400);
+      const semCondicao = await http()
+        .post(REGRAS)
+        .send({ ...REGRA, nome: 'sem_condicao', condicao: { operador: 'AND', regras: [] } })
+        .expect(400);
+      expect(semCondicao.body.details).toEqual([
+        expect.objectContaining({ message: 'Adicione ao menos uma condição' }),
+      ]);
+      const semMensagem = await http()
+        .post(REGRAS)
+        .send({ ...REGRA, nome: 'sem_mensagem', mensagemCliente: '' })
+        .expect(400);
+      expect(semMensagem.body.details).toEqual([
+        expect.objectContaining({ field: 'mensagemCliente' }),
+      ]);
+      await http()
+        .post(REGRAS)
+        .send({
+          ...REGRA,
+          nome: 'regex_ruim',
+          condicao: {
+            operador: 'AND',
+            regras: [{ campo: 'resposta_contem', op: 'regex', valor: '(' }],
+          },
+        })
+        .expect(400);
       await http().patch(`${REGRAS}/${INEXISTENTE}`).send(REGRA).expect(404);
       await (
         await leitor()
