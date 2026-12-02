@@ -52,6 +52,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'alertas_usuarios',
       'analises_ai_growth',
       'anamneses',
+      'anuncios_origem_whatsapp',
       'arquivos',
       'atendimento_anexos',
       'atendimento_documentos',

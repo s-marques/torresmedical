@@ -33,6 +33,9 @@ const COM_RELACOES = {
   contato: true,
   canal: { select: { id: true, nome: true } },
   tags: { include: { tag: true } },
+  // Resumo do anúncio: o último clique e quantos cliques a conversa teve.
+  anuncios: { orderBy: { cliqueEm: 'desc' }, take: 1 },
+  _count: { select: { anuncios: true } },
 } satisfies Prisma.ConversaWhatsappInclude;
 
 type ConversaCompleta = Prisma.ConversaWhatsappGetPayload<{ include: typeof COM_RELACOES }>;
@@ -63,7 +66,17 @@ export interface ConversaWhatsappDetalheDto {
   atendente: { id: string; nome: string } | null;
   transferencia: { de: string | null; em: Date } | null;
   observacaoBot: string | null;
-  anuncio: { origem: string; titulo: string | null; url: string | null } | null;
+  anuncio: {
+    origem: string;
+    titulo: string | null;
+    url: string | null;
+    anuncioId: string | null;
+    corpo: string | null;
+    midiaUrl: string | null;
+    conversionSource: string | null;
+    cliqueEm: Date | null;
+    cliques: number;
+  } | null;
   tags: { id: string; nome: string; cor: string; aplicadaPor: string | null }[];
 }
 
@@ -290,6 +303,22 @@ export class AtendimentoWhatsappService {
     }
   }
 
+  private toAnuncio(conversa: ConversaCompleta): ConversaWhatsappDetalheDto['anuncio'] {
+    if (!conversa.anuncioOrigem) return null;
+    const [clique] = conversa.anuncios;
+    return {
+      origem: conversa.anuncioOrigem,
+      titulo: conversa.anuncioTitulo,
+      url: conversa.anuncioUrl,
+      anuncioId: clique?.anuncioId || null,
+      corpo: clique?.corpo || null,
+      midiaUrl: clique?.midiaUrl || null,
+      conversionSource: clique?.fonteConversao || null,
+      cliqueEm: clique?.cliqueEm ?? null,
+      cliques: conversa._count.anuncios,
+    };
+  }
+
   private async toDetalhe(conversa: ConversaCompleta): Promise<ConversaWhatsappDetalheDto> {
     const { contato } = conversa;
     const idsUsuarios = [
@@ -329,13 +358,7 @@ export class AtendimentoWhatsappService {
           }
         : null,
       observacaoBot: conversa.observacaoBot,
-      anuncio: conversa.anuncioOrigem
-        ? {
-            origem: conversa.anuncioOrigem,
-            titulo: conversa.anuncioTitulo,
-            url: conversa.anuncioUrl,
-          }
-        : null,
+      anuncio: this.toAnuncio(conversa),
       tags: conversa.tags
         .filter(({ tag }) => tag.deletedAt === null)
         .map(({ tag, aplicadaPorId }) => ({

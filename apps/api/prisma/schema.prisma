@@ -1652,7 +1652,8 @@ model ConversaWhatsapp {
   ultimaMensagemEm DateTime?              @map("ultima_mensagem_em") @db.Timestamptz(3)
   /// Usuário que assumiu a conversa (botão Assumir) ou para quem foi transferida.
   atendenteId      String?                @map("atendente_id") @db.Uuid
-  /// "Veio de anúncio · Facebook": origem, título e link do anúncio, vindos do provedor.
+  /// "Veio de anúncio · Facebook": resumo do último clique em `anuncios_origem_whatsapp`
+  /// (origem, título e link do anúncio, vindos do provedor).
   anuncioOrigem    String?                @map("anuncio_origem")
   anuncioTitulo    String?                @map("anuncio_titulo")
   anuncioUrl       String?                @map("anuncio_url")
@@ -1664,14 +1665,15 @@ model ConversaWhatsapp {
   createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  contato       ContatoWhatsapp     @relation(fields: [contatoId], references: [id], onDelete: Restrict)
-  canal         CanalWhatsapp       @relation(fields: [canalId], references: [id], onDelete: Restrict)
-  atendente     Usuario?            @relation(fields: [atendenteId], references: [id], onDelete: SetNull)
-  transferidaDe Usuario?            @relation("ConversaTransferidaDe", fields: [transferidaDeId], references: [id], onDelete: SetNull)
+  contato       ContatoWhatsapp         @relation(fields: [contatoId], references: [id], onDelete: Restrict)
+  canal         CanalWhatsapp           @relation(fields: [canalId], references: [id], onDelete: Restrict)
+  atendente     Usuario?                @relation(fields: [atendenteId], references: [id], onDelete: SetNull)
+  transferidaDe Usuario?                @relation("ConversaTransferidaDe", fields: [transferidaDeId], references: [id], onDelete: SetNull)
   mensagens     MensagemWhatsapp[]
   tags          ConversaTag[]
   decisoesIa    DecisaoIaWhatsapp[]
   negocios      Negocio[]
+  anuncios      AnuncioOrigemWhatsapp[]
 
   @@index([canalId, status, ultimaMensagemEm])
   @@index([contatoId])
@@ -1855,6 +1857,39 @@ model TagAtendimento {
   conversas ConversaTag[]
 
   @@map("tags_atendimento")
+}
+
+/// Clique em anúncio (Click-to-WhatsApp) que originou a conversa. Uma conversa pode ter
+/// vários cliques; `anuncioId` (id do anúncio na Meta) agrupa as conversas por anúncio.
+model AnuncioOrigemWhatsapp {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversaId        String   @map("conversa_id") @db.Uuid
+  /// Mensagem que trouxe o anúncio. Sem FK: a mensagem pode não vir na migração.
+  mensagemId        String?  @map("mensagem_id") @db.Uuid
+  /// Id da mensagem no provedor (`wa_message_id`): deduplica o registro do clique.
+  idExternoMensagem String   @unique @map("id_externo_mensagem")
+  /// Aplicativo de origem: instagram, facebook ou vazio.
+  origemApp         String   @default("") @map("origem_app")
+  /// Tipo da origem (ex.: ad).
+  tipo              String   @default("")
+  /// Id do anúncio (`source_id`). Vazio quando o provedor não informou.
+  anuncioId         String   @default("") @map("anuncio_id")
+  url               String   @default("")
+  midiaUrl          String   @default("") @map("midia_url")
+  titulo            String   @default("")
+  corpo             String   @default("")
+  /// Identificador do clique (`ctwa_clid`), usado na conversão da Meta.
+  ctwaClid          String   @default("") @map("ctwa_clid")
+  /// Fonte da conversão (ex.: FB_Ads).
+  fonteConversao    String   @default("") @map("fonte_conversao")
+  cliqueEm          DateTime @map("clique_em") @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversa ConversaWhatsapp @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+
+  @@index([conversaId, cliqueEm])
+  @@index([anuncioId, cliqueEm])
+  @@map("anuncios_origem_whatsapp")
 }
 
 /// Tags aplicadas a uma conversa.

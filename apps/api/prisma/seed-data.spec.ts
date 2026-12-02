@@ -170,6 +170,13 @@ describe('buildSeedData', () => {
       expect(emAtendimento.every((c) => c.atendenteId === data.admin.id)).toBe(true);
       expect(conversasWhatsapp.some((c) => c.anuncioOrigem === 'Facebook')).toBe(true);
       expect(conversasWhatsapp.some((c) => c.anuncioOrigem === 'Instagram')).toBe(true);
+      const { anunciosOrigemWhatsapp } = data.whatsapp;
+      const idsConversas = new Set(conversasWhatsapp.map((c) => c.id));
+      expect(anunciosOrigemWhatsapp.length).toBeGreaterThan(0);
+      expect(anunciosOrigemWhatsapp.every((a) => idsConversas.has(a.conversaId))).toBe(true);
+      const idsClicados = anunciosOrigemWhatsapp.map((a) => a.conversaId);
+      // Uma conversa com 2 cliques, como no legado.
+      expect(idsClicados.length).toBeGreaterThan(new Set(idsClicados).size);
     });
   });
 });

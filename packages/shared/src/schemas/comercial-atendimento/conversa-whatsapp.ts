@@ -319,9 +319,21 @@ export const conversaWhatsappDetalheSchema = z.object({
   transferencia: z.object({ de: z.string().nullable(), em: z.iso.datetime() }).nullable(),
   /** Resumo que o assistente virtual deixou para o atendente. */
   observacaoBot: z.string().nullable(),
-  /** "Veio de anúncio · Facebook": preenchido pela integração com o provedor. */
+  /** "Veio de anúncio · Facebook": resumo do último clique, preenchido pela integração com o provedor. */
   anuncio: z
-    .object({ origem: z.string(), titulo: z.string().nullable(), url: z.string().nullable() })
+    .object({
+      origem: z.string(),
+      titulo: z.string().nullable(),
+      url: z.string().nullable(),
+      /** Id do anúncio na Meta, que agrupa as conversas por anúncio. */
+      anuncioId: z.string().nullable(),
+      corpo: z.string().nullable(),
+      midiaUrl: z.string().nullable(),
+      conversionSource: z.string().nullable(),
+      cliqueEm: z.iso.datetime().nullable(),
+      /** Quantos cliques de anúncio a conversa teve. */
+      cliques: z.number().int().nonnegative(),
+    })
     .nullable(),
   tags: z.array(tagDaConversaSchema),
 });
@@ -337,3 +349,54 @@ export function formatarTelefoneWhatsapp(telefone: string): string {
   const partes = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(telefone.replaceAll(/\D/g, ''));
   return partes ? `(${partes[1]}) ${partes[2]}-${partes[3]}` : telefone;
 }
+
+// ---------- Anúncios (Click-to-WhatsApp) ----------
+
+const diaAnuncio = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'Data inválida' });
+
+/** Dias do período padrão do relatório por anúncio (Até = hoje). */
+export const ANUNCIOS_WHATSAPP_PERIODO_PADRAO_DIAS = 30;
+
+/** Período De/Até (inclusive, dias da clínica) do clique. */
+export const listAnunciosWhatsappQuerySchema = z.object({
+  de: diaAnuncio.optional(),
+  ate: diaAnuncio.optional(),
+});
+export type ListAnunciosWhatsappQuery = z.infer<typeof listAnunciosWhatsappQuerySchema>;
+
+/** Registro do clique em anúncio que trouxe a mensagem (usado pela integração com o provedor). */
+export const registrarAnuncioWhatsappSchema = z.object({
+  /** Id da mensagem no provedor (`wa_message_id`): o mesmo clique não é gravado duas vezes. */
+  idExternoMensagem: z.string().min(1).max(200),
+  origemApp: z.string().max(50).default(''),
+  tipo: z.string().max(50).default(''),
+  anuncioId: z.string().max(100).default(''),
+  url: z.string().max(500).default(''),
+  midiaUrl: z.string().max(500).default(''),
+  titulo: z.string().max(255).default(''),
+  corpo: z.string().max(2000).default(''),
+  ctwaClid: z.string().max(500).default(''),
+  fonteConversao: z.string().max(100).default(''),
+  cliqueEm: z.iso.datetime(),
+});
+export type RegistrarAnuncioWhatsappInput = z.input<typeof registrarAnuncioWhatsappSchema>;
+
+/** Uma linha por anúncio (`anuncioId`); cliques sem id ficam numa linha com `anuncioId` vazio. */
+export const anuncioWhatsappResumoSchema = z.object({
+  anuncioId: z.string(),
+  titulo: z.string(),
+  url: z.string(),
+  origemApp: z.string(),
+  cliques: z.number().int().nonnegative(),
+  conversas: z.number().int().nonnegative(),
+  primeiroCliqueEm: z.iso.datetime(),
+  ultimoCliqueEm: z.iso.datetime(),
+});
+export type AnuncioWhatsappResumo = z.infer<typeof anuncioWhatsappResumoSchema>;
+
+export const anunciosWhatsappResponseSchema = z.object({
+  de: diaAnuncio,
+  ate: diaAnuncio,
+  data: z.array(anuncioWhatsappResumoSchema),
+});
+export type AnunciosWhatsappResponse = z.infer<typeof anunciosWhatsappResponseSchema>;
