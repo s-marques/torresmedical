@@ -3,6 +3,74 @@
 Base da migração idempotente da issue #178. Origem: issue #299. O script de carga dos dados de cada
 domínio é da #178; aqui ficam o de-para de ids, o helper de datas e o relatório de reconciliação.
 
+## Como rodar (#178)
+
+A carga lê o banco do legado (restaurado do backup) e grava no banco do sistema novo, um **domínio**
+por vez, numa transação: erro no meio desfaz o domínio inteiro.
+
+```bash
+cd apps/api
+export DATABASE_URL=postgresql://...          # banco do sistema novo (homologação primeiro)
+export LEGADO_DATABASE_URL=postgresql://...   # banco do legado (só leitura)
+pnpm migracao:legado --dominio cadastros --dry-run   # executa e desfaz: só o relatório
+pnpm migracao:legado --dominio cadastros             # grava
+```
+
+| Opção | Padrão | Uso |
+|---|---|---|
+| `--dominio` | (obrigatório) | `cadastros` (os próximos domínios entram nas próximas entregas da #178) |
+| `--dry-run` | desligado | executa tudo e desfaz no fim |
+| `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
+| `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
+
+- **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
+- **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
+  #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para.
+- **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
+  `-recusas.csv` e `-avisos.csv`. Só ids do legado e códigos: nenhum dado pessoal. A reconciliação
+  traz, por entidade, `legado`, `novo` (de-para), `recusados` e `naoExplicado` (`legado − novo −
+  recusados`, que deve ser 0; se não for, o comando sai com código 2).
+- **Auditoria:** cada criação e alteração grava o `audit_log` com o usuário `system`.
+- **Reexecutar** não duplica: o registro sem mudança é contado como `inalterados` e não é regravado
+  nem auditado de novo; o que mudou no legado é atualizado (`UPDATE` no `audit_log`).
+- Para ver o erro completo de uma falha inesperada: `MIGRACAO_DEBUG=1`.
+
+### Domínio `cadastros`
+
+| Tabela do legado | Destino | Chave de idempotência |
+|---|---|---|
+| `origens_cliente` | `OrigemCliente` | código da origem: se já existe no novo, só vincula |
+| `especialidades` | `Especialidade` | nome (sem diferenciar maiúsculas); duplicatas viram uma (#314) |
+| `salas` | `Sala` | nome (sem diferenciar maiúsculas) |
+| `profissionais` | `Profissional` (+ `ProfissionalRqe`) | id do legado; de-paras da #311 |
+| `servicos_profissionais` | `ServicoProfissional` | id do legado (#314) |
+| `clientes` (+ `enderecos`) | `Paciente` | id do legado; regras da #292 |
+| `usuarios` | `Usuario` (+ `UsuarioProfissional`) | e-mail: se já existe no novo, só vincula (#300) |
+
+"Só vincula": o registro que a clínica já cadastrou no sistema novo não é alterado; o de-para aponta
+para ele. O código está em `apps/api/src/common/migracao-legado/carga-cadastros.ts` (leitura e
+gravação) e `cadastros-legado.ts` (de-paras, com testes).
+
+Regras próprias desta carga (além das dos cards #292, #300, #311 e #314):
+
+- **Pacientes:** `status_paciente='novo'` → `ATIVO`, `ativo=false` → `INATIVO`; o endereço principal
+  de `enderecos` prevalece; responsável preenchido marca `menorIdade`; documento, telefones e CEP só
+  com dígitos, sem validar o CPF (o cadastro migrado com CPF inválido continua editável, #292). PJ
+  não guarda RG, sexo e responsável; PF não guarda razão social, nome fantasia e inscrição estadual
+  (mesma regra do cadastro): quando o legado tem esses dados, o relatório avisa.
+- **Datas de nascimento** impossíveis ou anteriores a 1900 (ex.: `0001-12-03`) ficam nulas, com aviso.
+- **Documento repetido** (no legado ou com paciente do sistema novo que não veio do legado) migra
+  normalmente e gera aviso: nada é mesclado automaticamente.
+- **Profissionais:** o RQE escrito no registro ("CRM 5682 / RQE 3132") vira `ProfissionalRqe` da
+  especialidade do profissional; sem especialidade, fica só no registro (aviso). Especialidade citada
+  e inexistente é criada (#311). Foto, arquivos da receita, Memed e certificado A1 não migram (aviso).
+- **Usuários:** sem senha e com troca obrigatória no primeiro acesso; o perfil vem da equivalência da
+  #300; `usuarios.profissional_id` vira o vínculo do escopo. Avatares não migram (aviso). Nenhum
+  e-mail é enviado pela carga.
+
+Códigos de recusa: `SEM_NOME`, `SEM_EMAIL`, `PROFISSIONAL_NAO_MIGRADO`, `PERFIL_SEM_EQUIVALENTE`,
+`PERFIL_NOVO_INEXISTENTE`, `EMAIL_DE_USUARIO_EXCLUIDO`.
+
 ## Tabela de-para `migracao_legado_ids`
 
 | Coluna | Conteúdo |

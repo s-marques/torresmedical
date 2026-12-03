@@ -6,6 +6,7 @@ import {
   type ClientePrisma,
   type ContagemEntidade,
   type LinhaReconciliacao,
+  type RecusaMigracao,
 } from './contexto-migracao';
 import { planoDeCarga, type EntidadeLegado } from './plano-de-carga';
 
@@ -26,6 +27,8 @@ export interface RelatorioMigracao {
   ordem: string[];
   contagens: Record<string, ContagemEntidade>;
   reconciliacao: LinhaReconciliacao[];
+  /** Linhas do legado que não migraram, com o motivo (só ids, sem dados pessoais). */
+  recusas: RecusaMigracao[];
   avisos: AvisoMigracao[];
 }
 
@@ -69,6 +72,7 @@ export class MigracaoLegadoService {
             ordem: ordem.map((e) => e.nome),
             contagens: Object.fromEntries(contexto.contagens),
             reconciliacao: await contexto.reconciliar(opcoes.contagensLegado ?? {}),
+            recusas: contexto.recusas,
             avisos: contexto.avisos,
           };
           if (dryRun) throw new DesfazerDryRun(relatorio);

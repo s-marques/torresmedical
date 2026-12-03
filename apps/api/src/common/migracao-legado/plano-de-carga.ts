@@ -6,6 +6,8 @@ export interface EntidadeLegado {
   nome: string;
   /** Delegate do Prisma que recebe os registros (ex.: `agendamento`). */
   modelo: string;
+  /** Nome da entidade no `audit_log` (ex.: `Paciente`). Padrão: `modelo` em PascalCase. */
+  auditoria?: string;
   /** Entidades que precisam estar migradas antes (alvo das FKs desta). */
   dependeDe?: string[];
 }
