@@ -17,11 +17,12 @@ pnpm migracao:legado --dominio cadastros             # grava
 pnpm migracao:legado --dominio catalogos
 pnpm migracao:legado --dominio agenda
 pnpm migracao:legado --dominio prontuario
+pnpm migracao:legado --dominio gestao-profissionais
 ```
 
 | Opção | Padrão | Uso |
 |---|---|---|
-| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda` ou `prontuario`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
+| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario` ou `gestao-profissionais`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
 | `--dry-run` | desligado | executa tudo e desfaz no fim |
 | `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
 | `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
@@ -29,7 +30,8 @@ pnpm migracao:legado --dominio prontuario
 - **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
 - **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
   #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para. Os domínios
-  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario`): cada um lê o de-para dos anteriores e para
+  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais`): cada
+  um lê o de-para dos anteriores e para
   com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
 - **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
   `-recusas.csv` e `-avisos.csv`. Só ids do legado e códigos: nenhum dado pessoal. A reconciliação
@@ -37,7 +39,8 @@ pnpm migracao:legado --dominio prontuario
   recusados`, que deve ser 0; se não for, o comando sai com código 2).
 - **Auditoria:** cada criação e alteração grava o `audit_log` com o usuário `system`.
 - **Reexecutar** não duplica: o registro sem mudança é contado como `inalterados` e não é regravado
-  nem auditado de novo; o que mudou no legado é atualizado (`UPDATE` no `audit_log`).
+  nem auditado de novo; o que mudou no legado é atualizado (`UPDATE` no `audit_log`). O registro que
+  já existia no novo e só foi vinculado continua sem alteração (`vinculoExistente`).
 - Para ver o erro completo de uma falha inesperada: `MIGRACAO_DEBUG=1`.
 
 ### Domínio `cadastros`
@@ -161,6 +164,32 @@ Códigos de recusa: `PACIENTE_NAO_MIGRADO`, `PRONTUARIO_SEM_CONTEUDO`, `AGENDAME
 `SEM_EVOLUCAO_VALIDA` e os da #290 (`EVOLUCAO_SEM_AGENDAMENTO`, `AGENDAMENTO_NAO_ENCONTRADO`,
 `EVOLUCAO_SEM_TEXTO`, `EVOLUCAO_TIPO_DESCONHECIDO`, `RECEITA_SEM_TEXTO`, `RECEITA_TIPO_DESCONHECIDO`,
 `RECEITA_SEM_ATENDIMENTO`).
+
+### Domínio `gestao-profissionais`
+
+| Origem no legado | Destino | Chave de idempotência |
+|---|---|---|
+| `prescricoes_modelos` | `Protocolo` | nome (sem diferenciar maiúsculas): nomes repetidos no legado viram um protocolo; o que já existe no novo só é vinculado |
+| `protocolo_itens` | `ProtocoloItem` | id do legado |
+| `contratos_sala` | `ContratoSala` | id do legado |
+| `contratos_sala_dias` | `ContratoSalaDia` | id do legado |
+
+Pré-requisitos: `cadastros` (salas, profissionais e pacientes) e `catalogos` (produtos dos itens).
+
+- **Protocolos** (#289): o `conteudo` vai para as observações (até 2000 caracteres; o que passa é
+  cortado, com aviso); `ativo` do legado; total 0 com valor por sessão vira sessões × valor por
+  sessão; tipo `produto` → `PRODUTO`, os demais → `PROCEDIMENTO`; sem categoria → "Geral". O
+  profissional que não migrou deixa o protocolo sem profissional, com aviso. Os dois "teste" inativos
+  do legado (mesmo nome) viram um protocolo só.
+- **Itens:** `posicao` = `ordem`; o mesmo produto duas vezes no protocolo (o novo não repete) é recusado.
+- **Contratos de sala** (#312): regras de `mapearContratoSalaLegado` (modalidade, status, permuta,
+  receita fixa, índice e encerramento). Locatário `profissional_id` → profissional, `cliente_id` →
+  paciente. Sem SKU (contrato anterior ao catálogo, #169). O PDF do contrato não vem no backup: aviso
+  `PDF_DO_CONTRATO_NAO_MIGRADO`. Os títulos `receber` dos contratos ficam para o domínio financeiro.
+- **Dias:** dia da semana e horas `HH:MM` pelos helpers da #312.
+
+Códigos de recusa: `SEM_NOME`, `PROTOCOLO_NAO_MIGRADO`, `PRODUTO_NAO_MIGRADO`,
+`PRODUTO_REPETIDO_NO_PROTOCOLO`, `SALA_NAO_MIGRADA`, `LOCATARIO_NAO_MIGRADO`, `CONTRATO_NAO_MIGRADO`.
 
 ## Tabela de-para `migracao_legado_ids`
 
