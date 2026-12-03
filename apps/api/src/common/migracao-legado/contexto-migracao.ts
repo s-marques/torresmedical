@@ -97,7 +97,18 @@ const NUMERO_DECIMAL = /^-?\d+(\.\d+)?$/;
 function comparavel(valor: unknown): string {
   const json = toAuditJson(valor);
   return JSON.stringify(
-    typeof json === 'string' && NUMERO_DECIMAL.test(json) ? Number(json) : json,
+    typeof json === 'string' && NUMERO_DECIMAL.test(json) ? Number(json) : chavesOrdenadas(json),
+  );
+}
+
+/** O jsonb do Postgres reordena as chaves dos objetos: a comparação não depende da ordem. */
+function chavesOrdenadas(valor: unknown): unknown {
+  if (Array.isArray(valor)) return valor.map(chavesOrdenadas);
+  if (valor === null || typeof valor !== 'object') return valor;
+  return Object.fromEntries(
+    Object.keys(valor)
+      .sort((a, b) => a.localeCompare(b))
+      .map((chave) => [chave, chavesOrdenadas((valor as Record<string, unknown>)[chave])]),
   );
 }
 
@@ -220,6 +231,41 @@ export class ContextoMigracao {
       await this.gravarDePara(definicao, id, novoId, existente?.id);
     }
     this.contagens.get(entidade)!.vinculados++;
+  }
+
+  /**
+   * Linha do legado que vira registro de chave composta, sem `id` no novo (ex.: tag da conversa).
+   * `criarSeFaltar` cria o registro e o devolve, ou devolve `null` se ele já existe. O de-para e a
+   * auditoria apontam para `novoIdReferencia` (o registro-pai). Já existente na primeira carga
+   * conta como vinculado; ao reexecutar, como inalterado.
+   */
+  async registrarComposto(
+    entidade: string,
+    legadoId: IdLegado,
+    novoIdReferencia: string,
+    criarSeFaltar: () => Promise<unknown>,
+  ): Promise<void> {
+    const definicao = this.definicao(entidade);
+    const id = paraBigInt(legadoId);
+    const existente = await this.tx.migracaoLegadoId.findUnique({
+      where: { entidade_legadoId: { entidade, legadoId: id } },
+    });
+    const criado = await criarSeFaltar();
+    if (criado) {
+      await this.auditar({
+        action: 'CREATE',
+        entity: entidadeDeAuditoria(definicao),
+        entityId: novoIdReferencia,
+        after: criado,
+      });
+    }
+    if (existente?.novoId !== novoIdReferencia) {
+      await this.gravarDePara(definicao, id, novoIdReferencia, existente?.id);
+    }
+    const contagem = this.contagens.get(entidade)!;
+    if (criado) contagem.criados++;
+    else if (existente) contagem.inalterados++;
+    else contagem.vinculados++;
   }
 
   /** Cria um registro sem id do legado (ex.: especialidade citada só por nome), com auditoria. */
