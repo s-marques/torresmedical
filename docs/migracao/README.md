@@ -19,11 +19,12 @@ pnpm migracao:legado --dominio agenda
 pnpm migracao:legado --dominio prontuario
 pnpm migracao:legado --dominio gestao-profissionais
 pnpm migracao:legado --dominio financeiro
+pnpm migracao:legado --dominio compras-estoque
 ```
 
 | Opção | Padrão | Uso |
 |---|---|---|
-| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais` ou `financeiro`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
+| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais`, `financeiro` ou `compras-estoque`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
 | `--dry-run` | desligado | executa tudo e desfaz no fim |
 | `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
 | `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
@@ -31,7 +32,7 @@ pnpm migracao:legado --dominio financeiro
 - **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
 - **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
   #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para. Os domínios
-  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro`): cada
+  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro` → `compras-estoque`): cada
   um lê o de-para dos anteriores e para
   com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
 - **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
@@ -231,7 +232,7 @@ Pré-requisitos: `cadastros`, `catalogos`, `agenda` e `gestao-profissionais`.
   Os beneficiários funcionários usam os funcionários migrados aqui. Comprovante (arquivo fora do
   backup): o caminho vai nas observações da baixa, com aviso `COMPROVANTE_NAO_MIGRADO`. O
   vencimento com ano de dois dígitos (`0026`) vira 20xx, com aviso. `compra_id` fica para o
-  domínio de compras.
+  domínio `compras-estoque`, que liga a compra ao título.
 - **Receitas de profissionais** (#313): regras da seção abaixo; sem baixa, como a tela de receitas.
 - **Formas de pagamento pelo texto:** "Permuta" (qualquer grafia) é a forma de sistema PERMUTA;
   "Transferência" e "Transferência Bancária" são a mesma; as demais pelo nome. Sem forma
@@ -241,6 +242,36 @@ Pré-requisitos: `cadastros`, `catalogos`, `agenda` e `gestao-profissionais`.
 Códigos de recusa: `SEM_NOME`, `CODIGO_NOME_OU_TIPO_INVALIDO`, `STATUS_DESCONHECIDO`,
 `PACIENTE_NAO_MIGRADO`, `PROFISSIONAL_NAO_MIGRADO`, `TITULO_NAO_MIGRADO`, `SEM_DATA_DE_BAIXA`,
 `CONTRATO_NAO_MIGRADO`, `COMPETENCIA_JA_COBRADA`.
+
+### Domínio `compras-estoque`
+
+| Origem no legado | Destino | Chave de idempotência |
+|---|---|---|
+| `compras` | `Compra` | id do legado |
+| `itens_compra` | `CompraItem` | id do legado |
+| `mov_estoque` | `MovimentacaoEstoque` (entradas de compra) | id do legado |
+| `estoque` | `MovimentacaoEstoque` (manuais) | id do legado |
+| produtos que não fecham | `MovimentacaoEstoque` de saldo inicial | entidade `produtos:saldo-inicial` (id do produto) |
+
+Pré-requisitos: `cadastros`, `catalogos` (fornecedores e produtos) e `financeiro` (plano de contas e
+títulos a pagar). Roda depois do financeiro para ligar as compras aos títulos.
+
+- **Compras** (#303): NF, série, emissão, entrada, frete, desconto e total; `valor_produtos` não
+  migra (o novo soma os itens). A forma de pagamento é casada com as formas de pagar; sem
+  equivalente ("Outros", "Cartão Débito"), o texto vai para as observações, com aviso. Mesmas
+  decisões do dev no contas a pagar: o arquivo da NF (fora do backup) vira caminho nas observações,
+  com aviso `ARQUIVO_DA_NF_NAO_MIGRADO`, e a entrada com ano `0026` vira 2026, com aviso.
+- **Estoque** (#304, [`estoque-legado-de-para.md`](../decisoes/estoque-legado-de-para.md)): entradas
+  com saldo anterior/posterior e motivo do legado, ligadas à compra e ao fornecedor; manuais com
+  o motivo normalizado; o que não dá para importar sem adivinhar é recusado (`QUANTIDADE_ZERO`,
+  `AJUSTE_SEM_DIRECAO`). O saldo inicial (`AJUSTE`) fecha a soma com o `estoque_atual` do legado,
+  que já é o `estoqueAtual` do produto (domínio `catalogos`). A carga confere o saldo de cada
+  produto e avisa `ESTOQUE_DIFERENTE_DO_LEGADO` se não bater.
+- **Títulos a pagar** (#308): `pagar.compra_id` liga o título migrado à compra (`UPDATE` no
+  `audit_log`); o título que a clínica já ligou a outra compra não é alterado (aviso).
+
+Códigos de recusa: `STATUS_DESCONHECIDO`, `FORNECEDOR_NAO_MIGRADO`, `COMPRA_NAO_MIGRADA`,
+`PRODUTO_NAO_MIGRADO`, `QUANTIDADE_ZERO`, `AJUSTE_SEM_DIRECAO`, `MOVIMENTACAO_INVALIDA`.
 
 ## Tabela de-para `migracao_legado_ids`
 
