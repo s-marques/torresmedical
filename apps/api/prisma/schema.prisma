@@ -1632,6 +1632,13 @@ model ContatoWhatsapp {
   pacienteId String?  @map("paciente_id") @db.Uuid
   /// Foto do perfil no WhatsApp (URL do provedor), quando houver.
   fotoUrl    String?  @map("foto_url")
+  /// LGPD (#177): o contato pediu para não receber mensagens automáticas (IA, campanhas,
+  /// confirmações, pesquisas). Nulo = pode receber. Vale também para quem não é paciente.
+  optOutEm   DateTime? @map("opt_out_em") @db.Timestamptz(3)
+  /// LGPD (#177): quando o aviso de atendimento automatizado foi enviado (consentimento ao
+  /// continuar a conversa) e a versão do texto.
+  avisoIaEm     DateTime? @map("aviso_ia_em") @db.Timestamptz(3)
+  avisoIaVersao String?   @map("aviso_ia_versao")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1837,6 +1844,8 @@ enum DecisaoIa {
   AGENDOU
   REAGENDOU
   CANCELOU
+  /// A pessoa pediu para não receber mais mensagens (#177).
+  OPT_OUT
 
   @@map("decisao_ia")
 }
@@ -1852,6 +1861,8 @@ enum MotivoTransferenciaIa {
   PACIENTE_NAO_IDENTIFICADO
   SEM_HORARIO_DISPONIVEL
   AGENDAMENTO_NAO_ENCONTRADO
+  /// O contato pediu para não receber mensagens automáticas (#177).
+  CONTATO_OPT_OUT
 
   @@map("motivo_transferencia_ia")
 }

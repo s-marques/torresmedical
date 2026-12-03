@@ -10,6 +10,7 @@ vi.setConfig({ testTimeout: 20_000 });
 const API = '/api/configuracoes-gestao/canais-whatsapp';
 const API_USUARIOS = `${API}/usuarios-disponiveis`;
 const API_ALERTA = '/api/comercial-atendimento/atendimento-humano/configuracao';
+const API_MONITORAMENTO = '/api/comercial-atendimento/ia-monitoramento';
 const ID_1 = '00000000-0000-4000-8000-0000000000c1';
 const ID_2 = '00000000-0000-4000-8000-0000000000c2';
 const USUARIO_1 = '00000000-0000-4000-8000-0000000000a1';
@@ -56,6 +57,19 @@ function api(rotas: Parameters<typeof apiFalsa>[0] = {}) {
       [API]: () => pagina(CANAIS),
       [API_USUARIOS]: () => json(USUARIOS),
       [API_ALERTA]: () => json({ minutosSemResposta: 15, atualizadoEm: null }),
+      [API_MONITORAMENTO]: () =>
+        json({
+          periodo: { de: '2026-11-04T03:00:00.000Z', ate: '2026-12-04T03:00:00.000Z' },
+          conversas: 0,
+          resolvidasPelaIa: 0,
+          transferidas: 0,
+          transferidasPorMotivo: [],
+          agendamentos: 0,
+          conversoesLead: 0,
+          tempoPrimeiraRespostaSegundos: null,
+          semResposta: 0,
+          lgpd: { avisosEnviados: 0, optOuts: 0, optIns: 0, contatosEmOptOut: 0 },
+        }),
       ...rotas.rotas,
     },
   });

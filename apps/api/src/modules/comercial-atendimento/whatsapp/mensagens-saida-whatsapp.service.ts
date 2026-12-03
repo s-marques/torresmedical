@@ -26,6 +26,18 @@ export class MensagensSaidaWhatsappService {
     private readonly events: EventPublisher,
   ) {}
 
+  /**
+   * O telefone pediu para não receber mensagens automáticas (opt-out, #177)? Campanhas,
+   * confirmações e pesquisas conferem antes de gravar; cobrança e avisos de contrato não.
+   */
+  async contatoEmOptOut(telefone: string): Promise<boolean> {
+    const contato = await this.txHost.tx.contatoWhatsapp.findUnique({
+      where: { telefone: normalizarTelefoneWhatsapp(telefone) },
+      select: { optOutEm: true },
+    });
+    return contato?.optOutEm != null;
+  }
+
   /** Devolve o id da mensagem gravada. */
   async registrar(saida: MensagemSaida): Promise<string> {
     const tx = this.txHost.tx;

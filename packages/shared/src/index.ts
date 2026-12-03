@@ -27,6 +27,7 @@ export * from './schemas/comercial-atendimento/paciente';
 export * from './schemas/comercial-atendimento/paciente-duplicidade';
 export * from './schemas/comercial-atendimento/conversa-whatsapp';
 export * from './schemas/comercial-atendimento/atendimento-humano';
+export * from './schemas/comercial-atendimento/ia-monitoramento';
 export * from './schemas/comercial-atendimento/ia-atendimento';
 export * from './schemas/configuracoes-gestao/cancelamento';
 export * from './schemas/configuracoes-gestao/apresentacao-mensal';

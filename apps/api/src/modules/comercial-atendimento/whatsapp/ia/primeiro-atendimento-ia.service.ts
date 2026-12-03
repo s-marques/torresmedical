@@ -1,9 +1,14 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  AVISO_ATENDIMENTO_AUTOMATIZADO,
+  detectarComandoOptOut,
   MENSAGEM_MIDIA_NAO_SUPORTADA,
+  MENSAGEM_OPT_IN_CONFIRMADO,
+  MENSAGEM_OPT_OUT_CONFIRMADO,
   MENSAGEM_PROTOCOLO_RISCO,
   MENSAGEM_TRANSFERENCIA,
+  type ComandoOptOut,
   type DecisaoIa,
 } from '@torres/shared';
 import type { Prisma } from '../../../../generated/prisma/client';
@@ -18,6 +23,7 @@ import { AtendimentoHumanoService } from '../atendimento-humano.service';
 import { COMANDO_ENVIAR_MENSAGEM } from '../atendimento-whatsapp.service';
 import { AgendamentoIaService } from './agendamento-ia.service';
 import { AnalisadorIaService } from './analisador-ia.service';
+import { ContatoLgpdService } from './contato-lgpd.service';
 import { decidir, decisaoDireta, type DecisaoDoAtendimento } from './decisor-ia';
 import { LeadsWhatsappService } from './leads-whatsapp.service';
 import { detectarRiscoClinico } from './risco-clinico';
@@ -66,6 +72,7 @@ export class PrimeiroAtendimentoIaService {
     private readonly leads: LeadsWhatsappService,
     private readonly agendaIa: AgendamentoIaService,
     private readonly humano: AtendimentoHumanoService,
+    private readonly lgpd: ContatoLgpdService,
   ) {}
 
   async processar({ conversaId, mensagemId }: MensagemRecebida): Promise<ResultadoProcessamento> {
@@ -75,8 +82,12 @@ export class PrimeiroAtendimentoIaService {
       tx.mensagemWhatsapp.findUnique({ where: { id: mensagemId } }),
     ]);
     if (!conversa || !mensagem || mensagem.conversaId !== conversa.id) return 'IGNORADA';
-    if (mensagem.direcao !== 'RECEBIDA' || conversa.status !== 'BOT') return 'IGNORADA';
+    if (mensagem.direcao !== 'RECEBIDA') return 'IGNORADA';
+    // Pedido de parar (ou voltar) a receber mensagens vale em qualquer status da conversa (LGPD).
+    const comando = mensagem.tipo === 'TEXTO' ? detectarComandoOptOut(mensagem.conteudo) : null;
+    if (conversa.status !== 'BOT' && !comando) return 'IGNORADA';
     if (await tx.decisaoIaWhatsapp.findUnique({ where: { mensagemId } })) return 'IGNORADA';
+    if (comando) return this.tratarComando(conversa, mensagemId, comando);
     // Chegou outra mensagem depois desta: a mais nova responde com o contexto completo.
     const maisNova = await tx.mensagemWhatsapp.count({
       where: { conversaId, direcao: 'RECEBIDA', enviadaEm: { gt: mensagem.enviadaEm } },
@@ -92,7 +103,9 @@ export class PrimeiroAtendimentoIaService {
         )
       : null;
 
-    if (decisao.texto) await this.responder(conversaId, decisao.texto);
+    if (decisao.texto) {
+      await this.responder(conversaId, await this.comAviso(conversa.contato.id, decisao));
+    }
     if (decisao.transferir) {
       await this.humano.registrarTransferencia({
         conversaId,
@@ -120,10 +133,57 @@ export class PrimeiroAtendimentoIaService {
     return decisao.decisao;
   }
 
+  /**
+   * "PARAR" ou "VOLTAR" (LGPD, #177): registra o opt-out ou o opt-in do contato, confirma por
+   * mensagem e não passa pelo modelo. O pedido de parar encerra a conversa do bot.
+   */
+  private async tratarComando(
+    conversa: ConversaDoBot,
+    mensagemId: string,
+    comando: ComandoOptOut,
+  ): Promise<ResultadoProcessamento> {
+    const tx = this.txHost.tx;
+    const optOut = comando === 'OPT_OUT';
+    if (optOut) await this.lgpd.registrarOptOut(conversa.contato.id, 'WHATSAPP');
+    else await this.lgpd.registrarOptIn(conversa.contato.id, 'WHATSAPP');
+    await this.responder(
+      conversa.id,
+      optOut ? MENSAGEM_OPT_OUT_CONFIRMADO : MENSAGEM_OPT_IN_CONFIRMADO,
+    );
+    if (optOut && conversa.status === 'BOT') {
+      await tx.conversaWhatsapp.update({
+        where: { id: conversa.id },
+        data: { status: 'FINALIZADA' },
+      });
+    }
+    const decisao: DecisaoIa = optOut ? 'OPT_OUT' : 'RESPONDEU';
+    await tx.decisaoIaWhatsapp.create({
+      data: { conversaId: conversa.id, mensagemId, intencao: 'OUTRO', decisao },
+    });
+    this.logger.log(`IA WhatsApp: conversa ${conversa.id} → ${decisao}`);
+    return decisao;
+  }
+
+  /**
+   * Na primeira resposta da IA a um contato vai antes o aviso de atendimento automatizado; continuar
+   * a conversa vale como consentimento, registrado com a versão do texto. O protocolo de risco
+   * clínico não leva o aviso (fica para a próxima resposta).
+   */
+  private async comAviso(contatoId: string, decisao: DecisaoDoAtendimento): Promise<string> {
+    const texto = decisao.texto ?? '';
+    if (decisao.decisao === 'RISCO' || !(await this.lgpd.precisaDeAviso(contatoId))) return texto;
+    await this.lgpd.registrarAviso(contatoId);
+    return `${AVISO_ATENDIMENTO_AUTOMATIZADO}\n\n${texto}`;
+  }
+
   private async decisao(
     conversa: ConversaDoBot,
     mensagem: { tipo: string; conteudo: string },
   ): Promise<DecisaoDoAtendimento> {
+    // Quem pediu para não receber mensagens automáticas não é respondido pela IA.
+    if (conversa.contato.optOutEm) {
+      return decisaoDireta('TRANSFERIU', 'CONTATO_OPT_OUT', null);
+    }
     if (await this.bypass.telefoneEmBypass(conversa.contato.telefone)) {
       return decisaoDireta('TRANSFERIU', 'NUMERO_EM_BYPASS', null);
     }

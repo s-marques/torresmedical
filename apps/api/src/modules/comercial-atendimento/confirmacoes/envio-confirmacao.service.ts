@@ -113,6 +113,7 @@ export class EnvioConfirmacaoService {
     // Comunicação revogada (LGPD, #148): fica no histórico como falha, sem mensagem.
     if (!paciente.aceitaComunicacao) return falha('SEM_CONSENTIMENTO');
     if (!paciente.celular?.trim()) return falha('SEM_CELULAR');
+    if (await this.whatsapp.contatoEmOptOut(paciente.celular)) return falha('SEM_CONSENTIMENTO');
     const canalId = await this.canais.canalParaProfissional(profissional.id);
     if (!canalId) return falha('SEM_CANAL');
 

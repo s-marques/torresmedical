@@ -1,6 +1,6 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { INestApplication } from '@nestjs/common';
-import { MENSAGEM_PROTOCOLO_RISCO } from '@torres/shared';
+import { AVISO_ATENDIMENTO_AUTOMATIZADO, MENSAGEM_PROTOCOLO_RISCO } from '@torres/shared';
 import { ClsService } from 'nestjs-cls';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import type { PrismaAdapter } from '../../src/common/prisma/prisma-transaction';
@@ -137,7 +137,8 @@ describe('IA de primeiro atendimento no WhatsApp (e2e)', () => {
     expect(mensagens[0]).toMatchObject({
       autor: 'ASSISTENTE_VIRTUAL',
       status: 'PENDENTE',
-      conteudo: 'Ficamos na Rua Fictícia, 100.',
+      // Primeira resposta ao contato: leva o aviso de atendimento automatizado (#177).
+      conteudo: `${AVISO_ATENDIMENTO_AUTOMATIZADO}\n\nFicamos na Rua Fictícia, 100.`,
     });
     expect(
       (await prisma.conversaWhatsapp.findUniqueOrThrow({ where: { id: conversa.id } })).status,
