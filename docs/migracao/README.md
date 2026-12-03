@@ -18,11 +18,12 @@ pnpm migracao:legado --dominio catalogos
 pnpm migracao:legado --dominio agenda
 pnpm migracao:legado --dominio prontuario
 pnpm migracao:legado --dominio gestao-profissionais
+pnpm migracao:legado --dominio financeiro
 ```
 
 | Opção | Padrão | Uso |
 |---|---|---|
-| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario` ou `gestao-profissionais`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
+| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais` ou `financeiro`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
 | `--dry-run` | desligado | executa tudo e desfaz no fim |
 | `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
 | `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
@@ -30,7 +31,7 @@ pnpm migracao:legado --dominio gestao-profissionais
 - **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
 - **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
   #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para. Os domínios
-  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais`): cada
+  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro`): cada
   um lê o de-para dos anteriores e para
   com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
 - **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
@@ -190,6 +191,56 @@ Pré-requisitos: `cadastros` (salas, profissionais e pacientes) e `catalogos` (p
 
 Códigos de recusa: `SEM_NOME`, `PROTOCOLO_NAO_MIGRADO`, `PRODUTO_NAO_MIGRADO`,
 `PRODUTO_REPETIDO_NO_PROTOCOLO`, `SALA_NAO_MIGRADA`, `LOCATARIO_NAO_MIGRADO`, `CONTRATO_NAO_MIGRADO`.
+
+### Domínio `financeiro`
+
+| Origem no legado | Destino | Chave de idempotência |
+|---|---|---|
+| `plano_contas` | `PlanoConta` | código: o que já existe no novo só é vinculado |
+| `contas_bancarias` | `ContaBancaria` | nome (sem diferenciar maiúsculas): a conta que já existe no novo só é vinculada, sem ajuste de saldo |
+| `cargos` | `Cargo` | nome (sem diferenciar maiúsculas) |
+| `funcionarios` | `Funcionario` | CPF: se já existe no novo, só vincula |
+| `receber` | `ContaReceber` | id do legado |
+| `receber` recebidos | `ContaReceberBaixa` | entidade `receber:baixas` (id do título) |
+| `receber` de contrato não cancelados | `ContratoSalaCobranca` | entidade `receber:cobrancas` (id do título) |
+| `pagar` | `ContaPagar` | id do legado |
+| `pagar` pagos | `ContaPagarBaixa` | entidade `pagar:baixas` (id do título) |
+| `receber_profissionais` | `ContaReceber` com profissional | id do legado |
+
+Pré-requisitos: `cadastros`, `catalogos`, `agenda` e `gestao-profissionais`.
+
+- **Plano de contas** (#306): tipos D, R, A, P, C e X → `DESPESA`, `RECEITA`, `ATIVO`, `PASSIVO`, `CUSTO`
+  e `APURACAO`; natureza devedora/credora (vazia fica vazia); código, nível e conta pai preservados.
+  `pessoal` não migra.
+- **Baixas** (decisão do dev na #178): uma baixa por título pago ou recebido, com valor pago,
+  data, conta, forma, juros e desconto do próprio título. As `movimentacoes` do legado não viram
+  baixa: cada clique em "pagar" gravou uma movimentação, com repetidas e juros em linha separada. No
+  pagar, a diferença entre o valor pago e valor + juros − desconto fica como divergência da baixa.
+- **Saldo das contas** (#310 e decisão do dev na #178): saldo de abertura = `saldo_atual` do legado −
+  recebido + pago nas baixas migradas da conta. A data do saldo inicial é a da primeira baixa da
+  conta. Assim o saldo do novo bate com o do legado e absorve as 16 movimentações avulsas e as
+  duplicidades. Fica não confirmado até a clínica informar o saldo real. A carga confere o saldo
+  final pela regra da #46 e avisa `SALDO_DIFERENTE_DO_LEGADO` se não bater.
+- **Contas a receber** (#307): parcela, total, grupo (`grupo_parcela` vira `grupoParcelaId`), emissão,
+  contrato e usuário da baixa. A forma é casada pelo texto, com a finalidade do título.
+- **Cobranças de contrato** (decisão do dev na #178): a competência é o mês do vencimento. O primeiro
+  título não cancelado de cada contrato e mês registra a cobrança, para o gerador mensal (#169) não
+  cobrar de novo. Outro título do mesmo contrato e mês migra como título avulso: recusa
+  `COMPETENCIA_JA_COBRADA` na cobrança e aviso `TITULO_AVULSO_DO_CONTRATO`.
+- **Contas a pagar** (#308): entram `APROVADA` (o legado não tem aprovação; decisão do dev na #178).
+  Os beneficiários funcionários usam os funcionários migrados aqui. Comprovante (arquivo fora do
+  backup): o caminho vai nas observações da baixa, com aviso `COMPROVANTE_NAO_MIGRADO`. O
+  vencimento com ano de dois dígitos (`0026`) vira 20xx, com aviso. `compra_id` fica para o
+  domínio de compras.
+- **Receitas de profissionais** (#313): regras da seção abaixo; sem baixa, como a tela de receitas.
+- **Formas de pagamento pelo texto:** "Permuta" (qualquer grafia) é a forma de sistema PERMUTA;
+  "Transferência" e "Transferência Bancária" são a mesma; as demais pelo nome. Sem forma
+  correspondente, o título fica sem forma, com aviso.
+- `plano_conta_juros_id` (1 título a receber e 1 a pagar) não tem destino: aviso.
+
+Códigos de recusa: `SEM_NOME`, `CODIGO_NOME_OU_TIPO_INVALIDO`, `STATUS_DESCONHECIDO`,
+`PACIENTE_NAO_MIGRADO`, `PROFISSIONAL_NAO_MIGRADO`, `TITULO_NAO_MIGRADO`, `SEM_DATA_DE_BAIXA`,
+`CONTRATO_NAO_MIGRADO`, `COMPETENCIA_JA_COBRADA`.
 
 ## Tabela de-para `migracao_legado_ids`
 

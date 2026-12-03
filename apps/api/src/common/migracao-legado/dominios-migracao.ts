@@ -11,6 +11,7 @@ import {
   contagensGestaoProfissionais,
 } from './carga-gestao-profissionais';
 import { ENTIDADES_CATALOGOS, carregarCatalogos, contagensCatalogos } from './carga-catalogos';
+import { ENTIDADES_FINANCEIRO, carregarFinanceiro, contagensFinanceiro } from './carga-financeiro';
 import { ENTIDADES_PRONTUARIO, carregarProntuario, contagensProntuario } from './carga-prontuario';
 import type { ContextoMigracao } from './contexto-migracao';
 import type { FonteLegado } from './fonte-legado';
@@ -21,7 +22,7 @@ import type { EntidadeLegado } from './plano-de-carga';
 /**
  * Um domínio da migração (#178): um grupo de entidades carregado de uma vez, numa transação. As
  * entregas seguintes (financeiro, contratos…) acrescentam domínios aqui. Ordem de execução:
- * cadastros → catalogos → agenda → prontuario → gestao-profissionais (cada um para se os
+ * cadastros → catalogos → agenda → prontuario → gestao-profissionais → financeiro (cada um para se os
  * domínios de que depende não rodaram).
  */
 export interface DominioMigracao {
@@ -62,6 +63,13 @@ export const DOMINIOS_MIGRACAO = {
     entidades: ENTIDADES_GESTAO_PROFISSIONAIS,
     contagens: contagensGestaoProfissionais,
     carga: carregarGestaoProfissionais,
+  },
+  financeiro: {
+    descricao:
+      'Plano de contas, contas bancárias, funcionários, contas a receber e a pagar e receitas de profissionais (#306 a #313)',
+    entidades: ENTIDADES_FINANCEIRO,
+    contagens: contagensFinanceiro,
+    carga: carregarFinanceiro,
   },
 } as const satisfies Record<string, DominioMigracao>;
 
