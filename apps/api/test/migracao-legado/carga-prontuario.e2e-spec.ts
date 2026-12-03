@@ -227,8 +227,11 @@ describe('Carga do prontuário do legado (#178, e2e)', () => {
     await prisma.prontuario.create({ data: { id: outroPaciente, alergias: 'Editado no novo' } });
 
     const relatorio = await migrar();
+    // Reexecutar também não sobrescreve.
+    const reexecucao = await migrar();
 
     expect(relatorio.contagens.prontuarios).toMatchObject({ vinculados: 1, criados: 0 });
+    expect(reexecucao.contagens.prontuarios).toMatchObject({ vinculados: 1, atualizados: 0 });
     expect(
       (await prisma.prontuario.findUniqueOrThrow({ where: { id: outroPaciente } })).alergias,
     ).toBe('Editado no novo');
@@ -289,11 +292,14 @@ describe('Carga do prontuário do legado (#178, e2e)', () => {
       },
     });
 
+    await migrar();
+    // Reexecutar também não altera o atendimento aberto no novo.
     const relatorio = await migrar();
 
     expect(relatorio.contagens['evolucoes_atendimento:atendimentos']).toMatchObject({
-      criados: 1,
+      inalterados: 1,
       vinculados: 1,
+      atualizados: 0,
     });
     const atendimento = await prisma.atendimento.findUniqueOrThrow({
       where: { id: existente.id },

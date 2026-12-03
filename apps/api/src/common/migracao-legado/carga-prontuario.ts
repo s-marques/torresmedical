@@ -91,17 +91,18 @@ export async function carregarProntuarios(
       ctx.recusar('prontuarios', linha.id, MOTIVOS_RECUSA_PRONTUARIO.semConteudo);
       continue;
     }
-    // O prontuário é um por paciente (id = paciente): o que a clínica já preencheu prevalece.
-    const jaMigrado = await ctx.novoIdSeMigrado('prontuarios', linha.id);
-    if (!jaMigrado) {
-      const existente = await ctx.prisma.prontuario.findUnique({
+    // O prontuário é um por paciente (id = paciente): o que a clínica já preencheu prevalece,
+    // também ao reexecutar.
+    const existente = await ctx.vinculoExistente('prontuarios', linha.id, async () => {
+      const preenchido = await ctx.prisma.prontuario.findUnique({
         where: { id: pacienteId },
         select: { id: true },
       });
-      if (existente) {
-        await ctx.vincular('prontuarios', linha.id, existente.id);
-        continue;
-      }
+      return preenchido?.id ?? null;
+    });
+    if (existente) {
+      await ctx.vincular('prontuarios', linha.id, existente);
+      continue;
     }
     await ctx.upsertPorLegadoId('prontuarios', linha.id, { ...dados, id: pacienteId });
   }
@@ -264,15 +265,16 @@ async function gravarAtendimento(
 ): Promise<string> {
   const entidade = 'evolucoes_atendimento:atendimentos';
   const legadoId = atendimento.agendamentoIdLegado;
-  if (!(await ctx.novoIdSeMigrado(entidade, legadoId))) {
-    const existente = await ctx.prisma.atendimento.findUnique({
+  const existente = await ctx.vinculoExistente(entidade, legadoId, async () => {
+    const aberto = await ctx.prisma.atendimento.findUnique({
       where: { agendamentoId },
       select: { id: true },
     });
-    if (existente) {
-      await ctx.vincular(entidade, legadoId, existente.id);
-      return existente.id;
-    }
+    return aberto?.id ?? null;
+  });
+  if (existente) {
+    await ctx.vincular(entidade, legadoId, existente);
+    return existente;
   }
   const { novoId } = await ctx.upsertPorLegadoId(entidade, legadoId, {
     pacienteId: atendimento.pacienteId,
