@@ -5,6 +5,7 @@ import type { BypassAgenteService } from '../../../configuracoes-gestao/bypass-a
 import type { BaseConhecimentoService } from '../../../configuracoes-gestao/base-conhecimento/base-conhecimento.service';
 import type { AgenteInstrucoesExtrasService } from '../../../configuracoes-gestao/instrucoes-agente/agente-instrucoes-extras.service';
 import type { AgenteInstrucoesService } from '../../../configuracoes-gestao/instrucoes-agente/agente-instrucoes.service';
+import type { ContatoLgpdService } from './contato-lgpd.service';
 import type { AtendimentoHumanoService } from '../atendimento-humano.service';
 import type { AgendamentoIaService } from './agendamento-ia.service';
 import type { AnalisadorIaService } from './analisador-ia.service';
@@ -37,6 +38,7 @@ function setup(
     maisNovas?: number;
     historico?: Record<string, unknown>[];
     agenda?: Record<string, unknown> | null;
+    precisaDeAviso?: boolean;
   } = {},
 ) {
   const conversa =
@@ -45,7 +47,13 @@ function setup(
       : {
           id: CONVERSA,
           status: 'BOT',
-          contato: { nome: 'Contato Teste', telefone: '5565900000001', pacienteId: 'p1' },
+          contato: {
+            id: 'ct1',
+            nome: 'Contato Teste',
+            telefone: '5565900000001',
+            pacienteId: 'p1',
+            optOutEm: null,
+          },
           canal: { profissionalId: PROFISSIONAL },
           ...parcial.conversa,
         };
@@ -101,6 +109,12 @@ function setup(
     tratar: jest.fn().mockResolvedValue(parcial.agenda ?? null),
   };
   const humano = { registrarTransferencia: jest.fn().mockResolvedValue(undefined) };
+  const lgpd = {
+    precisaDeAviso: jest.fn().mockResolvedValue(parcial.precisaDeAviso ?? false),
+    registrarAviso: jest.fn().mockResolvedValue(undefined),
+    registrarOptOut: jest.fn().mockResolvedValue(new Date()),
+    registrarOptIn: jest.fn().mockResolvedValue(undefined),
+  };
   const servico = new PrimeiroAtendimentoIaService(
     { tx } as unknown as TransactionHost<PrismaAdapter>,
     { publish: jest.fn().mockResolvedValue(undefined) } as unknown as EventPublisher,
@@ -120,8 +134,9 @@ function setup(
     { criarParaConversa: jest.fn() } as unknown as LeadsWhatsappService,
     agendaIa as unknown as AgendamentoIaService,
     humano as unknown as AtendimentoHumanoService,
+    lgpd as unknown as ContatoLgpdService,
   );
-  return { servico, tx, analisador, base, agendaIa, humano };
+  return { servico, tx, analisador, base, agendaIa, humano, lgpd };
 }
 
 describe('PrimeiroAtendimentoIaService', () => {
@@ -215,5 +230,123 @@ describe('PrimeiroAtendimentoIaService', () => {
     const resultado = await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
     expect(resultado).toBe('RESPONDEU');
     expect(tx.decisaoIaWhatsapp.create.mock.calls[0]![0].data.agendamentoId).toBeNull();
+  });
+
+  describe('LGPD (#177)', () => {
+    const contatoEmOptOut = {
+      id: 'ct1',
+      nome: 'Contato Teste',
+      telefone: '5565900000001',
+      pacienteId: null,
+      optOutEm: DATA,
+    };
+
+    it('"PARAR" registra o opt-out, confirma por mensagem, encerra o bot e não chama o modelo', async () => {
+      const { servico, tx, analisador, lgpd } = setup({ mensagem: { conteudo: ' Parar. ' } });
+
+      const resultado = await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
+
+      expect(resultado).toBe('OPT_OUT');
+      expect(lgpd.registrarOptOut).toHaveBeenCalledWith('ct1', 'WHATSAPP');
+      expect(analisador.analisar).not.toHaveBeenCalled();
+      expect(tx.mensagemWhatsapp.create.mock.calls[0]![0].data).toMatchObject({
+        autor: 'ASSISTENTE_VIRTUAL',
+        conteudo: expect.stringContaining('não receberá mais mensagens'),
+      });
+      expect(tx.conversaWhatsapp.update).toHaveBeenCalledWith({
+        where: { id: CONVERSA },
+        data: { status: 'FINALIZADA' },
+      });
+      expect(tx.decisaoIaWhatsapp.create.mock.calls[0]![0].data).toMatchObject({
+        decisao: 'OPT_OUT',
+      });
+    });
+
+    it('"PARAR" vale também com a conversa nas mãos da recepção, sem mudar o status', async () => {
+      const { servico, tx, lgpd } = setup({
+        conversa: { status: 'EM_ATENDIMENTO' },
+        mensagem: { conteudo: 'parar' },
+      });
+
+      expect(await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM })).toBe(
+        'OPT_OUT',
+      );
+      expect(lgpd.registrarOptOut).toHaveBeenCalled();
+      expect(tx.conversaWhatsapp.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'FINALIZADA' } }),
+      );
+    });
+
+    it('"PARAR" é tratado mesmo que tenha chegado outra mensagem depois', async () => {
+      const { servico, lgpd } = setup({ mensagem: { conteudo: 'parar' }, maisNovas: 2 });
+      expect(await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM })).toBe(
+        'OPT_OUT',
+      );
+      expect(lgpd.registrarOptOut).toHaveBeenCalled();
+    });
+
+    it('"VOLTAR" desfaz o opt-out e confirma, sem encerrar a conversa', async () => {
+      const { servico, tx, lgpd } = setup({ mensagem: { conteudo: 'VOLTAR' } });
+
+      expect(await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM })).toBe(
+        'RESPONDEU',
+      );
+      expect(lgpd.registrarOptIn).toHaveBeenCalledWith('ct1', 'WHATSAPP');
+      expect(tx.conversaWhatsapp.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'FINALIZADA' } }),
+      );
+    });
+
+    it('frase que só contém a palavra não conta como opt-out', async () => {
+      const { servico, lgpd } = setup({ mensagem: { conteudo: 'quero parar de pagar o plano' } });
+      await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
+      expect(lgpd.registrarOptOut).not.toHaveBeenCalled();
+    });
+
+    it('contato em opt-out não é respondido pela IA: vai para a recepção sem mensagem', async () => {
+      const { servico, tx, analisador, humano } = setup({
+        conversa: { contato: contatoEmOptOut },
+      });
+
+      const resultado = await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
+
+      expect(resultado).toBe('TRANSFERIU');
+      expect(analisador.analisar).not.toHaveBeenCalled();
+      expect(tx.mensagemWhatsapp.create).not.toHaveBeenCalled();
+      expect(humano.registrarTransferencia).toHaveBeenCalledWith(
+        expect.objectContaining({ motivo: 'CONTATO_OPT_OUT' }),
+      );
+    });
+
+    it('a primeira resposta da IA leva o aviso de atendimento automatizado e registra o consentimento', async () => {
+      const { servico, tx, lgpd } = setup({ precisaDeAviso: true });
+
+      await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
+
+      const texto = tx.mensagemWhatsapp.create.mock.calls[0]![0].data.conteudo as string;
+      expect(texto).toContain('assistente virtual');
+      expect(texto).toContain('PARAR');
+      expect(texto.endsWith('Veja a tabela.')).toBe(true);
+      expect(lgpd.registrarAviso).toHaveBeenCalledWith('ct1');
+    });
+
+    it('depois do aviso, a resposta vai sem repeti-lo', async () => {
+      const { servico, tx, lgpd } = setup({ precisaDeAviso: false });
+      await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
+      expect(tx.mensagemWhatsapp.create.mock.calls[0]![0].data.conteudo).toBe('Veja a tabela.');
+      expect(lgpd.registrarAviso).not.toHaveBeenCalled();
+    });
+
+    it('o protocolo de risco clínico não leva o aviso', async () => {
+      const { servico, tx, lgpd } = setup({
+        precisaDeAviso: true,
+        mensagem: { conteudo: 'quero me matar' },
+      });
+      await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
+      expect(tx.mensagemWhatsapp.create.mock.calls[0]![0].data.conteudo).not.toContain(
+        'assistente virtual da clínica',
+      );
+      expect(lgpd.registrarAviso).not.toHaveBeenCalled();
+    });
   });
 });

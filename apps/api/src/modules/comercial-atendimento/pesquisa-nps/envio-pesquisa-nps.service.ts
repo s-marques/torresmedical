@@ -47,6 +47,8 @@ export class EnvioPesquisaNpsService {
     ) {
       return false;
     }
+    // Pediu para parar pelo WhatsApp (#177): vale mesmo sem o cadastro refletir.
+    if (paciente.celular && (await this.whatsapp.contatoEmOptOut(paciente.celular))) return false;
 
     let erro: string | null = null;
     let mensagemId: string | null = null;

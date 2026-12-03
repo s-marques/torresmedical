@@ -18,6 +18,7 @@ import { AgendamentoIaService } from '../agendamento-ia.service';
 import { AnalisadorIaService } from '../analisador-ia.service';
 import { TEXTO_PACIENTE_NAO_IDENTIFICADO } from '../mensagens-agenda-ia';
 import type { AtendimentoHumanoService } from '../../atendimento-humano.service';
+import type { ContatoLgpdService } from '../contato-lgpd.service';
 import type { LeadsWhatsappService } from '../leads-whatsapp.service';
 import { PrimeiroAtendimentoIaService } from '../primeiro-atendimento-ia.service';
 
@@ -70,7 +71,13 @@ function montar(roteiro: Roteiro) {
   const conversa = {
     id: CONVERSA,
     status: 'BOT',
-    contato: { nome: 'Contato Teste', telefone: '5565900000001', pacienteId: null },
+    contato: {
+      id: 'ct1',
+      optOutEm: null,
+      nome: 'Contato Teste',
+      telefone: '5565900000001',
+      pacienteId: null,
+    },
     canal: { profissionalId: null },
   };
   const tx = {
@@ -132,6 +139,12 @@ function montar(roteiro: Roteiro) {
     leads as unknown as LeadsWhatsappService,
     agendaSemPaciente(tx),
     humano as unknown as AtendimentoHumanoService,
+    {
+      precisaDeAviso: jest.fn().mockResolvedValue(false),
+      registrarAviso: jest.fn(),
+      registrarOptOut: jest.fn(),
+      registrarOptIn: jest.fn(),
+    } as unknown as ContatoLgpdService,
   );
   return { servico, tx, responder, leads, events, humano };
 }

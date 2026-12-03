@@ -3018,5 +3018,47 @@
       "RISCO_CLINICO": "Risco clínico",
       "OUTRO": "Outro assunto"
     }
+  },
+  "monitoramentoIa": {
+    "titulo": "Monitoramento IA",
+    "descricao": "Acompanhe a qualidade da IA no primeiro atendimento e os controles de LGPD.",
+    "filtros": "Filtros",
+    "numero": "Número",
+    "todosNumeros": "Todos os números",
+    "periodoInvalido": "Informe um período válido (a data inicial deve ser anterior ou igual à final).",
+    "erro": "Não foi possível carregar os indicadores.",
+    "tentarDeNovo": "Tentar de novo",
+    "indicadores": "Indicadores",
+    "conversas": "Conversas",
+    "resolvidasPelaIa": "Resolvidas pela IA",
+    "transferidas": "Transferidas para a recepção",
+    "agendamentos": "Agendamentos feitos pela IA",
+    "conversoesLead": "Conversões de lead",
+    "tempoPrimeiraResposta": "Tempo médio de primeira resposta",
+    "semResposta": "Conversas sem resposta",
+    "transferenciasPorMotivo": "Transferências por motivo",
+    "semTransferencias": "Nenhuma transferência no período.",
+    "lgpd": {
+      "titulo": "LGPD no atendimento automatizado",
+      "descricao": "Aviso de atendimento automatizado, consentimento e opt-out. Cada registro fica na tela Auditoria.",
+      "avisos": "Avisos de atendimento automatizado enviados",
+      "optOuts": "Pedidos de opt-out",
+      "optIns": "Pedidos para voltar a receber",
+      "emOptOut": "Contatos em opt-out hoje"
+    },
+    "motivos": {
+      "SEM_RESPOSTA_NA_BASE": "A IA não encontrou a resposta na base de conhecimento",
+      "PEDIDO_DE_AGENDA": "Pedido de agenda",
+      "MIDIA_NAO_SUPORTADA": "Mídia que a IA não interpreta",
+      "IA_INDISPONIVEL": "IA indisponível",
+      "RESPOSTA_INVALIDA": "Resposta da IA inválida",
+      "NUMERO_EM_BYPASS": "Número em bypass do agente",
+      "RISCO_CLINICO": "Risco clínico",
+      "PACIENTE_NAO_IDENTIFICADO": "Paciente não identificado",
+      "SEM_HORARIO_DISPONIVEL": "Sem horário disponível",
+      "AGENDAMENTO_NAO_ENCONTRADO": "Agendamento não encontrado",
+      "CONTATO_OPT_OUT": "Contato pediu para não receber mensagens automáticas",
+      "SEM_MOTIVO": "Sem motivo registrado"
+    }
   }
 }

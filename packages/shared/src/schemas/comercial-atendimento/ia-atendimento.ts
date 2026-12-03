@@ -31,6 +31,8 @@ export const DECISOES_IA = [
   'AGENDOU',
   'REAGENDOU',
   'CANCELOU',
+  /** A pessoa pediu para não receber mais mensagens (#177). */
+  'OPT_OUT',
 ] as const;
 export type DecisaoIa = (typeof DECISOES_IA)[number];
 
@@ -47,6 +49,8 @@ export const MOTIVOS_TRANSFERENCIA_IA = [
   'PACIENTE_NAO_IDENTIFICADO',
   'SEM_HORARIO_DISPONIVEL',
   'AGENDAMENTO_NAO_ENCONTRADO',
+  /** O contato pediu para não receber mensagens automáticas (#177). */
+  'CONTATO_OPT_OUT',
 ] as const;
 export type MotivoTransferenciaIa = (typeof MOTIVOS_TRANSFERENCIA_IA)[number];
 

@@ -3130,5 +3130,47 @@
       "RISCO_CLINICO": "Clinical risk",
       "OUTRO": "Other subject"
     }
+  },
+  "monitoramentoIa": {
+    "titulo": "AI Monitoring",
+    "descricao": "Track the quality of the AI first response and the LGPD controls.",
+    "filtros": "Filters",
+    "numero": "Number",
+    "todosNumeros": "All numbers",
+    "periodoInvalido": "Enter a valid period (the start date must be on or before the end date).",
+    "erro": "Could not load the indicators.",
+    "tentarDeNovo": "Try again",
+    "indicadores": "Indicators",
+    "conversas": "Conversations",
+    "resolvidasPelaIa": "Resolved by the AI",
+    "transferidas": "Transferred to the front desk",
+    "agendamentos": "Appointments booked by the AI",
+    "conversoesLead": "Lead conversions",
+    "tempoPrimeiraResposta": "Average first response time",
+    "semResposta": "Unanswered conversations",
+    "transferenciasPorMotivo": "Transfers by reason",
+    "semTransferencias": "No transfers in the period.",
+    "lgpd": {
+      "titulo": "LGPD in automated service",
+      "descricao": "Automated service notice, consent and opt-out. Every record is on the Audit screen.",
+      "avisos": "Automated service notices sent",
+      "optOuts": "Opt-out requests",
+      "optIns": "Requests to receive messages again",
+      "emOptOut": "Contacts in opt-out today"
+    },
+    "motivos": {
+      "SEM_RESPOSTA_NA_BASE": "The AI did not find the answer in the knowledge base",
+      "PEDIDO_DE_AGENDA": "Scheduling request",
+      "MIDIA_NAO_SUPORTADA": "Media the AI cannot read",
+      "IA_INDISPONIVEL": "AI unavailable",
+      "RESPOSTA_INVALIDA": "Invalid AI response",
+      "NUMERO_EM_BYPASS": "Number in agent bypass",
+      "RISCO_CLINICO": "Clinical risk",
+      "PACIENTE_NAO_IDENTIFICADO": "Patient not identified",
+      "SEM_HORARIO_DISPONIVEL": "No time slot available",
+      "AGENDAMENTO_NAO_ENCONTRADO": "Appointment not found",
+      "CONTATO_OPT_OUT": "Contact asked not to receive automated messages",
+      "SEM_MOTIVO": "No reason recorded"
+    }
   }
 }

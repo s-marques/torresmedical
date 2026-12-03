@@ -100,6 +100,7 @@ export class EnvioPesquisaProfissionalService {
     let mensagemId: string | null = null;
     const canalId = await this.canais.canalParaProfissional(profissionalId);
     if (!profissional.telefone?.trim()) erro = 'SEM_TELEFONE';
+    else if (await this.whatsapp.contatoEmOptOut(profissional.telefone)) erro = 'SEM_CONSENTIMENTO';
     else if (!canalId) erro = 'SEM_CANAL';
     else {
       mensagemId = await this.whatsapp.registrar({

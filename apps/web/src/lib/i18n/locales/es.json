@@ -3130,5 +3130,47 @@
       "RISCO_CLINICO": "Riesgo clínico",
       "OUTRO": "Otro asunto"
     }
+  },
+  "monitoramentoIa": {
+    "titulo": "Monitoreo de la IA",
+    "descricao": "Siga la calidad de la IA en la primera atención y los controles de LGPD.",
+    "filtros": "Filtros",
+    "numero": "Número",
+    "todosNumeros": "Todos los números",
+    "periodoInvalido": "Indique un período válido (la fecha inicial debe ser anterior o igual a la final).",
+    "erro": "No se pudieron cargar los indicadores.",
+    "tentarDeNovo": "Intentar de nuevo",
+    "indicadores": "Indicadores",
+    "conversas": "Conversaciones",
+    "resolvidasPelaIa": "Resueltas por la IA",
+    "transferidas": "Transferidas a recepción",
+    "agendamentos": "Citas agendadas por la IA",
+    "conversoesLead": "Conversiones de lead",
+    "tempoPrimeiraResposta": "Tiempo medio de primera respuesta",
+    "semResposta": "Conversaciones sin respuesta",
+    "transferenciasPorMotivo": "Transferencias por motivo",
+    "semTransferencias": "Ninguna transferencia en el período.",
+    "lgpd": {
+      "titulo": "LGPD en la atención automatizada",
+      "descricao": "Aviso de atención automatizada, consentimiento y opt-out. Cada registro queda en la pantalla Auditoría.",
+      "avisos": "Avisos de atención automatizada enviados",
+      "optOuts": "Solicitudes de opt-out",
+      "optIns": "Solicitudes para volver a recibir",
+      "emOptOut": "Contactos en opt-out hoy"
+    },
+    "motivos": {
+      "SEM_RESPOSTA_NA_BASE": "La IA no encontró la respuesta en la base de conocimiento",
+      "PEDIDO_DE_AGENDA": "Solicitud de agenda",
+      "MIDIA_NAO_SUPORTADA": "Contenido que la IA no interpreta",
+      "IA_INDISPONIVEL": "IA no disponible",
+      "RESPOSTA_INVALIDA": "Respuesta de la IA no válida",
+      "NUMERO_EM_BYPASS": "Número en bypass del agente",
+      "RISCO_CLINICO": "Riesgo clínico",
+      "PACIENTE_NAO_IDENTIFICADO": "Paciente no identificado",
+      "SEM_HORARIO_DISPONIVEL": "Sin horario disponible",
+      "AGENDAMENTO_NAO_ENCONTRADO": "Cita no encontrada",
+      "CONTATO_OPT_OUT": "El contacto pidió no recibir mensajes automáticos",
+      "SEM_MOTIVO": "Sin motivo registrado"
+    }
   }
 }

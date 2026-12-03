@@ -189,7 +189,11 @@ export class EnviosCampanhaService {
         await tx.envioCampanha.update({ where: { id: envio.id }, data: { status: 'CANCELADO' } });
         continue;
       }
-      if (paciente && !paciente.aceitaContato) {
+      if (
+        paciente &&
+        (!paciente.aceitaContato ||
+          (paciente.celular && (await this.whatsapp.contatoEmOptOut(paciente.celular))))
+      ) {
         // Consentimento revogado depois de o envio entrar na fila: não manda (LGPD, #148).
         await tx.envioCampanha.update({ where: { id: envio.id }, data: { status: 'CANCELADO' } });
         continue;

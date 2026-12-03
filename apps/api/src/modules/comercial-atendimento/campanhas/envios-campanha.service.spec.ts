@@ -15,6 +15,8 @@ const P2 = '00000000-0000-4000-8000-0000000000d2';
 const AGORA = agoraNaClinica(new Date('2026-11-17T12:00:00.000Z'));
 
 const P_REVOGADO = '00000000-0000-4000-8000-0000000000c3';
+const P_OPT_OUT = '00000000-0000-4000-8000-0000000000c4';
+const TELEFONE_OPT_OUT = '65999990004';
 
 function montar(dados: Partial<Record<string, unknown>> = {}) {
   const tx = {
@@ -59,6 +61,15 @@ function montar(dados: Partial<Record<string, unknown>> = {}) {
           ],
           [P2, { nome: 'Bia Teste', celular: null, aceitaContato: true, ultimaCompra: null }],
           [
+            P_OPT_OUT,
+            {
+              nome: 'Dani Teste',
+              celular: TELEFONE_OPT_OUT,
+              aceitaContato: true,
+              ultimaCompra: null,
+            },
+          ],
+          [
             P_REVOGADO,
             {
               nome: 'Caio Teste',
@@ -70,7 +81,10 @@ function montar(dados: Partial<Record<string, unknown>> = {}) {
         ]),
     ),
   };
-  const whatsapp = { registrar: jest.fn(async (..._args: unknown[]) => 'mensagem-1') };
+  const whatsapp = {
+    registrar: jest.fn(async (..._args: unknown[]) => 'mensagem-1'),
+    contatoEmOptOut: jest.fn(async (telefone: string) => telefone === TELEFONE_OPT_OUT),
+  };
   const events = { publish: jest.fn(async (..._args: unknown[]) => undefined) };
   const audit = { record: jest.fn(async (..._args: unknown[]) => undefined) };
   const service = new EnviosCampanhaService(
@@ -253,6 +267,18 @@ describe('EnviosCampanhaService', () => {
       expect(whatsapp.registrar).not.toHaveBeenCalled();
       expect(tx.envioCampanha.update).toHaveBeenCalledWith({
         where: { id: 'envio-3' },
+        data: { status: 'CANCELADO' },
+      });
+    });
+
+    it('contato que pediu para parar pelo WhatsApp não recebe, mesmo com o cadastro aceitando (#177)', async () => {
+      const { service, whatsapp, tx } = montar({
+        envios: [envio({ id: 'envio-4', pacienteId: P_OPT_OUT })],
+      });
+      expect(await service.enfileirar(AGORA)).toBe(0);
+      expect(whatsapp.registrar).not.toHaveBeenCalled();
+      expect(tx.envioCampanha.update).toHaveBeenCalledWith({
+        where: { id: 'envio-4' },
         data: { status: 'CANCELADO' },
       });
     });

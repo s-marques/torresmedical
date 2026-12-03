@@ -26,6 +26,7 @@ export const ROTULO_MOTIVO_TRANSFERENCIA: Readonly<
   PACIENTE_NAO_IDENTIFICADO: 'Paciente não identificado',
   SEM_HORARIO_DISPONIVEL: 'Sem horário disponível',
   AGENDAMENTO_NAO_ENCONTRADO: 'Agendamento não encontrado',
+  CONTATO_OPT_OUT: 'Contato pediu para não receber mensagens automáticas',
 };
 
 const msg = (chave: string, params?: Record<string, number>) => () =>
