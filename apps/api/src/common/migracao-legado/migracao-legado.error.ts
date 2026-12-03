@@ -8,7 +8,8 @@ export type CodigoMigracaoLegado =
   | 'LEGADO_ID_INVALIDO'
   | 'EMPRESA_INEXISTENTE'
   | 'DOMINIO_DESCONHECIDO'
-  | 'CONFIGURACAO_AUSENTE';
+  | 'CONFIGURACAO_AUSENTE'
+  | 'DOMINIO_PRE_REQUISITO';
 
 /**
  * Erro da ferramenta de migração (roda em script, sem HTTP): por isso não é `BusinessException`

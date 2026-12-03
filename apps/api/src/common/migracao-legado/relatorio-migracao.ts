@@ -62,10 +62,11 @@ export async function gravarRelatorio(
 
 /** Resumo para o terminal: uma linha por entidade. */
 export function resumoRelatorio(relatorio: RelatorioMigracao): string {
+  const largura = Math.max(24, ...relatorio.reconciliacao.map((r) => r.entidade.length));
   const linhas = relatorio.reconciliacao.map((r) => {
     const c = relatorio.contagens[r.entidade];
     return [
-      r.entidade.padEnd(24),
+      r.entidade.padEnd(largura),
       `legado ${String(r.legado).padStart(6)}`,
       `novo ${String(r.novo).padStart(6)}`,
       `recusados ${String(r.recusados).padStart(4)}`,

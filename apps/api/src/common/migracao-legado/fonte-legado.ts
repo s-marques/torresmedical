@@ -53,3 +53,20 @@ export class FonteLegadoPg implements FonteLegado {
     if (this.conectado) await this.cliente.end();
   }
 }
+
+/**
+ * Contagem de linhas no legado por entidade, para a reconciliação. Cada consulta recebe o tenant
+ * em `$1` e devolve `total`. As consultas vêm de listas fixas no código, nunca de entrada externa.
+ */
+export async function contarNoLegado(
+  fonte: FonteLegado,
+  tenantId: number,
+  consultas: Readonly<Record<string, string>>,
+): Promise<Record<string, number>> {
+  const contagens: Record<string, number> = {};
+  for (const [entidade, sql] of Object.entries(consultas)) {
+    const [linha] = await fonte.consultar<{ total: string }>(sql, [tenantId]);
+    contagens[entidade] = Number(linha?.total ?? 0);
+  }
+  return contagens;
+}

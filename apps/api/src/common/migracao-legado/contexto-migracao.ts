@@ -296,6 +296,35 @@ export class ContextoMigracao {
     return registro?.novoId ?? null;
   }
 
+  /**
+   * uuid novo de um registro migrado por **outro domínio** (ex.: o paciente, na carga da agenda).
+   * Só lê o de-para; `null` se o registro não migrou (recusado lá).
+   */
+  async idDeOutroDominio(entidade: string, legadoId: IdLegado): Promise<string | null> {
+    const registro = await this.tx.migracaoLegadoId.findUnique({
+      where: { entidade_legadoId: { entidade, legadoId: paraBigInt(legadoId) } },
+    });
+    return registro?.novoId ?? null;
+  }
+
+  /**
+   * Para a carga quando um domínio anterior ainda não rodou: alguma das `entidades` não tem
+   * de-para. A carga de um domínio só lê o de-para dos outros, então a ordem dos domínios importa.
+   */
+  async exigirDominio(dominio: string, entidades: readonly string[]): Promise<void> {
+    const faltando: string[] = [];
+    for (const entidade of entidades) {
+      const total = await this.tx.migracaoLegadoId.count({ where: { entidade } });
+      if (total === 0) faltando.push(entidade);
+    }
+    if (faltando.length > 0) {
+      throw new MigracaoLegadoError(
+        'DOMINIO_PRE_REQUISITO',
+        `Rode o domínio ${dominio} antes (sem de-para de ${faltando.join(', ')})`,
+      );
+    }
+  }
+
   /** Registra aviso (sem interromper) quando a data está fora da janela plausível. */
   conferirData(entidade: string, legadoId: IdLegado, campo: string, data: Date | null): void {
     if (!data) return;
