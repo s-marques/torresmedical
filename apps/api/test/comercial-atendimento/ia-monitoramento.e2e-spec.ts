@@ -242,7 +242,7 @@ describe('IA: monitoramento e LGPD (e2e)', () => {
     it('401 sem token e 403 sem permissão', async () => {
       await request(app.getHttpServer()).get(BASE).expect(401);
       const semPermissao = await criarUsuarioTeste(app, {
-        permissoes: ['configuracoes-gestao.agentes-ia.ver'],
+        permissoes: ['comercial-atendimento.whatsapp.ver'],
       });
       const res = await comUsuario(app, semPermissao).get(BASE).expect(403);
       expect(res.body).toMatchObject({ message: 'Sem permissão' });
