@@ -20,11 +20,12 @@ pnpm migracao:legado --dominio prontuario
 pnpm migracao:legado --dominio gestao-profissionais
 pnpm migracao:legado --dominio financeiro
 pnpm migracao:legado --dominio compras-estoque
+pnpm migracao:legado --dominio whatsapp
 ```
 
 | Opção | Padrão | Uso |
 |---|---|---|
-| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais`, `financeiro` ou `compras-estoque`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
+| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais`, `financeiro`, `compras-estoque` ou `whatsapp`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
 | `--dry-run` | desligado | executa tudo e desfaz no fim |
 | `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
 | `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
@@ -32,7 +33,7 @@ pnpm migracao:legado --dominio compras-estoque
 - **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
 - **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
   #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para. Os domínios
-  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro` → `compras-estoque`): cada
+  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro` → `compras-estoque` → `whatsapp`): cada
   um lê o de-para dos anteriores e para
   com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
 - **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
@@ -272,6 +273,44 @@ títulos a pagar). Roda depois do financeiro para ligar as compras aos títulos.
 
 Códigos de recusa: `STATUS_DESCONHECIDO`, `FORNECEDOR_NAO_MIGRADO`, `COMPRA_NAO_MIGRADA`,
 `PRODUTO_NAO_MIGRADO`, `QUANTIDADE_ZERO`, `AJUSTE_SEM_DIRECAO`, `MOVIMENTACAO_INVALIDA`.
+
+### Domínio `whatsapp`
+
+| Origem no legado | Destino | Chave de idempotência |
+|---|---|---|
+| `tags` | `TagAtendimento` | id do legado (a tag com o mesmo nome no novo só é vinculada) |
+| números distintos de `conversas` | `ContatoWhatsapp` | entidade `conversas:contato` (id da primeira conversa do número); o contato que já existe com o mesmo telefone só é vinculado |
+| `conversas` | `ConversaWhatsapp` | id do legado |
+| `conversa_tags` | `ConversaTag` | id do legado (o de-para aponta para a conversa: a tabela não tem id) |
+| `mensagens` | `MensagemWhatsapp` | id do legado |
+| `whatsapp_anuncio_origem` | `AnuncioOrigemWhatsapp` | id do legado (o clique com o mesmo `wa_message_id` no novo só é vinculado) |
+| `regras_agente` | `AgenteRegra` | id do legado (a regra com o mesmo nome no novo só é vinculada) |
+
+Pré-requisito: `cadastros` (pacientes e usuários). Regras em
+[`whatsapp-legado-de-para.md`](../decisoes/whatsapp-legado-de-para.md) (#293).
+
+- **Canal:** o legado não tem canais (#173). As conversas vão para o canal "Legado", criado pela
+  carga sem número e desconectado.
+- **Contatos:** um por número normalizado (`normalizarTelefoneWhatsapp`), com nome, foto e paciente
+  da conversa mais recente que os tem. Número fora do formato brasileiro: aviso
+  `TELEFONE_FORA_DO_PADRAO`.
+- **Conversas:** status, atendente, última transferência, resumo do assistente e o resumo do
+  anúncio mais recente (como o `AnunciosWhatsappService` grava).
+- **Mensagens:** direção, autor, tipo e status pelo de-para da #293. Sem o bucket do fornecedor,
+  toda mídia fica `midiaIndisponivel` (aviso `MIDIA_NAO_MIGRADA`). Placeholders (`media` e `text`
+  com mídia) viram texto com mídia indisponível e `reaction` vira reação (dev, 03/12/2026). Apagada:
+  o texto vai para `conteudoOriginal`. Edições: o array `edits` vai para `edicoes`; os eventos de
+  edição em linhas separadas (`metadata.edicao_de`) entram na mensagem original, que passa a ter o
+  texto da última edição (recusa `EDICAO_INCORPORADA`; dev, 03/12/2026). A citação de um evento
+  aponta para a original.
+- **Origem de anúncio** (#294): um registro por clique, ligado à conversa e à mensagem.
+- **Regras do agente** (#297): modo, condição (validada pelo schema do cadastro), mensagens e
+  ordem. O nome perde o acento (`nao_vender_convênio` → `nao_vender_convenio`, aviso
+  `NOME_SEM_ACENTO`; dev, 03/12/2026).
+
+Códigos de recusa: `TAG_SEM_NOME`, `STATUS_DESCONHECIDO`, `SEM_TELEFONE`, `CONVERSA_NAO_MIGRADA`,
+`TAG_NAO_MIGRADA`, `REMETENTE_TIPO_OU_STATUS_DESCONHECIDO`, `EDICAO_INCORPORADA`,
+`SEM_ID_EXTERNO`, `REGRA_INVALIDA`, `CONDICAO_INVALIDA`.
 
 ## Tabela de-para `migracao_legado_ids`
 
