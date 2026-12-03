@@ -9,20 +9,24 @@ labels: divergencia-paralelo
 agendamento ou prints com os dados pessoais cobertos. Roteiro: docs/migracao/checklist-desligamento-drintelli.md -->
 
 ## Onde
+
 - Módulo/tela: <!-- Agenda, Recepção, Prontuários... -->
 - Data/hora da ocorrência:
 - Registro: <!-- id ou número no novo e no legado -->
 
 ## O que aconteceu
+
 - Passos:
 - No DrIntelli (esperado):
 - No sistema novo (obtido):
 - Prints:
 
 ## Impacto
+
 <!-- Atrapalha a operação? Há contorno? -->
 
 ## Desfecho
+
 <!-- Preencher ao fechar: corrigido (link do PR) ou aceito pelo cliente (quem e quando). -->
 
 Relacionada a #179
