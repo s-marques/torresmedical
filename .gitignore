@@ -37,3 +37,6 @@ auth.json
 # PoC #173: config com tokens e evidências da execução
 *.local.json
 *.local.jsonl
+
+# Relatórios da migração do legado (#178): ficam só na máquina de quem roda
+migracao-relatorios/

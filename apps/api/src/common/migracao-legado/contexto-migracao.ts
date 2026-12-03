@@ -1,9 +1,13 @@
+import { Prisma } from '../../generated/prisma/client';
+import { SYSTEM_USER_ID } from '../audit/audit.constants';
+import { toAuditJson } from '../audit/audit-json';
 import type { PrismaService } from '../prisma/prisma.service';
 import { MigracaoLegadoError } from './migracao-legado.error';
 import type { EntidadeLegado } from './plano-de-carga';
 
 /** Cliente de uma transação do Prisma (ou o próprio client). */
-export type ClientePrisma = Pick<PrismaService, 'migracaoLegadoId'> & Record<string, unknown>;
+export type ClientePrisma = Pick<PrismaService, 'migracaoLegadoId' | 'auditLog'> &
+  Record<string, unknown>;
 
 interface DelegateMigravel {
   findUnique(args: { where: { id: string } }): Promise<unknown>;
@@ -11,16 +15,22 @@ interface DelegateMigravel {
   update(args: { where: { id: string }; data: Record<string, unknown> }): Promise<unknown>;
 }
 
-export type IdLegado = number | bigint;
+export type IdLegado = number | bigint | string;
 
 export interface ResultadoUpsert {
   novoId: string;
-  acao: 'criado' | 'atualizado';
+  acao: 'criado' | 'atualizado' | 'inalterado';
 }
 
 export interface ContagemEntidade {
   criados: number;
   atualizados: number;
+  /** Já migrado e sem diferença: não é regravado nem auditado de novo. */
+  inalterados: number;
+  /** Registro que já existia no sistema novo (casado pela chave natural): só o de-para é gravado. */
+  vinculados: number;
+  /** Linhas do legado que não migraram; o motivo fica em `recusas`. */
+  recusados: number;
 }
 
 export interface AvisoMigracao {
@@ -29,11 +39,31 @@ export interface AvisoMigracao {
   mensagem: string;
 }
 
+/** Linha do legado que não migrou. O motivo é um código estável, sem dados pessoais. */
+export interface RecusaMigracao {
+  entidade: string;
+  legadoId: string;
+  motivo: string;
+}
+
 export interface LinhaReconciliacao {
   entidade: string;
   legado: number;
+  /** Registros do legado com de-para (criados, atualizados ou vinculados). */
   novo: number;
+  recusados: number;
+  /** `legado - novo`. */
   diferenca: number;
+  /** `legado - novo - recusados`: deve ser zero (critério de aceite da #178). */
+  naoExplicado: number;
+}
+
+export interface AuditoriaMigracao {
+  action: 'CREATE' | 'UPDATE';
+  entity: string;
+  entityId: string;
+  before?: unknown;
+  after?: unknown;
 }
 
 /** Janela em que uma data do legado é considerada plausível; fora dela vira aviso no relatório. */
@@ -42,19 +72,57 @@ export const ANOS_FUTURO_PLAUSIVEL = 5;
 
 function paraBigInt(valor: IdLegado): bigint {
   if (typeof valor === 'bigint') return valor;
+  if (typeof valor === 'string') {
+    if (!/^\d{1,19}$/.test(valor)) {
+      throw new MigracaoLegadoError('LEGADO_ID_INVALIDO', `Id do legado inválido: ${valor}`);
+    }
+    return BigInt(valor);
+  }
   if (!Number.isSafeInteger(valor)) {
     throw new MigracaoLegadoError('LEGADO_ID_INVALIDO', `Id do legado inválido: ${valor}`);
   }
   return BigInt(valor);
 }
 
+/** Nome da entidade no audit_log: o informado ou o model do Prisma em PascalCase. */
+export function entidadeDeAuditoria(definicao: EntidadeLegado): string {
+  return (
+    definicao.auditoria ?? definicao.modelo.charAt(0).toUpperCase() + definicao.modelo.slice(1)
+  );
+}
+
+const NUMERO_DECIMAL = /^-?\d+(\.\d+)?$/;
+
+/** Valor comparável: o JSON da auditoria, com decimal em número ("290.00" e Decimal(290) empatam). */
+function comparavel(valor: unknown): string {
+  const json = toAuditJson(valor);
+  return JSON.stringify(
+    typeof json === 'string' && NUMERO_DECIMAL.test(json) ? Number(json) : json,
+  );
+}
+
+/** Algum campo de `dados` difere do registro gravado. */
+export function mudou(anterior: unknown, dados: Record<string, unknown>): boolean {
+  const atual = (anterior ?? {}) as Record<string, unknown>;
+  return Object.entries(dados).some(
+    ([campo, valor]) => comparavel(valor) !== comparavel(atual[campo]),
+  );
+}
+
+function jsonOuNulo(valor: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  return toAuditJson(valor) ?? Prisma.DbNull;
+}
+
 /**
  * Operações disponíveis dentro de uma migração (`MigracaoLegadoService.executar`): todas rodam na
  * mesma transação, então o modo dry-run enxerga o que gravou e desfaz tudo no fim.
+ * Cada criação e alteração grava o `audit_log` com o usuário `system` (CLAUDE.md, seção 4:
+ * operação em lote sem request HTTP).
  */
 export class ContextoMigracao {
   readonly contagens = new Map<string, ContagemEntidade>();
   readonly avisos: AvisoMigracao[] = [];
+  readonly recusas: RecusaMigracao[] = [];
   private readonly porNome: Map<string, EntidadeLegado>;
 
   constructor(
@@ -63,7 +131,23 @@ export class ContextoMigracao {
     private readonly agora: () => Date = () => new Date(),
   ) {
     this.porNome = new Map(entidades.map((e) => [e.nome, e]));
-    for (const e of entidades) this.contagens.set(e.nome, { criados: 0, atualizados: 0 });
+    for (const e of entidades) {
+      this.contagens.set(e.nome, {
+        criados: 0,
+        atualizados: 0,
+        inalterados: 0,
+        vinculados: 0,
+        recusados: 0,
+      });
+    }
+  }
+
+  /**
+   * Client da transação, para leituras (chave natural) e escritas que o contexto não cobre (ex.:
+   * vínculos N:N). Quem escreve por aqui audita com `auditar`.
+   */
+  get prisma(): Prisma.TransactionClient {
+    return this.tx as unknown as Prisma.TransactionClient;
   }
 
   /**
@@ -79,51 +163,120 @@ export class ContextoMigracao {
     const definicao = this.definicao(entidade);
     const id = paraBigInt(legadoId);
     const delegate = this.delegate(definicao);
+    const auditoria = entidadeDeAuditoria(definicao);
 
     const existente = await this.tx.migracaoLegadoId.findUnique({
       where: { entidade_legadoId: { entidade, legadoId: id } },
     });
     const contagem = this.contagens.get(entidade)!;
+    const anterior = existente
+      ? await delegate.findUnique({ where: { id: existente.novoId } })
+      : null;
 
-    if (existente && (await delegate.findUnique({ where: { id: existente.novoId } }))) {
-      await delegate.update({ where: { id: existente.novoId }, data: dados });
+    if (existente && anterior) {
+      if (!mudou(anterior, dados)) {
+        contagem.inalterados++;
+        return { novoId: existente.novoId, acao: 'inalterado' };
+      }
+      const depois = await delegate.update({ where: { id: existente.novoId }, data: dados });
       await this.tx.migracaoLegadoId.update({
         where: { id: existente.id },
         data: { migradoEm: this.agora() },
+      });
+      await this.auditar({
+        action: 'UPDATE',
+        entity: auditoria,
+        entityId: existente.novoId,
+        before: anterior,
+        after: depois,
       });
       contagem.atualizados++;
       return { novoId: existente.novoId, acao: 'atualizado' };
     }
 
     const criado = await delegate.create({ data: dados });
-    if (existente) {
-      // De-para órfão (registro novo apagado depois): aponta para o registro recriado.
-      await this.tx.migracaoLegadoId.update({
-        where: { id: existente.id },
-        data: { novoId: criado.id, novoModelo: definicao.modelo, migradoEm: this.agora() },
-      });
-    } else {
-      await this.tx.migracaoLegadoId.create({
-        data: { entidade, legadoId: id, novoModelo: definicao.modelo, novoId: criado.id },
-      });
-    }
+    await this.gravarDePara(definicao, id, criado.id, existente?.id);
+    await this.auditar({ action: 'CREATE', entity: auditoria, entityId: criado.id, after: criado });
     contagem.criados++;
     return { novoId: criado.id, acao: 'criado' };
   }
 
+  /**
+   * Liga o id do legado a um registro que já existe no sistema novo (casado pela chave natural,
+   * como o código da origem ou o e-mail do usuário). Não altera o registro: só o de-para.
+   */
+  async vincular(entidade: string, legadoId: IdLegado, novoId: string): Promise<void> {
+    const definicao = this.definicao(entidade);
+    const id = paraBigInt(legadoId);
+    const existente = await this.tx.migracaoLegadoId.findUnique({
+      where: { entidade_legadoId: { entidade, legadoId: id } },
+    });
+    if (existente?.novoId === novoId) {
+      await this.tx.migracaoLegadoId.update({
+        where: { id: existente.id },
+        data: { migradoEm: this.agora() },
+      });
+    } else {
+      await this.gravarDePara(definicao, id, novoId, existente?.id);
+    }
+    this.contagens.get(entidade)!.vinculados++;
+  }
+
+  /** Cria um registro sem id do legado (ex.: especialidade citada só por nome), com auditoria. */
+  async criarAuditado(
+    modelo: string,
+    entidadeAuditoria: string,
+    dados: Record<string, unknown>,
+  ): Promise<{ id: string }> {
+    const delegate = this.delegate({ nome: modelo, modelo });
+    const criado = await delegate.create({ data: dados });
+    await this.auditar({
+      action: 'CREATE',
+      entity: entidadeAuditoria,
+      entityId: criado.id,
+      after: criado,
+    });
+    return criado;
+  }
+
+  /** Grava o `audit_log` da migração (usuário `system`, sem request). */
+  async auditar(registro: AuditoriaMigracao): Promise<void> {
+    await this.tx.auditLog.create({
+      data: {
+        userId: SYSTEM_USER_ID,
+        action: registro.action,
+        entity: registro.entity,
+        entityId: registro.entityId,
+        before: jsonOuNulo(registro.before),
+        after: jsonOuNulo(registro.after),
+        requestId: null,
+        ip: null,
+      },
+    });
+  }
+
+  /** Registra a linha do legado que não migrou, com um código de motivo (vai para a conciliação). */
+  recusar(entidade: string, legadoId: IdLegado, motivo: string): void {
+    this.definicao(entidade);
+    this.recusas.push({ entidade, legadoId: String(legadoId), motivo });
+    this.contagens.get(entidade)!.recusados++;
+  }
+
+  /** Aviso no relatório, sem interromper a carga. A mensagem não deve levar dado pessoal. */
+  avisar(entidade: string, legadoId: IdLegado, mensagem: string): void {
+    this.avisos.push({ entidade, legadoId: String(legadoId), mensagem });
+  }
+
   /** uuid novo do registro migrado; falha se a entidade-pai ainda não foi carregada. */
   async resolverNovoId(entidade: string, legadoId: IdLegado): Promise<string> {
-    this.definicao(entidade);
-    const registro = await this.tx.migracaoLegadoId.findUnique({
-      where: { entidade_legadoId: { entidade, legadoId: paraBigInt(legadoId) } },
-    });
-    if (!registro) {
+    const novoId = await this.novoIdSeMigrado(entidade, legadoId);
+    if (!novoId) {
       throw new MigracaoLegadoError(
         'DEPENDENCIA_NAO_MIGRADA',
         `${entidade} #${legadoId} ainda não foi migrado (carregue as entidades na ordem do plano)`,
       );
     }
-    return registro.novoId;
+    return novoId;
   }
 
   /** Igual a `resolverNovoId`, mas devolve `null` quando a FK do legado é nula. */
@@ -134,17 +287,26 @@ export class ContextoMigracao {
     return legadoId == null ? null : this.resolverNovoId(entidade, legadoId);
   }
 
+  /** uuid novo, ou `null` se o registro do legado não tem de-para (recusado ou ainda não carregado). */
+  async novoIdSeMigrado(entidade: string, legadoId: IdLegado): Promise<string | null> {
+    this.definicao(entidade);
+    const registro = await this.tx.migracaoLegadoId.findUnique({
+      where: { entidade_legadoId: { entidade, legadoId: paraBigInt(legadoId) } },
+    });
+    return registro?.novoId ?? null;
+  }
+
   /** Registra aviso (sem interromper) quando a data está fora da janela plausível. */
   conferirData(entidade: string, legadoId: IdLegado, campo: string, data: Date | null): void {
     if (!data) return;
     const ano = data.getUTCFullYear();
     const limite = this.agora().getUTCFullYear() + ANOS_FUTURO_PLAUSIVEL;
     if (ano < ANO_MINIMO_PLAUSIVEL || ano > limite) {
-      this.avisos.push({
+      this.avisar(
         entidade,
-        legadoId: String(legadoId),
-        mensagem: `${campo} fora da janela ${ANO_MINIMO_PLAUSIVEL}–${limite}: ${data.toISOString()}`,
-      });
+        legadoId,
+        `${campo} fora da janela ${ANO_MINIMO_PLAUSIVEL}–${limite}: ${data.toISOString()}`,
+      );
     }
   }
 
@@ -154,9 +316,36 @@ export class ContextoMigracao {
     for (const nome of this.porNome.keys()) {
       const novo = await this.tx.migracaoLegadoId.count({ where: { entidade: nome } });
       const legado = contagensLegado[nome] ?? 0;
-      linhas.push({ entidade: nome, legado, novo, diferenca: legado - novo });
+      const recusados = this.contagens.get(nome)!.recusados;
+      linhas.push({
+        entidade: nome,
+        legado,
+        novo,
+        recusados,
+        diferenca: legado - novo,
+        naoExplicado: legado - novo - recusados,
+      });
     }
     return linhas;
+  }
+
+  private async gravarDePara(
+    definicao: EntidadeLegado,
+    legadoId: bigint,
+    novoId: string,
+    deParaId: string | undefined,
+  ): Promise<void> {
+    if (deParaId) {
+      // De-para órfão (registro novo apagado depois) ou religado: aponta para o registro atual.
+      await this.tx.migracaoLegadoId.update({
+        where: { id: deParaId },
+        data: { novoId, novoModelo: definicao.modelo, migradoEm: this.agora() },
+      });
+      return;
+    }
+    await this.tx.migracaoLegadoId.create({
+      data: { entidade: definicao.nome, legadoId, novoModelo: definicao.modelo, novoId },
+    });
   }
 
   private definicao(entidade: string): EntidadeLegado {

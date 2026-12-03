@@ -5,7 +5,10 @@ export type CodigoMigracaoLegado =
   | 'DEPENDENCIA_DESCONHECIDA'
   | 'DEPENDENCIA_NAO_MIGRADA'
   | 'MODELO_INEXISTENTE'
-  | 'LEGADO_ID_INVALIDO';
+  | 'LEGADO_ID_INVALIDO'
+  | 'EMPRESA_INEXISTENTE'
+  | 'DOMINIO_DESCONHECIDO'
+  | 'CONFIGURACAO_AUSENTE';
 
 /**
  * Erro da ferramenta de migração (roda em script, sem HTTP): por isso não é `BusinessException`

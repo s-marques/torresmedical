@@ -73,8 +73,8 @@ describe('MigracaoLegadoService (e2e)', () => {
     const relatorio = await carregar();
 
     expect(relatorio.contagens).toEqual({
-      origens: { criados: 2, atualizados: 0 },
-      pacientes: { criados: 3, atualizados: 0 },
+      origens: { criados: 2, atualizados: 0, inalterados: 0, vinculados: 0, recusados: 0 },
+      pacientes: { criados: 3, atualizados: 0, inalterados: 0, vinculados: 0, recusados: 0 },
     });
     const deParas = await prisma.migracaoLegadoId.findMany({ where: { entidade: 'pacientes' } });
     expect(deParas).toHaveLength(3);
@@ -99,8 +99,8 @@ describe('MigracaoLegadoService (e2e)', () => {
     const segunda = await carregar(false, ' (revisado)');
 
     expect(segunda.contagens).toEqual({
-      origens: { criados: 0, atualizados: 2 },
-      pacientes: { criados: 0, atualizados: 3 },
+      origens: { criados: 0, atualizados: 2, inalterados: 0, vinculados: 0, recusados: 0 },
+      pacientes: { criados: 0, atualizados: 3, inalterados: 0, vinculados: 0, recusados: 0 },
     });
     expect(await prisma.migracaoLegadoId.count()).toBe(5);
     expect(await prisma.paciente.count()).toBe(3);
@@ -111,11 +111,22 @@ describe('MigracaoLegadoService (e2e)', () => {
     expect(await prisma.paciente.count({ where: { nome: { endsWith: '(revisado)' } } })).toBe(3);
   });
 
+  it('reexecutar sem mudança não regrava nem audita de novo (#178)', async () => {
+    await carregar();
+    const auditados = await prisma.auditLog.count();
+    expect(auditados).toBe(5);
+
+    const segunda = await carregar();
+
+    expect(segunda.contagens.pacientes).toMatchObject({ atualizados: 0, inalterados: 3 });
+    expect(await prisma.auditLog.count()).toBe(auditados);
+  });
+
   it('dry-run devolve o relatório sem gravar nada', async () => {
     const relatorio = await carregar(true);
 
     expect(relatorio.dryRun).toBe(true);
-    expect(relatorio.contagens.pacientes).toEqual({ criados: 3, atualizados: 0 });
+    expect(relatorio.contagens.pacientes).toMatchObject({ criados: 3, atualizados: 0 });
     expect(await prisma.migracaoLegadoId.count()).toBe(0);
     expect(await prisma.paciente.count()).toBe(0);
     expect(await prisma.origemCliente.count()).toBe(0);
@@ -125,8 +136,8 @@ describe('MigracaoLegadoService (e2e)', () => {
     const relatorio = await carregar();
 
     expect(relatorio.reconciliacao).toEqual([
-      { entidade: 'origens', legado: 2, novo: 2, diferenca: 0 },
-      { entidade: 'pacientes', legado: 3, novo: 3, diferenca: 0 },
+      { entidade: 'origens', legado: 2, novo: 2, recusados: 0, diferenca: 0, naoExplicado: 0 },
+      { entidade: 'pacientes', legado: 3, novo: 3, recusados: 0, diferenca: 0, naoExplicado: 0 },
     ]);
     expect(relatorio.avisos).toEqual([
       expect.objectContaining({ entidade: 'pacientes', legadoId: '12' }),
