@@ -239,3 +239,30 @@ describe('MigracaoLegadoService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });
+
+describe('ContextoMigracao: leitura entre domínios (#178)', () => {
+  it('lê o de-para de uma entidade de outro domínio sem exigir que esteja registrada', async () => {
+    const { ctx, tx } = criarContexto();
+    tx.migracaoLegadoId.findUnique.mockResolvedValueOnce({ novoId: 'p1' });
+
+    await expect(ctx.idDeOutroDominio('clientes', 7)).resolves.toBe('p1');
+    await expect(ctx.idDeOutroDominio('clientes', 8)).resolves.toBeNull();
+    expect(tx.migracaoLegadoId.findUnique).toHaveBeenCalledWith({
+      where: { entidade_legadoId: { entidade: 'clientes', legadoId: 7n } },
+    });
+  });
+
+  it('para com DOMINIO_PRE_REQUISITO quando o domínio anterior não rodou', async () => {
+    const { ctx, tx } = criarContexto();
+    tx.migracaoLegadoId.count.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+
+    await expect(
+      ctx.exigirDominio('cadastros', ['clientes', 'profissionais']),
+    ).rejects.toMatchObject({
+      codigo: 'DOMINIO_PRE_REQUISITO',
+      message: 'Rode o domínio cadastros antes (sem de-para de profissionais)',
+    });
+    tx.migracaoLegadoId.count.mockResolvedValue(1);
+    await expect(ctx.exigirDominio('cadastros', ['clientes'])).resolves.toBeUndefined();
+  });
+});

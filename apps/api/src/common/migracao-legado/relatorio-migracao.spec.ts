@@ -88,6 +88,31 @@ describe('domínios da migração', () => {
     expect(dominioMigracao('cadastros')).toBe(DOMINIOS_MIGRACAO.cadastros);
   });
 
+  it('registra catalogos e agenda, cada um com as próprias contagens no legado', async () => {
+    expect(Object.keys(DOMINIOS_MIGRACAO)).toEqual(['cadastros', 'catalogos', 'agenda']);
+    const fonte: FonteLegado = {
+      consultar: jest.fn().mockResolvedValue([{ total: '2' }]) as FonteLegado['consultar'],
+      encerrar: jest.fn(),
+    };
+    const catalogos = await dominioMigracao('catalogos').contagens(fonte, { tenantId: 8 });
+    expect(Object.keys(catalogos)).toEqual([
+      'formas_pgto',
+      'categorias',
+      'fornecedores',
+      'produtos',
+    ]);
+    const agenda = await dominioMigracao('agenda').contagens(fonte, { tenantId: 8 });
+    expect(Object.keys(agenda).sort()).toEqual(
+      dominioMigracao('agenda')
+        .entidades.map((e) => e.nome)
+        .sort(),
+    );
+    expect(fonte.consultar).toHaveBeenCalledWith(
+      expect.stringContaining('count(distinct recorrencia_id)'),
+      [8],
+    );
+  });
+
   it('conta no legado e executa com as entidades do domínio', async () => {
     const fonte: FonteLegado = {
       consultar: jest.fn().mockResolvedValue([{ total: '4' }]) as FonteLegado['consultar'],

@@ -4,6 +4,8 @@ import {
   contagensCadastros,
   type OpcoesCarga,
 } from './carga-cadastros';
+import { ENTIDADES_AGENDA, carregarAgenda, contagensAgenda } from './carga-agenda';
+import { ENTIDADES_CATALOGOS, carregarCatalogos, contagensCatalogos } from './carga-catalogos';
 import type { ContextoMigracao } from './contexto-migracao';
 import type { FonteLegado } from './fonte-legado';
 import { MigracaoLegadoError } from './migracao-legado.error';
@@ -12,7 +14,8 @@ import type { EntidadeLegado } from './plano-de-carga';
 
 /**
  * Um domínio da migração (#178): um grupo de entidades carregado de uma vez, numa transação. As
- * entregas seguintes (agenda e prontuário, financeiro, contratos…) acrescentam domínios aqui.
+ * entregas seguintes (prontuário, financeiro, contratos…) acrescentam domínios aqui. Ordem de
+ * execução: cadastros → catalogos → agenda (a agenda para se os anteriores não rodaram).
  */
 export interface DominioMigracao {
   descricao: string;
@@ -27,6 +30,19 @@ export const DOMINIOS_MIGRACAO = {
     entidades: ENTIDADES_CADASTROS,
     contagens: contagensCadastros,
     carga: carregarCadastros,
+  },
+  catalogos: {
+    descricao: 'Formas de pagamento, categorias, fornecedores e produtos',
+    entidades: ENTIDADES_CATALOGOS,
+    contagens: contagensCatalogos,
+    carga: carregarCatalogos,
+  },
+  agenda: {
+    descricao:
+      'Tipos, modelos de confirmação, horários, bloqueios, pacotes, agendamentos e confirmações',
+    entidades: ENTIDADES_AGENDA,
+    contagens: contagensAgenda,
+    carga: carregarAgenda,
   },
 } as const satisfies Record<string, DominioMigracao>;
 

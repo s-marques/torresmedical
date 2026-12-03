@@ -7,7 +7,7 @@ const MockClient = jest
 
 jest.mock('pg', () => ({ ...jest.requireActual('pg'), Client: MockClient }));
 
-import { FonteLegadoPg, TIPOS_LEGADO } from './fonte-legado';
+import { FonteLegadoPg, TIPOS_LEGADO, contarNoLegado } from './fonte-legado';
 
 describe('FonteLegadoPg', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -53,5 +53,21 @@ describe('TIPOS_LEGADO', () => {
 
   it('usa o parser padrão nos demais tipos (int4)', () => {
     expect(parser(23)('42')).toBe(42);
+  });
+});
+
+describe('contarNoLegado', () => {
+  it('conta cada entidade com o tenant em $1', async () => {
+    const fonte = {
+      consultar: jest
+        .fn()
+        .mockResolvedValueOnce([{ total: '12' }])
+        .mockResolvedValueOnce([]),
+      encerrar: jest.fn(),
+    };
+    await expect(
+      contarNoLegado(fonte, 8, { a: 'select count(*) from a', b: 'select count(*) from b' }),
+    ).resolves.toEqual({ a: 12, b: 0 });
+    expect(fonte.consultar).toHaveBeenCalledWith('select count(*) from a', [8]);
   });
 });

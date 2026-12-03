@@ -14,18 +14,22 @@ export DATABASE_URL=postgresql://...          # banco do sistema novo (homologa�
 export LEGADO_DATABASE_URL=postgresql://...   # banco do legado (só leitura)
 pnpm migracao:legado --dominio cadastros --dry-run   # executa e desfaz: só o relatório
 pnpm migracao:legado --dominio cadastros             # grava
+pnpm migracao:legado --dominio catalogos
+pnpm migracao:legado --dominio agenda
 ```
 
 | Opção | Padrão | Uso |
 |---|---|---|
-| `--dominio` | (obrigatório) | `cadastros` (os próximos domínios entram nas próximas entregas da #178) |
+| `--dominio` | (obrigatório) | `cadastros`, `catalogos` ou `agenda`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
 | `--dry-run` | desligado | executa tudo e desfaz no fim |
 | `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
 | `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
 
 - **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
 - **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
-  #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para.
+  #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para. Os domínios
+  rodam em ordem (`cadastros` → `catalogos` → `agenda`): cada um lê o de-para dos anteriores, e a
+  agenda para com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
 - **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
   `-recusas.csv` e `-avisos.csv`. Só ids do legado e códigos: nenhum dado pessoal. A reconciliação
   traz, por entidade, `legado`, `novo` (de-para), `recusados` e `naoExplicado` (`legado − novo −
@@ -70,6 +74,68 @@ Regras próprias desta carga (além das dos cards #292, #300, #311 e #314):
 
 Códigos de recusa: `SEM_NOME`, `SEM_EMAIL`, `PROFISSIONAL_NAO_MIGRADO`, `PERFIL_SEM_EQUIVALENTE`,
 `PERFIL_NOVO_INEXISTENTE`, `EMAIL_DE_USUARIO_EXCLUIDO`.
+
+### Domínio `catalogos`
+
+| Tabela do legado | Destino | Chave de idempotência |
+|---|---|---|
+| `formas_pgto` | `FormaPagamento` | nome (sem diferenciar maiúsculas) + finalidade: se já existe no novo, só vincula |
+| `categorias` | `Categoria` | nome + tipo; nomes repetidos no legado viram uma categoria |
+| `fornecedores` | `Fornecedor` | id do legado |
+| `produtos` | `Produto` | id do legado |
+
+- **Formas de pagamento:** regras da #309 (`mapearFormaPagamentoLegado`). As inativas que não são do
+  sistema ("teste" e o "Voucher" de convênio) não migram: recusa `FORMA_INATIVA_DESCARTADA`.
+- **Fornecedores:** documento, telefones e CEP só com dígitos, sem validar o CNPJ/CPF; documento fora
+  de 11/14 dígitos gera aviso. Sem `logradouro`, o texto livre `endereco` vai para o logradouro.
+- **Produtos:** tipo (`produto`, `revenda`, `uso_consumo`, `servico`) igual ao do novo; margem de lucro
+  não migra (#302). `estoqueAtual` = `estoque_atual` do legado, fonte da verdade do saldo (#304); o
+  histórico de movimentações vem com o domínio de compras e estoque. Foto não migra (aviso).
+
+Códigos de recusa: `SEM_NOME`, `FORMA_INATIVA_DESCARTADA`.
+
+### Domínio `agenda`
+
+| Origem no legado | Destino | Chave de idempotência |
+|---|---|---|
+| `tipos_agendamento` | `TipoAgendamento` | nome: se já existe no novo, só vincula |
+| `modelos_confirmacao` | `ModeloConfirmacao` | tipo (pelo nome): o modelo já configurado no novo prevalece |
+| `horarios` | `HorarioAtendimento` (semanal) | id do legado |
+| `bloqueios` | `BloqueioAgenda` | id do legado |
+| `pacotes`, `pacote_itens`, `pacote_utilizacoes` | `Pacote`, `PacoteItem`, `PacoteUso` | id do legado |
+| `agendamentos` | `Agendamento` | id do legado |
+| `agendamentos.recorrencia_id` | `Agendamento.recorrenciaId` | entidade `agendamentos:recorrencias`: um uuid por série |
+| `agendamentos` cancelados | `Cancelamento` | entidade `agendamentos:cancelamentos` (id do agendamento) |
+| `confirmacoes_agendamentos` (envio) | `EnvioConfirmacao` | entidade `confirmacoes_agendamentos:envios` |
+| `confirmacoes_agendamentos` (resposta) | `RespostaConfirmacao` | entidade `confirmacoes_agendamentos:respostas` |
+
+As entidades com ":" separam destinos de uma mesma tabela e têm linha própria na reconciliação.
+
+- **Agendamentos:** de-para da #287 ([`agendamento-legado-de-para.md`](../decisoes/agendamento-legado-de-para.md)):
+  status e confirmação pelas constantes do shared, `tipo` pelo nome ("Reunião Online" → "Reunião"),
+  procedimento, convênio (`convenioFormaPagamentoId`), pacote e série. Sem sala (o legado não tem).
+  Procedimento, convênio ou pacote que não migrou deixa o campo vazio, com aviso.
+- **Datas anteriores a 2000** (os agendamentos de 1968 e 1981): recusa `DATA_FORA_DO_PERIODO`
+  (decisão do dev na #178; a data não tem correção segura).
+- **Cancelados:** cada agendamento `cancelado` ganha um `Cancelamento` (consulta, motivo de sistema
+  "Outro", `observacao` = `motivo_cancelamento`). `canceladoEm` = `cancelado_em` ou, na falta (a maioria
+  no legado), a última alteração do agendamento.
+- **Confirmações** (#288): a etapa vem do prefixo da mensagem; reenvios da mesma etapa viram tentativas
+  1, 2, 3… na ordem de envio. As falhas guardam um código (`SEM_WHATSAPP`, `TEMPO_ESGOTADO`,
+  `FALHA_DE_CONEXAO`, `ERRO_DO_PROVEDOR`, `RESPOSTA_INVALIDA_DO_PROVEDOR`), não o texto do provedor, que
+  traz o telefone do paciente. Respostas (confirmou, reagendar, cancelou) com o canal (WhatsApp ou
+  manual) e `respondido_em`. As marcas `msg_confirmacao_*`/`lembrete_*` de `agendamentos` não são
+  usadas: o histórico vem das linhas de `confirmacoes_agendamentos`.
+- **Bloqueios:** 00:00–23:59 vira dia inteiro (período, se passa de um dia); hora dentro de um dia vira
+  horário específico. O motivo casa com os rótulos do novo; outro texto vira "Outro" (aviso).
+- **Pacotes** (#291): `status` cancelado → `CANCELADO`, os demais → `ATIVO` (finalizado e vencido são
+  calculados); `sessoesTotal`/`sessoesUsadas` do legado; o uso traz o profissional do agendamento
+  quando a linha não tem.
+
+Códigos de recusa: `SEM_NOME`, `PACIENTE_NAO_MIGRADO`, `PROFISSIONAL_NAO_MIGRADO`,
+`AGENDAMENTO_NAO_MIGRADO`, `PACOTE_NAO_MIGRADO`, `DATA_FORA_DO_PERIODO`, `STATUS_DESCONHECIDO`,
+`HORARIO_INVALIDO`, `ITEM_SEM_PRODUTO`, `TIPO_NAO_MIGRADO`, `CONFIRMACAO_DESCONHECIDA`,
+`ENVIO_JA_REGISTRADO_NO_SISTEMA_NOVO`.
 
 ## Tabela de-para `migracao_legado_ids`
 
