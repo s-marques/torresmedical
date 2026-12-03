@@ -98,6 +98,7 @@ describe('domínios da migração', () => {
       'financeiro',
       'compras-estoque',
       'whatsapp',
+      'crm',
     ]);
     const fonte: FonteLegado = {
       consultar: jest.fn().mockResolvedValue([{ total: '2' }]) as FonteLegado['consultar'],

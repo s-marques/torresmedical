@@ -17,6 +17,7 @@ import {
 } from './carga-compras-estoque';
 import { ENTIDADES_CATALOGOS, carregarCatalogos, contagensCatalogos } from './carga-catalogos';
 import { ENTIDADES_FINANCEIRO, carregarFinanceiro, contagensFinanceiro } from './carga-financeiro';
+import { ENTIDADES_CRM, carregarCrm, contagensCrm } from './carga-crm';
 import { ENTIDADES_WHATSAPP, carregarWhatsapp, contagensWhatsapp } from './carga-whatsapp';
 import { ENTIDADES_PRONTUARIO, carregarProntuario, contagensProntuario } from './carga-prontuario';
 import type { ContextoMigracao } from './contexto-migracao';
@@ -28,7 +29,7 @@ import type { EntidadeLegado } from './plano-de-carga';
 /**
  * Um domínio da migração (#178): um grupo de entidades carregado de uma vez, numa transação. As
  * entregas seguintes (financeiro, contratos…) acrescentam domínios aqui. Ordem de execução:
- * cadastros → catalogos → agenda → prontuario → gestao-profissionais → financeiro → compras-estoque → whatsapp (cada um para se os
+ * cadastros → catalogos → agenda → prontuario → gestao-profissionais → financeiro → compras-estoque → whatsapp → crm (cada um para se os
  * domínios de que depende não rodaram).
  */
 export interface DominioMigracao {
@@ -89,6 +90,13 @@ export const DOMINIOS_MIGRACAO = {
     entidades: ENTIDADES_WHATSAPP,
     contagens: contagensWhatsapp,
     carga: carregarWhatsapp,
+  },
+  crm: {
+    descricao:
+      'Origens e motivos do CRM, funil, negócios, Pesquisa NPS e a mensagem automática com o histórico de envios (#295, #296, #298)',
+    entidades: ENTIDADES_CRM,
+    contagens: contagensCrm,
+    carga: carregarCrm,
   },
 } as const satisfies Record<string, DominioMigracao>;
 

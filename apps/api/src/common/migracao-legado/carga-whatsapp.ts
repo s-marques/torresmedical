@@ -154,7 +154,7 @@ async function carregarTags(
 }
 
 /** Canal "Legado": o mesmo a cada execução (não excluído, mesmo nome e número vazio). */
-async function canalLegado(ctx: ContextoMigracao): Promise<string> {
+export async function canalLegado(ctx: ContextoMigracao): Promise<string> {
   const existente = await ctx.prisma.canalWhatsapp.findFirst({
     where: { ...CANAL_LEGADO, deletedAt: null },
     select: { id: true },

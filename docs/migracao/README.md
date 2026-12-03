@@ -21,11 +21,12 @@ pnpm migracao:legado --dominio gestao-profissionais
 pnpm migracao:legado --dominio financeiro
 pnpm migracao:legado --dominio compras-estoque
 pnpm migracao:legado --dominio whatsapp
+pnpm migracao:legado --dominio crm
 ```
 
 | Opção | Padrão | Uso |
 |---|---|---|
-| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais`, `financeiro`, `compras-estoque` ou `whatsapp`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
+| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais`, `financeiro`, `compras-estoque`, `whatsapp` ou `crm`, nessa ordem |
 | `--dry-run` | desligado | executa tudo e desfaz no fim |
 | `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
 | `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
@@ -33,7 +34,7 @@ pnpm migracao:legado --dominio whatsapp
 - **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
 - **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
   #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para. Os domínios
-  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro` → `compras-estoque` → `whatsapp`): cada
+  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro` → `compras-estoque` → `whatsapp` → `crm`): cada
   um lê o de-para dos anteriores e para
   com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
 - **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
@@ -311,6 +312,50 @@ Pré-requisito: `cadastros` (pacientes e usuários). Regras em
 Códigos de recusa: `TAG_SEM_NOME`, `STATUS_DESCONHECIDO`, `SEM_TELEFONE`, `CONVERSA_NAO_MIGRADA`,
 `TAG_NAO_MIGRADA`, `REMETENTE_TIPO_OU_STATUS_DESCONHECIDO`, `EDICAO_INCORPORADA`,
 `SEM_ID_EXTERNO`, `REGRA_INVALIDA`, `CONDICAO_INVALIDA`.
+
+### Domínio `crm`
+
+| Origem no legado | Destino | Chave de idempotência |
+|---|---|---|
+| `crm_opcoes` (tipo `origem`) | `OrigemCliente` | entidade `crm_opcoes:origem` (a origem com o mesmo código no novo só é vinculada) |
+| `crm_opcoes` (tipo `motivo_perda`) | `MotivoPerda` | entidade `crm_opcoes:motivo_perda` (o motivo com o mesmo código no novo só é vinculado) |
+| `pipelines` | `Pipeline` | id do legado (o funil com o mesmo nome no novo só é vinculado) |
+| `estagios` | `EstagioPipeline` | id do legado (o estágio com o mesmo nome no funil só é vinculado) |
+| `negocios` | `Negocio` | id do legado |
+| `pesquisa_satisfacao` | `PesquisaNps` | id do legado |
+| `mensagens_auto` | `MensagemAutomatica` | id do legado (a automação com o mesmo nome no novo só é vinculada) |
+| `campanha_envios_log` | `EnvioCampanha` | id do legado (o envio do mesmo paciente no mesmo dia no novo só é vinculado) |
+
+Pré-requisitos: `cadastros` (pacientes, usuários e profissionais), `agenda` (agendamentos) e
+`prontuario` (atendimentos). Regras dos negócios em
+[`negocios-legado-de-para.md`](../decisoes/negocios-legado-de-para.md) (#295).
+
+- **Origens e motivos** (#295): lista única com as origens de cliente. O código sai do `label`
+  (`gerarCodigoOrigemCliente`); a opção cujo código (gerado ou o valor do legado) já existe no novo
+  só é vinculada, inclusive a origem migrada pelo `cadastros`. As novas entram no fim da lista. Os 6
+  tipos de atividade não migram: a tabela `atividades` está vazia e o novo usa um enum fixo (dev,
+  03/12/2026).
+- **Funil:** migra visível, embora `ativo=false` no legado. Estágios na ordem do legado (posição e
+  id), com o marco; a probabilidade não tem destino.
+- **Negócios:** o cliente vira contato do tipo paciente. Origem e motivo pelo código da opção;
+  código fora da lista (ex.: "Não informado") fica vazio, com aviso `MOTIVO_PERDA_FORA_DA_LISTA` ou
+  `ORIGEM_FORA_DA_LISTA`. Datas do funil à meia-noite de São Paulo. `fechadoEm`: ganho na data do
+  contrato, perdido no `updated_at`, aberto vazio.
+- **Pesquisa NPS** (#296): só as respondidas (`finalizado`); as enviadas sem resposta são
+  recusadas (`PESQUISA_NAO_RESPONDIDA`). A pesquisa liga ao agendamento e, quando ele virou
+  atendimento sintético no `prontuario`, ao atendimento. As órfãs entram com os campos vazios.
+- **Mensagem automática** (#298): só texto para pacientes. Entra no canal "Legado" (o mesmo do
+  domínio `whatsapp`) e ativa como no legado, com o aviso `TROCAR_CANAL_ANTES_DO_CORTE`: troque o
+  canal antes do corte, porque o canal "Legado" não envia (dev, 03/12/2026). O intervalo entre
+  envios não tem campo no novo.
+- **Histórico de envios** (#298): status `ENVIADO`, dia do envio em São Paulo, um por paciente por
+  dia. Os repetidos no mesmo dia são recusados (`ENVIO_REPETIDO_NO_DIA`).
+
+Códigos de recusa: `OPCAO_SEM_NOME`, `PIPELINE_SEM_NOME`, `PIPELINE_NAO_MIGRADO`,
+`ESTAGIO_SEM_NOME`, `MARCO_DESCONHECIDO`, `ESTAGIO_NAO_MIGRADO`, `STATUS_DESCONHECIDO`,
+`NEGOCIO_SEM_TITULO`, `PESQUISA_NAO_RESPONDIDA`, `NOTA_INVALIDA`, `MENSAGEM_AUTO_INCOMPLETA`,
+`TIPO_NAO_SUPORTADO`, `DESTINO_NAO_SUPORTADO`, `FILTRO_DESCONHECIDO`, `AGENDA_INVALIDA`,
+`AUTOMACAO_NAO_MIGRADA`, `PACIENTE_NAO_MIGRADO`, `SEM_DATA_ENVIO`, `ENVIO_REPETIDO_NO_DIA`.
 
 ## Tabela de-para `migracao_legado_ids`
 
