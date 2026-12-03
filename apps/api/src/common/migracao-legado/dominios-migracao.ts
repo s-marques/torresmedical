@@ -6,6 +6,7 @@ import {
 } from './carga-cadastros';
 import { ENTIDADES_AGENDA, carregarAgenda, contagensAgenda } from './carga-agenda';
 import { ENTIDADES_CATALOGOS, carregarCatalogos, contagensCatalogos } from './carga-catalogos';
+import { ENTIDADES_PRONTUARIO, carregarProntuario, contagensProntuario } from './carga-prontuario';
 import type { ContextoMigracao } from './contexto-migracao';
 import type { FonteLegado } from './fonte-legado';
 import { MigracaoLegadoError } from './migracao-legado.error';
@@ -14,8 +15,8 @@ import type { EntidadeLegado } from './plano-de-carga';
 
 /**
  * Um domínio da migração (#178): um grupo de entidades carregado de uma vez, numa transação. As
- * entregas seguintes (prontuário, financeiro, contratos…) acrescentam domínios aqui. Ordem de
- * execução: cadastros → catalogos → agenda (a agenda para se os anteriores não rodaram).
+ * entregas seguintes (financeiro, contratos…) acrescentam domínios aqui. Ordem de execução:
+ * cadastros → catalogos → agenda → prontuario (cada um para se os anteriores não rodaram).
  */
 export interface DominioMigracao {
   descricao: string;
@@ -43,6 +44,12 @@ export const DOMINIOS_MIGRACAO = {
     entidades: ENTIDADES_AGENDA,
     contagens: contagensAgenda,
     carga: carregarAgenda,
+  },
+  prontuario: {
+    descricao: 'Prontuários, atendimentos sintéticos, evoluções e receitas (#290)',
+    entidades: ENTIDADES_PRONTUARIO,
+    contagens: contagensProntuario,
+    carga: carregarProntuario,
   },
 } as const satisfies Record<string, DominioMigracao>;
 

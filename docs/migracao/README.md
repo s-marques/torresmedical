@@ -16,11 +16,12 @@ pnpm migracao:legado --dominio cadastros --dry-run   # executa e desfaz: só o r
 pnpm migracao:legado --dominio cadastros             # grava
 pnpm migracao:legado --dominio catalogos
 pnpm migracao:legado --dominio agenda
+pnpm migracao:legado --dominio prontuario
 ```
 
 | Opção | Padrão | Uso |
 |---|---|---|
-| `--dominio` | (obrigatório) | `cadastros`, `catalogos` ou `agenda`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
+| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda` ou `prontuario`, nessa ordem (os próximos domínios entram nas próximas entregas da #178) |
 | `--dry-run` | desligado | executa tudo e desfaz no fim |
 | `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
 | `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
@@ -28,8 +29,8 @@ pnpm migracao:legado --dominio agenda
 - **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
 - **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
   #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para. Os domínios
-  rodam em ordem (`cadastros` → `catalogos` → `agenda`): cada um lê o de-para dos anteriores, e a
-  agenda para com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
+  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario`): cada um lê o de-para dos anteriores e para
+  com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
 - **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
   `-recusas.csv` e `-avisos.csv`. Só ids do legado e códigos: nenhum dado pessoal. A reconciliação
   traz, por entidade, `legado`, `novo` (de-para), `recusados` e `naoExplicado` (`legado − novo −
@@ -136,6 +137,30 @@ Códigos de recusa: `SEM_NOME`, `PACIENTE_NAO_MIGRADO`, `PROFISSIONAL_NAO_MIGRAD
 `AGENDAMENTO_NAO_MIGRADO`, `PACOTE_NAO_MIGRADO`, `DATA_FORA_DO_PERIODO`, `STATUS_DESCONHECIDO`,
 `HORARIO_INVALIDO`, `ITEM_SEM_PRODUTO`, `TIPO_NAO_MIGRADO`, `CONFIRMACAO_DESCONHECIDA`,
 `ENVIO_JA_REGISTRADO_NO_SISTEMA_NOVO`.
+
+### Domínio `prontuario`
+
+| Origem no legado | Destino | Chave de idempotência |
+|---|---|---|
+| `prontuarios` | `Prontuario` (id = paciente) | id do legado; o prontuário que a clínica já preencheu no novo só é vinculado |
+| agendamentos com evolução | `Atendimento` sintético | entidade `evolucoes_atendimento:atendimentos` (id do agendamento); atendimento já aberto no novo para o agendamento só é vinculado |
+| `evolucoes_atendimento` | `AtendimentoEvolucao` | id do legado |
+| `receitas` | `AtendimentoReceita` | id do legado |
+
+- **Atendimentos, evoluções e receitas:** regra da #290 (`montarAtendimentosLegado`,
+  [`290-atendimento-sintetico-evolucoes-receitas.md`](290-atendimento-sintetico-evolucoes-receitas.md)):
+  um atendimento por agendamento com evolução, `FINALIZADO` e **não assinado**, com paciente,
+  profissional e data do agendamento; evolução e receita mantêm o `created_at`. A receita vai para o
+  atendimento do mesmo paciente e profissional com a evolução mais próxima no tempo.
+- **Prontuário:** alergias, medicamentos em uso, doenças crônicas, cirurgias, antecedentes familiares
+  (`historicoFamiliar`) e observações vão para os campos do novo; tipo sanguíneo e alertas clínicos,
+  que o novo não tem, entram nas observações com rótulo. `numero` não migra (é o id do cliente). Sem
+  nenhum conteúdo clínico (os 13 do legado), recusa `PRONTUARIO_SEM_CONTEUDO`: não cria prontuário vazio.
+
+Códigos de recusa: `PACIENTE_NAO_MIGRADO`, `PRONTUARIO_SEM_CONTEUDO`, `AGENDAMENTO_NAO_MIGRADO`,
+`SEM_EVOLUCAO_VALIDA` e os da #290 (`EVOLUCAO_SEM_AGENDAMENTO`, `AGENDAMENTO_NAO_ENCONTRADO`,
+`EVOLUCAO_SEM_TEXTO`, `EVOLUCAO_TIPO_DESCONHECIDO`, `RECEITA_SEM_TEXTO`, `RECEITA_TIPO_DESCONHECIDO`,
+`RECEITA_SEM_ATENDIMENTO`).
 
 ## Tabela de-para `migracao_legado_ids`
 

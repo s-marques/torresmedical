@@ -297,6 +297,31 @@ export class ContextoMigracao {
   }
 
   /**
+   * Registro que já existia no sistema novo e a que o id do legado deve ficar só vinculado
+   * (`vincular`), sem ser alterado: na primeira carga, o que `buscar` encontra pela chave natural;
+   * ao reexecutar, o do de-para quando ele não foi criado pela migração (sem `CREATE` do `system`
+   * no `audit_log`). `null` quando o registro é (ou será) da migração e pode ser gravado.
+   */
+  async vinculoExistente(
+    entidade: string,
+    legadoId: IdLegado,
+    buscar: () => Promise<string | null>,
+  ): Promise<string | null> {
+    const novoId = await this.novoIdSeMigrado(entidade, legadoId);
+    if (!novoId) return buscar();
+    const criadoPelaMigracao = await this.tx.auditLog.findFirst({
+      where: {
+        action: 'CREATE',
+        userId: SYSTEM_USER_ID,
+        entity: entidadeDeAuditoria(this.definicao(entidade)),
+        entityId: novoId,
+      },
+      select: { id: true },
+    });
+    return criadoPelaMigracao ? null : novoId;
+  }
+
+  /**
    * uuid novo de um registro migrado por **outro domínio** (ex.: o paciente, na carga da agenda).
    * Só lê o de-para; `null` se o registro não migrou (recusado lá).
    */
