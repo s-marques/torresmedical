@@ -1,4 +1,8 @@
-import { ROTULO_MOTIVO_TRANSFERENCIA, type IaMonitoramentoQuery } from '@torres/shared';
+import {
+  formatarTelefoneWhatsapp,
+  ROTULO_MOTIVO_TRANSFERENCIA,
+  type IaMonitoramentoQuery,
+} from '@torres/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -67,7 +71,10 @@ export function PainelMonitoramentoIa() {
   const opcoesCanal = useMemo(
     () => [
       { valor: '', rotulo: t('monitoramentoIa.todosNumeros') },
-      ...(canais.data?.data ?? []).map((c) => ({ valor: c.id, rotulo: c.nome })),
+      ...(canais.data?.data ?? []).map((c) => ({
+        valor: c.id,
+        rotulo: `${c.nome} (${formatarTelefoneWhatsapp(c.numero)})`,
+      })),
     ],
     [canais.data, t],
   );

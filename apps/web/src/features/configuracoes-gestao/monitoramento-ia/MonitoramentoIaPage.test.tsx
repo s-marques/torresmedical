@@ -116,7 +116,7 @@ describe('Monitoramento IA (seção de /agentes-ia)', () => {
     expect(primeira.searchParams.get('canalId')).toBeNull();
 
     await user.click(screen.getByRole('combobox', { name: /Número/ }));
-    await user.click(await screen.findByRole('option', { name: 'Recepção' }));
+    await user.click(await screen.findByRole('option', { name: /^Recepção/ }));
 
     await waitFor(() => {
       const ultima = chamadasPara(fetchMock, API).at(-1)![0];
