@@ -3,6 +3,10 @@
 Base da migração idempotente da issue #178. Origem: issue #299. O script de carga dos dados de cada
 domínio é da #178; aqui ficam o de-para de ids, o helper de datas e o relatório de reconciliação.
 
+Depois da carga, o roteiro de desligamento do DrIntelli (operação em paralelo, conferência dos
+relatórios críticos com o legado e evidências) está em
+[checklist-desligamento-drintelli.md](checklist-desligamento-drintelli.md) (issue #179).
+
 ## Como rodar (#178)
 
 A carga lê o banco do legado (restaurado do backup) e grava no banco do sistema novo, um **domínio**
