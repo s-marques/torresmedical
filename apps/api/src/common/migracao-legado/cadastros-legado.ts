@@ -47,7 +47,7 @@ export const ANO_MINIMO_DATA_LEGADO = 1900;
  * Coluna `date` do legado. Data impossível ou anterior a 1900 vira `null` e o aviso
  * `<CAMPO>_INVALIDA` (só o código, sem o valor: data de nascimento é dado pessoal).
  */
-function dataOuNula(
+export function dataOuNula(
   valor: string | null | undefined,
   campo: string,
   avisos: string[],
