@@ -89,7 +89,12 @@ describe('domínios da migração', () => {
   });
 
   it('registra catalogos e agenda, cada um com as próprias contagens no legado', async () => {
-    expect(Object.keys(DOMINIOS_MIGRACAO)).toEqual(['cadastros', 'catalogos', 'agenda']);
+    expect(Object.keys(DOMINIOS_MIGRACAO)).toEqual([
+      'cadastros',
+      'catalogos',
+      'agenda',
+      'prontuario',
+    ]);
     const fonte: FonteLegado = {
       consultar: jest.fn().mockResolvedValue([{ total: '2' }]) as FonteLegado['consultar'],
       encerrar: jest.fn(),
