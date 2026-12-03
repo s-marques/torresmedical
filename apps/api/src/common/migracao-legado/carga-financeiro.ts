@@ -116,7 +116,7 @@ export async function carregarFinanceiro(
  * (qualquer grafia) é a forma de sistema PERMUTA; "Transferência" e "Transferência Bancária" são a
  * mesma forma (#313).
  */
-class FormasPorTexto {
+export class FormasPorTexto {
   private readonly cache = new Map<string, string | null>();
 
   constructor(private readonly ctx: ContextoMigracao) {}
@@ -553,7 +553,7 @@ export async function carregarPagar(
       linha.conta_bancaria_id,
       'CONTA_BANCARIA_NAO_MIGRADA',
     );
-    // `compra_id` fica para o domínio de compras, que liga a compra ao título pelo de-para.
+    // `compra_id`: o domínio `compras-estoque`, que roda depois, liga a compra ao título.
     const { novoId } = await ctx.upsertPorLegadoId('pagar', linha.id, {
       ...titulo.dados,
       beneficiarioTipo: funcionario ? 'FUNCIONARIO' : 'FORNECEDOR',
