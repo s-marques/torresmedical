@@ -23,6 +23,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { i18next } from '@/lib/i18n';
 import { apiFetch } from '@/lib/api/client';
 import { useLookup } from '@/lib/api/lookups';
 import { META_FORMULARIO } from '@/lib/api/query-client';
@@ -52,11 +53,17 @@ export function useCanaisWhatsapp() {
 }
 
 export function useConversas(
-  filtros: { canalId?: string; status: ConversaWhatsappStatusFiltro },
+  filtros: { canalId?: string; status?: ConversaWhatsappStatusFiltro; semResposta?: 'true' },
   ativo = true,
 ) {
   return useInfiniteQuery({
-    queryKey: [...RAIZ, 'conversas', filtros.canalId ?? null, filtros.status] as const,
+    queryKey: [
+      ...RAIZ,
+      'conversas',
+      filtros.canalId ?? null,
+      filtros.status ?? null,
+      filtros.semResposta ?? null,
+    ] as const,
     enabled: ativo,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
@@ -238,6 +245,13 @@ export function useAssumirConversa(id: string) {
 
 export function useEncerrarConversa(id: string) {
   return useMutationConversa(() => acao(id, 'encerrar'), { sucesso: 'Conversa encerrada.' });
+}
+
+/** Devolve a conversa ao assistente virtual (Aguardando ou Em Atendimento → Bot). */
+export function useDevolverParaIa(id: string) {
+  return useMutationConversa(() => acao(id, 'devolver-ia'), {
+    sucesso: i18next.t('whatsappTransferencia.devolvida'),
+  });
 }
 
 export function useTransferirConversa(id: string) {

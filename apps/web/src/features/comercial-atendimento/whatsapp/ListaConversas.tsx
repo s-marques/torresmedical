@@ -46,8 +46,8 @@ export function ListaConversas({
   onSelecionar,
 }: Readonly<ListaConversasProps>) {
   const alertas = status === 'alertas';
-  const consulta = useConversas({ canalId, status: alertas ? 'aguardando' : status }, !alertas);
-  const conversas = alertas ? [] : (consulta.data?.pages.flatMap((p) => p.data) ?? []);
+  const consulta = useConversas(alertas ? { canalId, semResposta: 'true' } : { canalId, status });
+  const conversas = consulta.data?.pages.flatMap((p) => p.data) ?? [];
   const fim = useRef<HTMLDivElement>(null);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = consulta;
 
@@ -61,14 +61,14 @@ export function ListaConversas({
     return () => observador.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  if (!alertas && consulta.isPending) {
+  if (consulta.isPending) {
     return (
       <p role="status" className="px-4 py-10 text-center text-sm text-muted-foreground">
         Carregando…
       </p>
     );
   }
-  if (!alertas && consulta.isError) {
+  if (consulta.isError) {
     return (
       <p role="alert" className="px-4 py-10 text-center text-sm text-destructive">
         Não foi possível carregar as conversas.

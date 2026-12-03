@@ -107,11 +107,24 @@ export class AtendimentoWhatsappController {
   @HttpCode(200)
   @RequirePermission('comercial-atendimento.whatsapp.editar')
   @Audit(ATUALIZA_CONVERSA)
-  @ApiOperation({ summary: 'Encerrar: Em Atendimento → Finalizada' })
+  @ApiOperation({ summary: 'Encerrar: Aguardando ou Em Atendimento → Finalizada' })
   @ApiZodResponse(200, conversaWhatsappDetalheSchema)
   @ApiErrorResponses(400, 401, 403, 404, 409)
   encerrar(@IdParam() id: string): Promise<ConversaWhatsappDetalheDto> {
     return this.atendimento.encerrar(id);
+  }
+
+  @Post(':id/devolver-ia')
+  @HttpCode(200)
+  @RequirePermission('comercial-atendimento.whatsapp.editar')
+  @Audit(ATUALIZA_CONVERSA)
+  @ApiOperation({
+    summary: 'Devolver à IA: Aguardando ou Em Atendimento → Bot, com aviso no histórico',
+  })
+  @ApiZodResponse(200, conversaWhatsappDetalheSchema)
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  devolverParaIa(@IdParam() id: string): Promise<ConversaWhatsappDetalheDto> {
+    return this.atendimento.devolverParaIa(id);
   }
 
   @Post(':id/transferir')

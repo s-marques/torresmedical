@@ -22,6 +22,7 @@ import { StatusBadge, type TomStatus } from '@/components/shared/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CardAlertaSemResposta } from './CardAlertaSemResposta';
 import { ModalEditarCanal, ModalNovoCanal } from './ModalCanalWhatsapp';
 import { ModalUsuariosCanal } from './ModalUsuariosCanal';
 import { useCanaisWhatsapp, useExcluirCanal } from './use-canais-whatsapp';
@@ -191,6 +192,9 @@ export default function AgentesIaPage() {
           ))}
         </ul>
       )}
+      <SePermitido permissao="configuracoes-gestao.agentes-ia.ver">
+        <CardAlertaSemResposta />
+      </SePermitido>
       {criando && <ModalNovoCanal onFechar={() => setCriando(false)} />}
       {editando && <ModalEditarCanal canal={editando} onFechar={() => setEditando(null)} />}
       {gerenciando && (

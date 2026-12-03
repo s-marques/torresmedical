@@ -1,4 +1,5 @@
 import { CONVERSA_WHATSAPP_ROTULO_STATUS, type ConversaWhatsapp } from '@torres/shared';
+import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { cn } from '@/lib/utils';
 import { TOM_STATUS } from './filtros-status';
@@ -19,7 +20,8 @@ export function ItemConversa({
   selecionada = false,
   onSelecionar,
 }: Readonly<ItemConversaProps>) {
-  const { contato, canal, status, naoLidas, ultimaMensagem } = conversa;
+  const { t } = useTranslation();
+  const { contato, canal, status, naoLidas, ultimaMensagem, semResposta } = conversa;
   const quando = conversa.ultimaMensagemEm ?? conversa.createdAt;
   return (
     <button
@@ -57,9 +59,16 @@ export function ItemConversa({
         <span className="truncate text-xs text-blue-600 dark:text-blue-400">{canal.nome}</span>
         <span className="flex items-center justify-between gap-2">
           <span className="truncate text-sm text-muted-foreground">{ultimaMensagem ?? ''}</span>
-          <StatusBadge tom={TOM_STATUS[status]} className="shrink-0 text-[10px]">
-            {CONVERSA_WHATSAPP_ROTULO_STATUS[status]}
-          </StatusBadge>
+          <span className="flex shrink-0 items-center gap-1">
+            {semResposta && (
+              <StatusBadge tom="perigo" className="text-[10px]">
+                {t('whatsappTransferencia.semResposta')}
+              </StatusBadge>
+            )}
+            <StatusBadge tom={TOM_STATUS[status]} className="text-[10px]">
+              {CONVERSA_WHATSAPP_ROTULO_STATUS[status]}
+            </StatusBadge>
+          </span>
         </span>
       </span>
     </button>

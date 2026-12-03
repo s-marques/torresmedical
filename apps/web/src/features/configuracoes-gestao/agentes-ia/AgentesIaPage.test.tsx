@@ -1,11 +1,15 @@
-import type { CanalWhatsapp, UsuarioCanalWhatsapp } from '@torres/shared';
+import { PREFERENCIAS_PADRAO, type CanalWhatsapp, type UsuarioCanalWhatsapp } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
+
+// A primeira renderização do arquivo carrega a página por import dinâmico.
+vi.setConfig({ testTimeout: 20_000 });
 
 const API = '/api/configuracoes-gestao/canais-whatsapp';
 const API_USUARIOS = `${API}/usuarios-disponiveis`;
+const API_ALERTA = '/api/comercial-atendimento/atendimento-humano/configuracao';
 const ID_1 = '00000000-0000-4000-8000-0000000000c1';
 const ID_2 = '00000000-0000-4000-8000-0000000000c2';
 const USUARIO_1 = '00000000-0000-4000-8000-0000000000a1';
@@ -51,6 +55,7 @@ function api(rotas: Parameters<typeof apiFalsa>[0] = {}) {
     rotas: {
       [API]: () => pagina(CANAIS),
       [API_USUARIOS]: () => json(USUARIOS),
+      [API_ALERTA]: () => json({ minutosSemResposta: 15, atualizadoEm: null }),
       ...rotas.rotas,
     },
   });
@@ -102,6 +107,102 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
     expect(screen.queryByRole('button', { name: 'Novo Canal' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ver \/ Editar/ })).not.toBeInTheDocument();
+  });
+
+  describe('alerta de conversa sem resposta (#176)', () => {
+    it('mostra o limite atual (padrão 15 minutos) e salva o novo valor', async () => {
+      let corpo: Record<string, unknown> | undefined;
+      const fetchMock = api({
+        rotas: {
+          [API_ALERTA]: (init) => {
+            if (init?.method !== 'PUT') return json({ minutosSemResposta: 15, atualizadoEm: null });
+            corpo = corpoDe(init);
+            return json({
+              minutosSemResposta: corpo.minutosSemResposta,
+              atualizadoEm: '2026-12-02T12:00:00.000Z',
+            });
+          },
+        },
+      });
+      const { user } = renderTela(fetchMock);
+
+      const secao = within(
+        await screen.findByRole('region', { name: 'Alerta de conversa sem resposta' }),
+      );
+      const campo = await secao.findByRole('spinbutton', { name: /Minutos sem resposta/ });
+      expect(campo).toHaveValue(15);
+      expect(secao.getByText('Entre 1 e 1440 minutos.')).toBeVisible();
+
+      await user.clear(campo);
+      await user.type(campo, '30');
+      await user.click(secao.getByRole('button', { name: 'Salvar' }));
+
+      await waitFor(() => expect(corpo).toEqual({ minutosSemResposta: 30 }));
+      expect(await screen.findByText('Configuração salva.')).toBeVisible();
+    });
+
+    it('valor fora da faixa ou vazio: mostra o erro e não chama a API', async () => {
+      const fetchMock = api();
+      const { user } = renderTela(fetchMock);
+      const secao = within(
+        await screen.findByRole('region', { name: 'Alerta de conversa sem resposta' }),
+      );
+      const campo = await secao.findByRole('spinbutton', { name: /Minutos sem resposta/ });
+
+      await user.clear(campo);
+      await user.type(campo, '0');
+      await user.click(secao.getByRole('button', { name: 'Salvar' }));
+      expect(await secao.findByText('Informe um valor entre 1 e 1440')).toBeVisible();
+
+      await user.clear(campo);
+      await user.click(secao.getByRole('button', { name: 'Salvar' }));
+      expect(await secao.findByText('Informe um número inteiro')).toBeVisible();
+      expect(chamadasPara(fetchMock, API_ALERTA).some(([, init]) => init?.method === 'PUT')).toBe(
+        false,
+      );
+    });
+
+    it('só com a permissão ver, o limite aparece sem o botão Salvar', async () => {
+      const usuario = {
+        ...USUARIO_TESTE,
+        permissoes: ['configuracoes-gestao.agentes-ia.ver' as const],
+      };
+      renderApp('/agentes-ia', api({ usuario }));
+
+      const secao = within(
+        await screen.findByRole('region', { name: 'Alerta de conversa sem resposta' }),
+      );
+      expect(await secao.findByRole('spinbutton', { name: /Minutos sem resposta/ })).toBeVisible();
+      expect(secao.queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument();
+    });
+
+    it('erro ao carregar: avisa e não mostra o formulário', async () => {
+      renderTela(api({ rotas: { [API_ALERTA]: () => json({ message: 'x' }, 500) } }));
+
+      const secao = within(
+        await screen.findByRole('region', { name: 'Alerta de conversa sem resposta' }),
+      );
+      expect(await secao.findByRole('alert')).toHaveTextContent(
+        'Não foi possível carregar a configuração do alerta.',
+      );
+      expect(secao.queryByRole('spinbutton')).not.toBeInTheDocument();
+    });
+
+    it('textos em inglês', async () => {
+      const usuario = {
+        ...USUARIO_TESTE,
+        preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' as const },
+      };
+      renderApp('/agentes-ia', api({ usuario }));
+
+      const secao = within(
+        await screen.findByRole('region', { name: 'No-reply conversation alert' }),
+      );
+      expect(
+        await secao.findByRole('spinbutton', { name: /Minutes without a reply/ }),
+      ).toBeVisible();
+      expect(secao.getByText('Between 1 and 1440 minutes.')).toBeVisible();
+    });
   });
 
   it('Novo Canal: campos do inventário, usuários com nome e perfil', async () => {

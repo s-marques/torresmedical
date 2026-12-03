@@ -9,7 +9,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { formatarDataHora } from '@/lib/formatar';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
 import { AvatarContato } from './AvatarContato';
@@ -27,6 +29,15 @@ function Secao({ titulo, children }: Readonly<{ titulo: string; children: ReactN
   );
 }
 
+function Dado({ rotulo, valor }: Readonly<{ rotulo: string; valor: string }>) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{rotulo}</dt>
+      <dd>{valor}</dd>
+    </div>
+  );
+}
+
 /**
  * Atalhos para as telas que já existem. Só com paciente vinculado ao contato; as telas de
  * destino ainda não abrem com o paciente selecionado.
@@ -39,7 +50,8 @@ const ACOES_RAPIDAS: readonly { rotulo: string; rota: string; icone: LucideIcon 
 
 /** Painel direito: contato, tags da conversa, ações rápidas e observações do paciente. */
 export function PainelContato({ conversa }: Readonly<{ conversa: ConversaWhatsappDetalhe }>) {
-  const { contato, canal, tags, transferencia, observacaoBot } = conversa;
+  const { t } = useTranslation();
+  const { contato, canal, tags, transferencia, observacaoBot, transferenciaIa } = conversa;
   const removerTag = useAlterarTagDaConversa(conversa.id);
   const vinculado = contato.pacienteId !== null;
 
@@ -104,6 +116,41 @@ export function PainelContato({ conversa }: Readonly<{ conversa: ConversaWhatsap
           </ul>
         )}
       </Secao>
+
+      {transferenciaIa && (
+        <Secao titulo={t('whatsappTransferencia.secao')}>
+          <dl className="grid gap-1.5 text-sm">
+            {transferenciaIa.motivo && (
+              <Dado
+                rotulo={t('whatsappTransferencia.motivo')}
+                valor={t(`whatsappTransferencia.motivos.${transferenciaIa.motivo}`)}
+              />
+            )}
+            {transferenciaIa.intencao && (
+              <Dado
+                rotulo={t('whatsappTransferencia.intencao')}
+                valor={t(`whatsappTransferencia.intencoes.${transferenciaIa.intencao}`)}
+              />
+            )}
+            {transferenciaIa.profissionalDesejado && (
+              <Dado
+                rotulo={t('whatsappTransferencia.profissional')}
+                valor={transferenciaIa.profissionalDesejado}
+              />
+            )}
+            {transferenciaIa.servico && (
+              <Dado rotulo={t('whatsappTransferencia.servico')} valor={transferenciaIa.servico} />
+            )}
+          </dl>
+          {transferenciaIa.aguardandoDesde && (
+            <p className="text-xs text-muted-foreground">
+              {t('whatsappTransferencia.aguardandoDesde', {
+                quando: formatarDataHora(transferenciaIa.aguardandoDesde),
+              })}
+            </p>
+          )}
+        </Secao>
+      )}
 
       {observacaoBot && (
         <Secao titulo="Resumo do assistente">

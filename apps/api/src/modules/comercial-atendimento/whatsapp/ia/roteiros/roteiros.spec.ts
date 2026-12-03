@@ -17,6 +17,7 @@ import { COMANDO_ENVIAR_MENSAGEM } from '../../atendimento-whatsapp.service';
 import { AgendamentoIaService } from '../agendamento-ia.service';
 import { AnalisadorIaService } from '../analisador-ia.service';
 import { TEXTO_PACIENTE_NAO_IDENTIFICADO } from '../mensagens-agenda-ia';
+import type { AtendimentoHumanoService } from '../../atendimento-humano.service';
 import type { LeadsWhatsappService } from '../leads-whatsapp.service';
 import { PrimeiroAtendimentoIaService } from '../primeiro-atendimento-ia.service';
 
@@ -99,6 +100,7 @@ function montar(roteiro: Roteiro) {
   });
   const leads = { criarParaConversa: jest.fn().mockResolvedValue('neg-1') };
   const events = { publish: jest.fn().mockResolvedValue(undefined) };
+  const humano = { registrarTransferencia: jest.fn().mockResolvedValue(undefined) };
   const servico = new PrimeiroAtendimentoIaService(
     { tx } as unknown as TransactionHost<PrismaAdapter>,
     events as unknown as EventPublisher,
@@ -129,8 +131,9 @@ function montar(roteiro: Roteiro) {
     new AnalisadorIaService({ responder } as unknown as ProvedorIa),
     leads as unknown as LeadsWhatsappService,
     agendaSemPaciente(tx),
+    humano as unknown as AtendimentoHumanoService,
   );
-  return { servico, tx, responder, leads, events };
+  return { servico, tx, responder, leads, events, humano };
 }
 
 /**
@@ -161,7 +164,7 @@ describe('roteiros da IA de primeiro atendimento', () => {
   });
 
   it.each(ROTEIROS.map((r) => [r.nome, r] as const))('%s', async (_nome, roteiro) => {
-    const { servico, tx, responder, leads, events } = montar(roteiro);
+    const { servico, tx, responder, leads, events, humano } = montar(roteiro);
     const esperado = roteiro.esperado;
 
     const resultado = await servico.processar({ conversaId: CONVERSA, mensagemId: MENSAGEM });
@@ -183,8 +186,12 @@ describe('roteiros da IA de primeiro atendimento', () => {
     expect(JSON.stringify(registro)).not.toContain(roteiro.mensagem || '\u0000');
 
     // Transferência: a conversa sai do bot e entra na fila da recepção.
-    const mudancas = tx.conversaWhatsapp.update.mock.calls.map(([arg]) => arg.data);
-    expect(mudancas.some((d) => d.status === 'AGUARDANDO')).toBe(esperado.transferiu);
+    expect(humano.registrarTransferencia).toHaveBeenCalledTimes(esperado.transferiu ? 1 : 0);
+    if (esperado.transferiu) {
+      expect(humano.registrarTransferencia).toHaveBeenCalledWith(
+        expect.objectContaining({ conversaId: CONVERSA, motivo: esperado.motivo ?? null }),
+      );
+    }
 
     // Resposta: gravada como IA (assistente virtual) e enviada ao provedor.
     if (esperado.texto === 'NENHUM') {

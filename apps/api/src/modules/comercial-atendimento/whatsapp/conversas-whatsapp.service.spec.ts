@@ -129,6 +129,18 @@ describe('ConversasWhatsappService', () => {
     });
   });
 
+  it('lista: filtro semResposta só traz Aguardando com alerta, e o item avisa', async () => {
+    const { service, conversaWhatsapp } = setup();
+
+    await service.list({ ...QUERY, semResposta: 'true' });
+
+    expect(conversaWhatsapp.findMany.mock.calls[0]![0].where.AND).toEqual([
+      { status: 'AGUARDANDO', alertaSemRespostaEm: { not: null } },
+    ]);
+    await service.list(QUERY);
+    expect(conversaWhatsapp.findMany.mock.calls[1]![0].where.AND).toBeUndefined();
+  });
+
   it('contadores: zero para os status sem conversa', async () => {
     const { service, conversaWhatsapp } = setup();
     conversaWhatsapp.groupBy.mockResolvedValue([
@@ -141,6 +153,16 @@ describe('ConversasWhatsappService', () => {
       AGUARDANDO: 4,
       EM_ATENDIMENTO: 0,
       FINALIZADA: 9,
+      // O `count` do mock devolve 1: conversas aguardando além do limite.
+      semResposta: 1,
+    });
+    expect(conversaWhatsapp.count).toHaveBeenCalledWith({
+      where: {
+        canalId: CANAL_ID,
+        canal: FILTRO_ACESSO,
+        status: 'AGUARDANDO',
+        alertaSemRespostaEm: { not: null },
+      },
     });
     expect(conversaWhatsapp.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({ where: { canalId: CANAL_ID, canal: FILTRO_ACESSO } }),

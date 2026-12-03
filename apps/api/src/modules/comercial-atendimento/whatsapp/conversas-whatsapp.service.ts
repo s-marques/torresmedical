@@ -41,6 +41,8 @@ export interface ConversaWhatsappDto {
   ultimaMensagemEm: Date | null;
   contato: { id: string; nome: string | null; telefone: string };
   canal: { id: string; nome: string };
+  /** Aguarda a recepção além do limite configurado (alerta de conversa sem resposta). */
+  semResposta: boolean;
   createdAt: Date;
 }
 
@@ -90,8 +92,16 @@ export class ConversasWhatsappService {
     });
     const contadores = Object.fromEntries(
       CONVERSA_WHATSAPP_STATUS.map((status) => [status, 0]),
-    ) as ContadoresConversasWhatsapp;
+    ) as unknown as ContadoresConversasWhatsapp;
     for (const grupo of grupos) contadores[grupo.status] = grupo._count._all;
+    contadores.semResposta = await this.txHost.tx.conversaWhatsapp.count({
+      where: {
+        canalId: query.canalId,
+        canal: this.canais.filtroAcesso(),
+        status: 'AGUARDANDO',
+        alertaSemRespostaEm: { not: null },
+      },
+    });
     return contadores;
   }
 
@@ -167,9 +177,10 @@ export class ConversasWhatsappService {
     search,
     status,
     canalId,
+    semResposta,
   }: Pick<
     ListConversasWhatsappQuery,
-    'search' | 'status' | 'canalId'
+    'search' | 'status' | 'canalId' | 'semResposta'
   >): Prisma.ConversaWhatsappWhereInput {
     return {
       canalId,
@@ -177,6 +188,7 @@ export class ConversasWhatsappService {
       canal: this.canais.filtroAcesso(),
       status: status && CONVERSA_WHATSAPP_STATUS_DO_FILTRO[status],
       OR: search ? busca(search) : undefined,
+      AND: semResposta ? [{ status: 'AGUARDANDO', alertaSemRespostaEm: { not: null } }] : undefined,
     };
   }
 }
@@ -205,6 +217,7 @@ function toDto(conversa: ConversaComRelacoes): ConversaWhatsappDto {
     ultimaMensagemEm: conversa.ultimaMensagemEm,
     contato: conversa.contato,
     canal: conversa.canal,
+    semResposta: conversa.status === 'AGUARDANDO' && conversa.alertaSemRespostaEm !== null,
     createdAt: conversa.createdAt,
   };
 }

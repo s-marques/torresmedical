@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { listQuerySchema, searchSchema } from '../common/list-query';
 import { erroObrigatorio } from '../common/obrigatorio';
 import { paginatedResponseSchema } from '../common/pagination';
+import { transferenciaIaSchema } from './atendimento-humano';
 
 /** Situação da conversa (chips e badge da lista da tela WhatsApp, `/atendimento`). */
 export const CONVERSA_WHATSAPP_STATUS = [
@@ -63,6 +64,8 @@ export const listConversasWhatsappQuerySchema = listQuerySchema({
       })
       .optional(),
     canalId: canalId.optional(),
+    /** `true`: só as conversas que aguardam a recepção além do limite (alerta de sem resposta). */
+    semResposta: z.enum(['true']).optional(),
   },
 });
 
@@ -80,6 +83,8 @@ export const contadoresConversasWhatsappSchema = z.object({
   AGUARDANDO: z.number().int(),
   EM_ATENDIMENTO: z.number().int(),
   FINALIZADA: z.number().int(),
+  /** Aguardando a recepção além do limite configurado. */
+  semResposta: z.number().int(),
 });
 
 export type ContadoresConversasWhatsapp = z.infer<typeof contadoresConversasWhatsappSchema>;
@@ -104,6 +109,8 @@ export const conversaWhatsappSchema = z.object({
   ultimaMensagemEm: z.iso.datetime().nullable(),
   contato: z.object({ id: z.uuid(), nome: z.string().nullable(), telefone: z.string() }),
   canal: z.object({ id: z.uuid(), nome: z.string() }),
+  /** Aguarda a recepção além do limite: alerta de conversa sem resposta. */
+  semResposta: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 
@@ -319,6 +326,10 @@ export const conversaWhatsappDetalheSchema = z.object({
   transferencia: z.object({ de: z.string().nullable(), em: z.iso.datetime() }).nullable(),
   /** Resumo que o assistente virtual deixou para o atendente. */
   observacaoBot: z.string().nullable(),
+  /** Motivo, intenção e dados coletados pela IA na transferência para a recepção. */
+  transferenciaIa: transferenciaIaSchema.nullable(),
+  /** Aguarda a recepção além do limite configurado. */
+  semResposta: z.boolean(),
   /** "Veio de anúncio · Facebook": resumo do último clique, preenchido pela integração com o provedor. */
   anuncio: z
     .object({

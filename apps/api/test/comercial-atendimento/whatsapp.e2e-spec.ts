@@ -188,13 +188,20 @@ describe('WhatsApp (e2e)', () => {
         AGUARDANDO: 2,
         EM_ATENDIMENTO: 1,
         FINALIZADA: 1,
+        semResposta: 0,
       });
 
       const recepcaoRes = await http()
         .get(`${CONVERSAS}/contadores`)
         .query({ canalId: recepcao.id })
         .expect(200);
-      expect(recepcaoRes.body).toEqual({ BOT: 0, AGUARDANDO: 1, EM_ATENDIMENTO: 0, FINALIZADA: 1 });
+      expect(recepcaoRes.body).toEqual({
+        BOT: 0,
+        AGUARDANDO: 1,
+        EM_ATENDIMENTO: 0,
+        FINALIZADA: 1,
+        semResposta: 0,
+      });
 
       await http().get(`${CONVERSAS}/contadores`).query({ canalId: 'x' }).expect(400);
     });
@@ -827,14 +834,16 @@ describe('WhatsApp (e2e)', () => {
         await http().get(`${base}/${deOutra.id}/midia`).expect(404);
         await http().get(`${base}/${INEXISTENTE}/midia`).expect(404);
         await http().get(`${CONVERSAS}/${INEXISTENTE}/mensagens/${deOutra.id}/midia`).expect(404);
-        await http().get(`${base}/abc/midia`).expect(400);
+        const invalido = await http().get(`${base}/abc/midia`).expect(400);
+        expect(invalido.body).toMatchObject({ code: 'VALIDATION_ERROR' });
       });
 
       it('o arquivo não sai pelos endpoints genéricos de /api/arquivos (uso privado)', async () => {
         const conversa = await novaConversa('EM_ATENDIMENTO');
         const mensagem = await mensagemComMidia(conversa.id);
 
-        await http().get(`/api/arquivos/${mensagem.arquivoId}/link`).expect(403);
+        const res = await http().get(`/api/arquivos/${mensagem.arquivoId}/link`).expect(403);
+        expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
       });
     });
 
@@ -963,11 +972,13 @@ describe('WhatsApp (e2e)', () => {
         });
       });
 
-      it('409 fora de Em Atendimento e 404', async () => {
-        const conversa = await novaConversa('AGUARDANDO');
+      it('409 em conversa Finalizada ou no Bot, e 404', async () => {
+        const conversa = await novaConversa('FINALIZADA');
 
         const res = await http().post(`${CONVERSAS}/${conversa.id}/encerrar`).expect(409);
-        expect(res.body.message).toBe('Só é possível encerrar uma conversa em atendimento.');
+        expect(res.body.message).toBe(
+          'Só é possível encerrar uma conversa aguardando ou em atendimento.',
+        );
         await http().post(`${CONVERSAS}/${INEXISTENTE}/encerrar`).expect(404);
         await expectNoAudit(prisma, { entity: 'ConversaWhatsapp' });
       });
@@ -1138,7 +1149,7 @@ describe('WhatsApp (e2e)', () => {
         permissao: 'criar',
         entity: 'MensagemWhatsapp',
       },
-      ...(['assumir', 'encerrar', 'transferir'] as const).map((acao) => ({
+      ...(['assumir', 'encerrar', 'transferir', 'devolver-ia'] as const).map((acao) => ({
         metodo: 'post' as const,
         caminho: `${CONVERSAS}/${INEXISTENTE}/${acao}`,
         permissao: 'editar' as const,
