@@ -17,8 +17,19 @@ const VAZIO: ProntuarioLegadoLinha = {
 };
 
 describe('montarProntuarioLegado (#178)', () => {
-  it('sem conteúdo clínico não migra', () => {
-    expect(montarProntuarioLegado(VAZIO)).toBeNull();
+  it('sem conteúdo clínico migra vazio, marcado como vazio', () => {
+    expect(montarProntuarioLegado(VAZIO)).toEqual({
+      vazio: true,
+      dados: {
+        alergias: null,
+        medicamentosEmUso: null,
+        doencasCronicas: null,
+        cirurgiasAnteriores: null,
+        historicoFamiliar: null,
+        observacoes: null,
+        createdAt: new Date('2026-06-01T13:00:00.000Z'),
+      },
+    });
   });
 
   it('leva os campos com destino e põe tipo sanguíneo e alertas nas observações', () => {
@@ -32,19 +43,23 @@ describe('montarProntuarioLegado (#178)', () => {
         alertas_clinicos: 'Alerta fictício',
       }),
     ).toEqual({
-      alergias: 'Dipirona',
-      medicamentosEmUso: null,
-      doencasCronicas: null,
-      cirurgiasAnteriores: null,
-      historicoFamiliar: 'Linha 1\nLinha 2',
-      observacoes: 'Obs fictícia\n\nTipo sanguíneo: O+\n\nAlertas clínicos: Alerta fictício',
-      createdAt: new Date('2026-06-01T13:00:00.000Z'),
+      vazio: false,
+      dados: {
+        alergias: 'Dipirona',
+        medicamentosEmUso: null,
+        doencasCronicas: null,
+        cirurgiasAnteriores: null,
+        historicoFamiliar: 'Linha 1\nLinha 2',
+        observacoes: 'Obs fictícia\n\nTipo sanguíneo: O+\n\nAlertas clínicos: Alerta fictício',
+        createdAt: new Date('2026-06-01T13:00:00.000Z'),
+      },
     });
   });
 
   it('só o tipo sanguíneo já basta para migrar', () => {
     expect(montarProntuarioLegado({ ...VAZIO, tipo_sanguineo: 'A-' })).toMatchObject({
-      observacoes: 'Tipo sanguíneo: A-',
+      vazio: false,
+      dados: { observacoes: 'Tipo sanguíneo: A-' },
     });
   });
 });

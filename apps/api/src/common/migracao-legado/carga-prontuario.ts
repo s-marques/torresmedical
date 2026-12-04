@@ -33,10 +33,11 @@ export const ENTIDADES_PRONTUARIO: readonly EntidadeLegado[] = [
   },
 ];
 
+export const AVISO_PRONTUARIO_SEM_CONTEUDO = 'PRONTUARIO_SEM_CONTEUDO';
+
 export const MOTIVOS_RECUSA_PRONTUARIO = {
   pacienteNaoMigrado: 'PACIENTE_NAO_MIGRADO',
   /** Todos os campos clínicos vazios (no legado, todos os prontuários): nada a migrar. */
-  semConteudo: 'PRONTUARIO_SEM_CONTEUDO',
   agendamentoNaoMigrado: 'AGENDAMENTO_NAO_MIGRADO',
   semEvolucaoValida: 'SEM_EVOLUCAO_VALIDA',
 } as const;
@@ -86,11 +87,9 @@ export async function carregarProntuarios(
       ctx.recusar('prontuarios', linha.id, MOTIVOS_RECUSA_PRONTUARIO.pacienteNaoMigrado);
       continue;
     }
-    const dados = montarProntuarioLegado(linha);
-    if (!dados) {
-      ctx.recusar('prontuarios', linha.id, MOTIVOS_RECUSA_PRONTUARIO.semConteudo);
-      continue;
-    }
+    const { dados, vazio } = montarProntuarioLegado(linha);
+    // Sem conteúdo clínico também migra (o dev pediu em 04/12/2026 tudo que o novo aceita).
+    if (vazio) ctx.avisar('prontuarios', linha.id, AVISO_PRONTUARIO_SEM_CONTEUDO);
     // O prontuário é um por paciente (id = paciente): o que a clínica já preencheu prevalece,
     // também ao reexecutar.
     const existente = await ctx.vinculoExistente('prontuarios', linha.id, async () => {

@@ -17,7 +17,7 @@ import type { EntidadeLegado } from './plano-de-carga';
  * Domínio `catalogos` da migração (#178): formas de pagamento, categorias, fornecedores e produtos.
  * Vem antes da agenda (procedimento e convênio do agendamento) e das compras.
  *
- * Idempotência: formas de pagamento e categorias pela chave natural (o que a clínica já cadastrou
+ * Idempotência: formas de pagamento (nome + finalidade + tipo) e categorias pela chave natural (o que a clínica já cadastrou
  * só é vinculado, sem alteração); fornecedores e produtos pelo id do legado.
  */
 export const ENTIDADES_CATALOGOS: readonly EntidadeLegado[] = [
@@ -29,8 +29,6 @@ export const ENTIDADES_CATALOGOS: readonly EntidadeLegado[] = [
 
 export const MOTIVOS_RECUSA_CATALOGOS = {
   semNome: 'SEM_NOME',
-  /** Inativa e fora do sistema ("teste" e o "Voucher" de convênio), decisão do dev na #309. */
-  formaInativaDescartada: 'FORMA_INATIVA_DESCARTADA',
 } as const;
 
 const SEM_EXCLUIDOS = { deletedAt: null };
@@ -79,20 +77,22 @@ export async function carregarFormasPagamento(
       continue;
     }
     const forma = montarFormaPagamentoLegado(linha);
-    if (!forma) {
-      ctx.recusar('formas_pgto', linha.id, MOTIVOS_RECUSA_CATALOGOS.formaInativaDescartada);
-      continue;
-    }
-    const existente = await ctx.prisma.formaPagamento.findFirst({
-      where: {
-        nome: { equals: forma.nome, mode: 'insensitive' },
-        finalidade: forma.finalidade,
-        ...SEM_EXCLUIDOS,
-      },
-      select: { id: true },
-      orderBy: { createdAt: 'asc' },
+    // O que já existia no novo (casado na primeira carga) continua só vinculado ao reexecutar. Com
+    // o tipo na chave, o "Voucher" de convênio (inativo) não cai no "Voucher" em dinheiro.
+    const existente = await ctx.vinculoExistente('formas_pgto', linha.id, async () => {
+      const registro = await ctx.prisma.formaPagamento.findFirst({
+        where: {
+          nome: { equals: forma.nome, mode: 'insensitive' },
+          finalidade: forma.finalidade,
+          tipo: forma.tipo as never,
+          ...SEM_EXCLUIDOS,
+        },
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      return registro?.id ?? null;
     });
-    if (existente) await ctx.vincular('formas_pgto', linha.id, existente.id);
+    if (existente) await ctx.vincular('formas_pgto', linha.id, existente);
     else await ctx.upsertPorLegadoId('formas_pgto', linha.id, forma.dados);
   }
 }

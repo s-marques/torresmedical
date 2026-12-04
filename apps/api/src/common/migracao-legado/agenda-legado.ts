@@ -6,7 +6,6 @@ import {
 } from '@torres/shared';
 import { textoLegado } from './cadastros-legado';
 import { datasOriginais, decimalLegado } from './catalogos-legado';
-import { ANO_MINIMO_PLAUSIVEL } from './contexto-migracao';
 import { converterDataLegado, converterTimestampLegado } from './datas-legado';
 
 /**
@@ -23,7 +22,6 @@ export const MOTIVOS_RECUSA_AGENDA = {
   agendamentoNaoMigrado: 'AGENDAMENTO_NAO_MIGRADO',
   pacoteNaoMigrado: 'PACOTE_NAO_MIGRADO',
   /** Datas de 1968 e 1981 (erro de digitação sem correção segura), decisão do dev na #178. */
-  dataForaDoPeriodo: 'DATA_FORA_DO_PERIODO',
   statusDesconhecido: 'STATUS_DESCONHECIDO',
   horarioInvalido: 'HORARIO_INVALIDO',
   itemSemProduto: 'ITEM_SEM_PRODUTO',
@@ -278,13 +276,11 @@ export type AgendamentoMontado =
 
 /**
  * `agendamentos` → `Agendamento` (sem as FKs, que a carga resolve). Status e confirmação pelos
- * mapas da #287; `realizado` vira ATENDIDO. Data anterior a 2000 é recusada (#178).
+ * mapas da #287; `realizado` vira ATENDIDO. Data anterior a 2000 migra como está, com aviso na
+ * carga (`conferirData`): o dev pediu em 04/12/2026 que tudo que o novo aceita seja migrado.
  */
 export function montarAgendamentoLegado(linha: AgendamentoLegadoLinha): AgendamentoMontado {
   const inicio = converterTimestampLegado(linha.data_hora);
-  if (inicio.getUTCFullYear() < ANO_MINIMO_PLAUSIVEL) {
-    return { recusa: MOTIVOS_RECUSA_AGENDA.dataForaDoPeriodo };
-  }
   const statusLegado = (linha.status ?? '').trim().toLowerCase();
   const status = AGENDAMENTO_STATUS_LEGADO[statusLegado];
   if (!status) return { recusa: MOTIVOS_RECUSA_AGENDA.statusDesconhecido };

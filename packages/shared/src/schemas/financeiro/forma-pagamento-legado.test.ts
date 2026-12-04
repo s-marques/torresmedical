@@ -82,11 +82,15 @@ describe('mapearFormaPagamentoLegado', () => {
     ).toMatchObject({ sistema: true, ativo: false, dados: { tipo: 'cortesia' } });
   });
 
-  it('não migra as inativas que não são do sistema ("teste" e o Voucher inativo)', () => {
-    expect(mapearFormaPagamentoLegado(legado({ nome: 'teste', ativo: false }))).toBeNull();
+  it('migra inativas as que não são do sistema ("teste" e o Voucher inativo)', () => {
+    expect(mapearFormaPagamentoLegado(legado({ nome: 'teste', ativo: false }))).toMatchObject({
+      sistema: false,
+      ativo: false,
+      dados: { tipo: 'dinheiro' },
+    });
     expect(
       mapearFormaPagamentoLegado(legado({ nome: 'Voucher', tipo: 'convenio', ativo: false })),
-    ).toBeNull();
+    ).toMatchObject({ sistema: false, ativo: false, dados: { tipo: 'convenio' } });
   });
 
   it('o resultado passa no schema de criação e tipo desconhecido falha', () => {

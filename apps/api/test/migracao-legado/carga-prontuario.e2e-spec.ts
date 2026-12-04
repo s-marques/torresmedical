@@ -46,7 +46,7 @@ function evolucao(id: number, agendamento: number | null, parcial: Linha = {}): 
 /** Legado fictício: cada consulta é respondida pela tabela do primeiro `from`. */
 const LEGADO: Record<string, Linha[]> = {
   prontuarios: [
-    // Todos os campos clínicos vazios (como no legado): não migra.
+    // Todos os campos clínicos vazios (como no legado): migra vazio, com aviso (dev, 04/12/2026).
     prontuario(1, 100),
     prontuario(2, 101, { alergias: 'Alergia fictícia', tipo_sanguineo: 'O+' }),
     prontuario(3, 999, { alergias: 'x' }),
@@ -192,7 +192,6 @@ describe('Carga do prontuário do legado (#178, e2e)', () => {
     expect(relatorio.reconciliacao.filter((r) => r.naoExplicado !== 0)).toEqual([]);
     expect(relatorio.recusas.map((r) => `${r.entidade}#${r.legadoId}:${r.motivo}`).sort()).toEqual(
       [
-        'prontuarios#1:PRONTUARIO_SEM_CONTEUDO',
         'prontuarios#3:PACIENTE_NAO_MIGRADO',
         'evolucoes_atendimento#4:AGENDAMENTO_NAO_ENCONTRADO',
         'evolucoes_atendimento#5:EVOLUCAO_SEM_AGENDAMENTO',
@@ -223,6 +222,19 @@ describe('Carga do prontuário do legado (#178, e2e)', () => {
     });
   });
 
+  it('prontuário sem conteúdo clínico migra vazio, com aviso', async () => {
+    const relatorio = await migrar();
+
+    expect(relatorio.avisos).toContainEqual({
+      entidade: 'prontuarios',
+      legadoId: '1',
+      mensagem: 'PRONTUARIO_SEM_CONTEUDO',
+    });
+    expect(
+      await prisma.prontuario.findUniqueOrThrow({ where: { id: await novoId('prontuarios', 1) } }),
+    ).toMatchObject({ alergias: null, observacoes: null });
+  });
+
   it('prontuário já preenchido no sistema novo não é sobrescrito', async () => {
     await prisma.prontuario.create({ data: { id: outroPaciente, alergias: 'Editado no novo' } });
 
@@ -230,7 +242,8 @@ describe('Carga do prontuário do legado (#178, e2e)', () => {
     // Reexecutar também não sobrescreve.
     const reexecucao = await migrar();
 
-    expect(relatorio.contagens.prontuarios).toMatchObject({ vinculados: 1, criados: 0 });
+    // Só o prontuário vazio (paciente 100) é criado.
+    expect(relatorio.contagens.prontuarios).toMatchObject({ vinculados: 1, criados: 1 });
     expect(reexecucao.contagens.prontuarios).toMatchObject({ vinculados: 1, atualizados: 0 });
     expect(
       (await prisma.prontuario.findUniqueOrThrow({ where: { id: outroPaciente } })).alergias,

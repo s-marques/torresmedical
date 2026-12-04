@@ -240,9 +240,9 @@ describe('agenda-legado (#178)', () => {
       cancelado: true,
       dados: { confirmacao: 'PENDENTE', duracaoMinutos: 30, convenio: false, status: 'CANCELADO' },
     });
-    expect(montarAgendamentoLegado({ ...AGENDAMENTO, data_hora: '1968-12-28 15:00:00' })).toEqual({
-      recusa: MOTIVOS_RECUSA_AGENDA.dataForaDoPeriodo,
-    });
+    expect(
+      montarAgendamentoLegado({ ...AGENDAMENTO, data_hora: '1968-12-28 15:00:00' }),
+    ).toMatchObject({ dados: { inicio: new Date('1968-12-28T18:00:00.000Z') } });
     expect(montarAgendamentoLegado({ ...AGENDAMENTO, status: 'perdido' })).toEqual({
       recusa: MOTIVOS_RECUSA_AGENDA.statusDesconhecido,
     });

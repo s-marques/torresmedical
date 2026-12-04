@@ -35,32 +35,34 @@ export interface FormaPagamentoLegadoLinha extends Omit<FormaPagamentoLegado, 't
 }
 
 export interface FormaPagamentoMontada {
-  /** Chave natural no sistema novo: nome (sem diferenciar maiúsculas) + finalidade. */
+  /** Chave natural no sistema novo: nome (sem diferenciar maiúsculas) + finalidade + tipo. */
   nome: string;
   finalidade: 'RECEBER' | 'PAGAR';
+  tipo: string;
   dados: Record<string, unknown>;
 }
 
 /**
- * `formas_pgto` → `FormaPagamento`, pelas regras da #309 (`mapearFormaPagamentoLegado`). `null`
- * para as que não migram (inativas que não são do sistema).
+ * `formas_pgto` → `FormaPagamento`, pelas regras da #309 (`mapearFormaPagamentoLegado`); a inativa
+ * migra inativa.
  */
 export function montarFormaPagamentoLegado(
   linha: FormaPagamentoLegadoLinha,
-): FormaPagamentoMontada | null {
+): FormaPagamentoMontada {
   const migrada = mapearFormaPagamentoLegado({
     ...linha,
     taxa_percentual: decimalLegado(linha.taxa_percentual),
   });
-  if (!migrada) return null;
   const finalidade = migrada.dados.finalidade === 'pagar' ? 'PAGAR' : 'RECEBER';
+  const tipo = migrada.dados.tipo.toUpperCase();
   return {
     nome: migrada.dados.nome,
     finalidade,
+    tipo,
     dados: {
       nome: migrada.dados.nome,
       finalidade,
-      tipo: migrada.dados.tipo.toUpperCase(),
+      tipo,
       prazoRecebimentoDias: migrada.dados.prazoRecebimentoDias,
       maxParcelas: migrada.dados.maxParcelas,
       taxaPercentual: migrada.dados.taxaPercentual,

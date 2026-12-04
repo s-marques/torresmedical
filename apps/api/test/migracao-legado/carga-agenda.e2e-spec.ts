@@ -83,7 +83,7 @@ const LEGADO: Record<string, Linha[]> = {
       movimenta_banco: true,
       sistema: false,
     },
-    // Inativa e fora do sistema: não migra (#309).
+    // Inativa e fora do sistema: migra inativa (dev, 04/12/2026).
     {
       id: 28,
       nome: 'teste',
@@ -281,7 +281,7 @@ const LEGADO: Record<string, Linha[]> = {
       cancelado_em: '2026-07-05 14:00:00',
       motivo_cancelamento: 'Motivo fictício',
     }),
-    // Data de 1968 (erro de digitação): recusado (#178).
+    // Data de 1968 (erro de digitação): migra como está, com aviso (dev, 04/12/2026).
     agendamento(4, { data_hora: '1968-12-28 15:00:00' }),
     // Paciente que não migrou: recusado, e o cancelamento também.
     agendamento(5, { cliente_id: 999, status: 'cancelado' }),
@@ -300,7 +300,8 @@ const LEGADO: Record<string, Linha[]> = {
       respondido_em: '2026-07-04 10:00:00',
     }),
     confirmacao(5, { status: 'confirmado', canal: 'manual', mensagem: 'Confirmado pela agenda' }),
-    confirmacao(6, { agendamento_id: 4 }),
+    // Agendamento recusado (paciente não migrado): a confirmação também é recusada.
+    confirmacao(6, { agendamento_id: 5 }),
     confirmacao(7, { mensagem: 'etapa_desconhecida' }),
   ],
   pacote_utilizacoes: [
@@ -406,13 +407,17 @@ describe('Carga de catálogos e agenda do legado (#178, e2e)', () => {
   const recusas = (relatorio: RelatorioMigracao): string[] =>
     relatorio.recusas.map((r) => `${r.entidade}#${r.legadoId}:${r.motivo}`);
 
-  it('catálogos: vincula o que já existe, descarta a forma inativa e concilia', async () => {
+  it('catálogos: vincula o que já existe, migra a forma inativa e concilia', async () => {
     const relatorio = await migrar('catalogos');
 
     expect(relatorio.ordem).toEqual(ENTIDADES_CATALOGOS.map((e) => e.nome));
     expect(relatorio.reconciliacao.every((r) => r.naoExplicado === 0)).toBe(true);
-    expect(recusas(relatorio)).toEqual(['formas_pgto#28:FORMA_INATIVA_DESCARTADA']);
-    expect(relatorio.contagens.formas_pgto).toMatchObject({ criados: 1, vinculados: 1 });
+    expect(recusas(relatorio)).toEqual([]);
+    expect(relatorio.contagens.formas_pgto).toMatchObject({ criados: 2, vinculados: 1 });
+    const inativa = await prisma.formaPagamento.findUniqueOrThrow({
+      where: { id: await novoId('formas_pgto', 28) },
+    });
+    expect(inativa.ativo).toBe(false);
     expect(relatorio.contagens.categorias).toMatchObject({ criados: 1, vinculados: 1 });
     expect(await novoId('categorias', 2)).toBe(await novoId('categorias', 1));
 
@@ -437,6 +442,30 @@ describe('Carga de catálogos e agenda do legado (#178, e2e)', () => {
     });
   });
 
+  it('forma já vinculada a um registro do novo não é alterada ao reexecutar, mesmo com outro tipo', async () => {
+    // Vínculo de uma carga anterior (casado só por nome e finalidade) com tipo diferente do legado.
+    const existente = await prisma.formaPagamento.create({
+      data: { nome: 'Convênio', finalidade: 'RECEBER', tipo: 'DINHEIRO' },
+    });
+    await prisma.migracaoLegadoId.create({
+      data: {
+        entidade: 'formas_pgto',
+        legadoId: 13n,
+        novoModelo: 'formaPagamento',
+        novoId: existente.id,
+      },
+    });
+
+    const relatorio = await migrar('catalogos');
+
+    expect(await novoId('formas_pgto', 13)).toBe(existente.id);
+    expect(
+      (await prisma.formaPagamento.findUniqueOrThrow({ where: { id: existente.id } })).tipo,
+    ).toBe('DINHEIRO');
+    expect(relatorio.contagens.formas_pgto).toMatchObject({ atualizados: 0, vinculados: 2 });
+    expect(await prisma.auditLog.count({ where: { entityId: existente.id } })).toBe(0);
+  });
+
   it('agenda sem os domínios anteriores para e não grava nada', async () => {
     await expect(migrar('agenda')).rejects.toMatchObject({ codigo: 'DOMINIO_PRE_REQUISITO' });
     expect(await prisma.agendamento.count()).toBe(0);
@@ -452,7 +481,6 @@ describe('Carga de catálogos e agenda do legado (#178, e2e)', () => {
       [
         'modelos_confirmacao#2:TIPO_NAO_MIGRADO',
         'bloqueios#2:PROFISSIONAL_NAO_MIGRADO',
-        'agendamentos#4:DATA_FORA_DO_PERIODO',
         'agendamentos#5:PACIENTE_NAO_MIGRADO',
         'agendamentos:cancelamentos#5:AGENDAMENTO_NAO_MIGRADO',
         'confirmacoes_agendamentos:envios#6:AGENDAMENTO_NAO_MIGRADO',
@@ -460,6 +488,11 @@ describe('Carga de catálogos e agenda do legado (#178, e2e)', () => {
       ].sort(),
     );
     expect(relatorio.contagens.tipos_agendamento).toMatchObject({ criados: 1, vinculados: 1 });
+    expect(relatorio.avisos.map((a) => `${a.entidade}#${a.legadoId}`)).toContain('agendamentos#4');
+    const antigo = await prisma.agendamento.findUniqueOrThrow({
+      where: { id: await novoId('agendamentos', 4) },
+    });
+    expect(antigo.inicio.toISOString()).toBe('1968-12-28T18:00:00.000Z');
   });
 
   it('agendamento: status, confirmação, tipo, procedimento, convênio, pacote e série (#287)', async () => {
@@ -634,7 +667,7 @@ describe('Carga de catálogos e agenda do legado (#178, e2e)', () => {
 
     expect(await prisma.auditLog.count()).toBe(auditoria);
     expect(await prisma.agendamento.count()).toBe(agendamentos);
-    expect(relatorio.contagens.agendamentos).toMatchObject({ criados: 0, inalterados: 3 });
+    expect(relatorio.contagens.agendamentos).toMatchObject({ criados: 0, inalterados: 4 });
     expect(relatorio.contagens['confirmacoes_agendamentos:envios']).toMatchObject({
       criados: 0,
       inalterados: 3,
@@ -648,7 +681,7 @@ describe('Carga de catálogos e agenda do legado (#178, e2e)', () => {
     const relatorio = await migrar('agenda', true);
 
     expect(relatorio.dryRun).toBe(true);
-    expect(relatorio.contagens.agendamentos?.criados).toBe(3);
+    expect(relatorio.contagens.agendamentos?.criados).toBe(4);
     expect(await prisma.agendamento.count()).toBe(0);
     expect(await prisma.migracaoLegadoId.count()).toBe(antes);
   });

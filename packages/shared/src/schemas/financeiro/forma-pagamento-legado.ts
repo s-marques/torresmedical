@@ -43,16 +43,13 @@ export interface FormaPagamentoMigrada {
 }
 
 /**
- * Converte uma linha de `formas_pgto`. Devolve `null` para a que não migra: as inativas que não
- * são do sistema (ex.: "teste" e o "Voucher" inativo de convênio), decisão do dev na #309.
- * A Cortesia do legado é inativa e de sistema, por isso migra inativa.
+ * Converte uma linha de `formas_pgto`. A inativa migra inativa, inclusive as que não são do
+ * sistema ("teste" e o "Voucher" de convênio): o dev pediu em 04/12/2026 que tudo que o novo aceita
+ * seja migrado (antes, a #309 descartava as duas).
  */
-export function mapearFormaPagamentoLegado(
-  linha: FormaPagamentoLegado,
-): FormaPagamentoMigrada | null {
+export function mapearFormaPagamentoLegado(linha: FormaPagamentoLegado): FormaPagamentoMigrada {
   const sistema = linha.sistema === true;
   const ativo = linha.ativo !== false;
-  if (!ativo && !sistema) return null;
 
   const pagar = linha.tipo === 'pagar';
   const tipo = pagar ? tipoDaSaida(linha.nome) : TIPO_RECEBER[linha.tipo];

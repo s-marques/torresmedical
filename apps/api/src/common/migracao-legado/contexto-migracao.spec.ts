@@ -176,6 +176,16 @@ describe('ContextoMigracao: auditoria, vínculo e recusas (#178)', () => {
     expect(mudou(gravado, { v: '10.6' })).toBe(true);
     expect(mudou(null, { a: 1 })).toBe(true);
   });
+
+  it('mudou ignora a ordem das chaves de JSON (o jsonb reordena)', () => {
+    const gravado = { j: { regras: [{ valor: 1, campo: 'x' }], operador: 'AND' } };
+    expect(mudou(gravado, { j: { operador: 'AND', regras: [{ campo: 'x', valor: 1 }] } })).toBe(
+      false,
+    );
+    expect(mudou(gravado, { j: { operador: 'OR', regras: [{ campo: 'x', valor: 1 }] } })).toBe(
+      true,
+    );
+  });
 });
 
 describe('ContextoMigracao', () => {

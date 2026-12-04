@@ -84,6 +84,7 @@ describe('catalogos-legado (#178)', () => {
     ).toEqual({
       nome: 'Cartão de Crédito',
       finalidade: 'RECEBER',
+      tipo: 'CARTAO_CREDITO',
       dados: expect.objectContaining({
         finalidade: 'RECEBER',
         tipo: 'CARTAO_CREDITO',
@@ -96,7 +97,7 @@ describe('catalogos-legado (#178)', () => {
     expect(
       montarFormaPagamentoLegado({ ...base, nome: 'Fatura', tipo: 'pagar', taxa_percentual: null }),
     ).toMatchObject({ finalidade: 'PAGAR', dados: { tipo: 'PAGAMENTO' } });
-    // Inativa e fora do sistema não migra (#309).
+    // Inativa e fora do sistema migra inativa (dev, 04/12/2026).
     expect(
       montarFormaPagamentoLegado({
         ...base,
@@ -105,7 +106,7 @@ describe('catalogos-legado (#178)', () => {
         ativo: false,
         taxa_percentual: '0',
       }),
-    ).toBeNull();
+    ).toMatchObject({ tipo: 'DINHEIRO', dados: { ativo: false, sistema: false } });
   });
 
   it('categoria: tipo do legado ou PRODUTO; sem nome não migra', () => {
