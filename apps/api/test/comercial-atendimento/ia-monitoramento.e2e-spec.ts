@@ -209,7 +209,11 @@ describe('IA: monitoramento e LGPD (e2e)', () => {
     it('respeita o período informado', async () => {
       await popular();
       const hoje = new Date();
-      const dia = (d: Date) => d.toISOString().slice(0, 10);
+      // A API lê De/Até no dia da clínica: o dia em UTC erra entre 21h e 24h em São Paulo. O
+      // período começa ontem porque, logo depois da meia-noite, as mensagens de até 50 min atrás
+      // ainda são do dia anterior.
+      const dia = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+      const ontem = new Date(hoje.getTime() - 86_400_000);
       const amanha = new Date(hoje.getTime() + 86_400_000);
 
       const passado = iaMonitoramentoSchema.parse(
@@ -222,7 +226,7 @@ describe('IA: monitoramento e LGPD (e2e)', () => {
         (
           await http()
             .get(BASE)
-            .query({ de: dia(hoje), ate: dia(amanha) })
+            .query({ de: dia(ontem), ate: dia(amanha) })
             .expect(200)
         ).body,
       );
