@@ -77,18 +77,22 @@ export async function carregarFormasPagamento(
       continue;
     }
     const forma = montarFormaPagamentoLegado(linha);
-    // Com o tipo na chave, o "Voucher" de convênio (inativo) não cai no "Voucher" em dinheiro.
-    const existente = await ctx.prisma.formaPagamento.findFirst({
-      where: {
-        nome: { equals: forma.nome, mode: 'insensitive' },
-        finalidade: forma.finalidade,
-        tipo: forma.tipo as never,
-        ...SEM_EXCLUIDOS,
-      },
-      select: { id: true },
-      orderBy: { createdAt: 'asc' },
+    // O que já existia no novo (casado na primeira carga) continua só vinculado ao reexecutar. Com
+    // o tipo na chave, o "Voucher" de convênio (inativo) não cai no "Voucher" em dinheiro.
+    const existente = await ctx.vinculoExistente('formas_pgto', linha.id, async () => {
+      const registro = await ctx.prisma.formaPagamento.findFirst({
+        where: {
+          nome: { equals: forma.nome, mode: 'insensitive' },
+          finalidade: forma.finalidade,
+          tipo: forma.tipo as never,
+          ...SEM_EXCLUIDOS,
+        },
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      return registro?.id ?? null;
     });
-    if (existente) await ctx.vincular('formas_pgto', linha.id, existente.id);
+    if (existente) await ctx.vincular('formas_pgto', linha.id, existente);
     else await ctx.upsertPorLegadoId('formas_pgto', linha.id, forma.dados);
   }
 }

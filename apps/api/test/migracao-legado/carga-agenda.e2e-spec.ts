@@ -83,7 +83,7 @@ const LEGADO: Record<string, Linha[]> = {
       movimenta_banco: true,
       sistema: false,
     },
-    // Inativa e fora do sistema: não migra (#309).
+    // Inativa e fora do sistema: migra inativa (dev, 04/12/2026).
     {
       id: 28,
       nome: 'teste',
@@ -440,6 +440,30 @@ describe('Carga de catálogos e agenda do legado (#178, e2e)', () => {
       logradouro: 'Rua Fictícia, 1',
       uf: null,
     });
+  });
+
+  it('forma já vinculada a um registro do novo não é alterada ao reexecutar, mesmo com outro tipo', async () => {
+    // Vínculo de uma carga anterior (casado só por nome e finalidade) com tipo diferente do legado.
+    const existente = await prisma.formaPagamento.create({
+      data: { nome: 'Convênio', finalidade: 'RECEBER', tipo: 'DINHEIRO' },
+    });
+    await prisma.migracaoLegadoId.create({
+      data: {
+        entidade: 'formas_pgto',
+        legadoId: 13n,
+        novoModelo: 'formaPagamento',
+        novoId: existente.id,
+      },
+    });
+
+    const relatorio = await migrar('catalogos');
+
+    expect(await novoId('formas_pgto', 13)).toBe(existente.id);
+    expect(
+      (await prisma.formaPagamento.findUniqueOrThrow({ where: { id: existente.id } })).tipo,
+    ).toBe('DINHEIRO');
+    expect(relatorio.contagens.formas_pgto).toMatchObject({ atualizados: 0, vinculados: 2 });
+    expect(await prisma.auditLog.count({ where: { entityId: existente.id } })).toBe(0);
   });
 
   it('agenda sem os domínios anteriores para e não grava nada', async () => {
