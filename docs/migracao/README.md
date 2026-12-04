@@ -22,11 +22,12 @@ pnpm migracao:legado --dominio financeiro
 pnpm migracao:legado --dominio compras-estoque
 pnpm migracao:legado --dominio whatsapp
 pnpm migracao:legado --dominio crm
+pnpm migracao:legado --dominio configuracoes
 ```
 
 | Opção | Padrão | Uso |
 |---|---|---|
-| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais`, `financeiro`, `compras-estoque`, `whatsapp` ou `crm`, nessa ordem |
+| `--dominio` | (obrigatório) | `cadastros`, `catalogos`, `agenda`, `prontuario`, `gestao-profissionais`, `financeiro`, `compras-estoque`, `whatsapp`, `crm` ou `configuracoes`, nessa ordem |
 | `--dry-run` | desligado | executa tudo e desfaz no fim |
 | `--saida` | `migracao-relatorios` | pasta do relatório (no `.gitignore`) |
 | `--tenant` | `LEGADO_TENANT_ID` ou `8` | tenant do legado (só o 8 tem dados) |
@@ -34,7 +35,7 @@ pnpm migracao:legado --dominio crm
 - **Somente leitura no legado:** a sessão abre com `default_transaction_read_only=on`.
 - **Ordem:** pré-requisitos no sistema novo: migrations aplicadas (inclusive os perfis do legado da
   #300) e a empresa cadastrada (Minha Empresa); sem empresa, a carga de usuários para. Os domínios
-  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro` → `compras-estoque` → `whatsapp` → `crm`): cada
+  rodam em ordem (`cadastros` → `catalogos` → `agenda` → `prontuario` → `gestao-profissionais` → `financeiro` → `compras-estoque` → `whatsapp` → `crm` → `configuracoes`): cada
   um lê o de-para dos anteriores e para
   com `DOMINIO_PRE_REQUISITO` se eles ainda não rodaram.
 - **Relatório** (em `--saida`): `<data>-<dominio>.json` (contagens, reconciliação, recusas e avisos),
@@ -356,6 +357,49 @@ Códigos de recusa: `OPCAO_SEM_NOME`, `PIPELINE_SEM_NOME`, `PIPELINE_NAO_MIGRADO
 `NEGOCIO_SEM_TITULO`, `PESQUISA_NAO_RESPONDIDA`, `NOTA_INVALIDA`, `MENSAGEM_AUTO_INCOMPLETA`,
 `TIPO_NAO_SUPORTADO`, `DESTINO_NAO_SUPORTADO`, `FILTRO_DESCONHECIDO`, `AGENDA_INVALIDA`,
 `AUTOMACAO_NAO_MIGRADA`, `PACIENTE_NAO_MIGRADO`, `SEM_DATA_ENVIO`, `ENVIO_REPETIDO_NO_DIA`.
+
+### Domínio `configuracoes`
+
+| Tabela do legado | Destino | Chave de idempotência |
+|---|---|---|
+| `horarios_funcionamento` | `HorarioFuncionamento` (+ `HorarioIntervalo`) | dia da semana da empresa: o dia já configurado no novo só é vinculado |
+| `knowledge_base` | `DocumentoConhecimento` | id do legado |
+| `instrucoes_extras` | `AgenteInstrucaoExtra` | título (sem diferenciar maiúsculas): se já existe no novo, só vincula |
+| `agente_bypass_telefones` | `BypassAgente` | telefone: se já existe no novo, só vincula |
+
+Pré-requisitos: `cadastros` (profissional do documento) e a empresa cadastrada (Minha Empresa); sem
+empresa, a carga do horário para (`EMPRESA_INEXISTENTE`).
+
+- **Horário de funcionamento:** o legado guarda até dois turnos por dia; o novo, abertura,
+  fechamento e pausas. Abre no início do 1º turno e fecha no fim do último; o vão entre os turnos
+  vira a pausa, e turnos encostados (12:00–13:00 logo depois de 08:00–12:00) viram um expediente
+  só. Dia inativo vira fechado. O dia da semana é igual nos dois (0 = domingo … 6 = sábado).
+  Segundo turno invertido ou incompleto é ignorado (avisos `SEGUNDO_TURNO_IGNORADO`,
+  `SEGUNDO_TURNO_INCOMPLETO`); sobreposto, aviso `TURNOS_SOBREPOSTOS`.
+- **Base de conhecimento:** o código da categoria vira o rótulo do novo (`orientacao` → "Orientação",
+  `geral` → "Geral"…); desconhecida vira "Geral" (aviso `CATEGORIA_DESCONHECIDA`). O ativo entra
+  indexado na data da última gravação (a IA do novo lê só os indexados); o inativo entra excluído.
+  O `embedding` do legado não migra (vazio nos 11). Profissional sem de-para: documento geral, aviso
+  `PROFISSIONAL_NAO_MIGRADO`.
+- **Instruções extras:** `conteudo` vira `descricao`, com as quebras de linha; `ordem` não migra (0
+  nas 4).
+- **Bypass:** telefone com DDI (`normalizarTelefoneWhatsapp`, a regra do cadastro); nome e cargo
+  vazios viram nulos.
+
+Códigos de recusa: `HORARIO_INVALIDO`, `SEM_TITULO`, `SEM_CONTEUDO`, `TELEFONE_INVALIDO`.
+
+### Tabelas do legado sem carga
+
+Conferido no backup de 30/11/2026: toda tabela com dados do tenant 8 entra em algum domínio, menos
+estas.
+
+| Tabela | Linhas | Motivo |
+|---|---|---|
+| `movimentacoes` | 236 | Viram as baixas e o saldo de abertura das contas (domínio `financeiro`). |
+| `tenants`, `planos`, `modulos`, `plano_modulos` | 1, 5, 18, 57 | Controle de assinatura do DrIntelli, não são dados da clínica. |
+| `doencas_autoimunes_catalogo` | 20 | Catálogo global do DrIntelli (sem tenant); o novo não tem esse cadastro. |
+| `creditos_paciente`, `extrato_creditos` | 1, 1 | O novo não tem crédito do paciente. |
+| `agente_escalacoes` | 1 | O novo não guarda o histórico de escalações do agente. |
 
 ## Tabela de-para `migracao_legado_ids`
 
