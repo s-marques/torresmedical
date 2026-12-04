@@ -68,7 +68,10 @@ type Intervalo = { inicio: string; fim: string; ordem: number };
 
 function mesmosIntervalos(atuais: readonly Intervalo[], novos: readonly Intervalo[]): boolean {
   const chave = (lista: readonly Intervalo[]) =>
-    JSON.stringify(lista.map(({ inicio, fim, ordem }) => [ordem, inicio, fim]).sort());
+    lista
+      .map(({ inicio, fim, ordem }) => JSON.stringify([ordem, inicio, fim]))
+      .sort((a, b) => a.localeCompare(b))
+      .join(';');
   return chave(atuais) === chave(novos);
 }
 
