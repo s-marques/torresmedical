@@ -15,6 +15,7 @@
     "db:seed": "prisma db seed",
     "backup:decifrar": "tsx src/common/backup/decifrar.cli.ts",
     "migracao:legado": "tsx src/common/migracao-legado/migracao-legado.cli.ts",
+    "conferencia:legado": "tsx src/common/conferencia-legado/conferencia-legado.cli.ts",
     "db:studio": "prisma studio",
     "prisma": "prisma"
   },
