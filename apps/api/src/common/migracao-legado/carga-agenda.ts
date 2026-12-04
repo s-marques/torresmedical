@@ -370,6 +370,8 @@ export async function carregarAgendamentos(
       recusarAgendamento(ctx, linha, montado.recusa);
       continue;
     }
+    // Data anterior a 2000 (os agendamentos de 1968 e 1981) migra como está, com aviso.
+    ctx.conferirData('agendamentos', linha.id, 'inicio', montado.dados.inicio as Date);
     const pacienteId = await ctx.idDeOutroDominio('clientes', linha.cliente_id);
     const profissionalId = await ctx.idDeOutroDominio('profissionais', linha.profissional_id);
     if (!pacienteId || !profissionalId) {

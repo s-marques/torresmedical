@@ -93,15 +93,17 @@ Códigos de recusa: `SEM_NOME`, `SEM_EMAIL`, `PROFISSIONAL_NAO_MIGRADO`, `PERFIL
 | `fornecedores` | `Fornecedor` | id do legado |
 | `produtos` | `Produto` | id do legado |
 
-- **Formas de pagamento:** regras da #309 (`mapearFormaPagamentoLegado`). As inativas que não são do
-  sistema ("teste" e o "Voucher" de convênio) não migram: recusa `FORMA_INATIVA_DESCARTADA`.
+- **Formas de pagamento:** regras da #309 (`mapearFormaPagamentoLegado`). As inativas migram
+  inativas, inclusive as que não são do sistema ("teste" e o "Voucher" de convênio): o dev pediu em
+  04/12/2026 que tudo que o novo aceita seja migrado. A chave natural é nome + finalidade + tipo, para
+  o "Voucher" de convênio não cair no "Voucher" em dinheiro.
 - **Fornecedores:** documento, telefones e CEP só com dígitos, sem validar o CNPJ/CPF; documento fora
   de 11/14 dígitos gera aviso. Sem `logradouro`, o texto livre `endereco` vai para o logradouro.
 - **Produtos:** tipo (`produto`, `revenda`, `uso_consumo`, `servico`) igual ao do novo; margem de lucro
   não migra (#302). `estoqueAtual` = `estoque_atual` do legado, fonte da verdade do saldo (#304); o
   histórico de movimentações vem com o domínio de compras e estoque. Foto não migra (aviso).
 
-Códigos de recusa: `SEM_NOME`, `FORMA_INATIVA_DESCARTADA`.
+Códigos de recusa: `SEM_NOME`.
 
 ### Domínio `agenda`
 
@@ -124,8 +126,9 @@ As entidades com ":" separam destinos de uma mesma tabela e têm linha própria 
   status e confirmação pelas constantes do shared, `tipo` pelo nome ("Reunião Online" → "Reunião"),
   procedimento, convênio (`convenioFormaPagamentoId`), pacote e série. Sem sala (o legado não tem).
   Procedimento, convênio ou pacote que não migrou deixa o campo vazio, com aviso.
-- **Datas anteriores a 2000** (os agendamentos de 1968 e 1981): recusa `DATA_FORA_DO_PERIODO`
-  (decisão do dev na #178; a data não tem correção segura).
+- **Datas anteriores a 2000** (os agendamentos de 1968 e 1981): migram com a data do legado e o
+  aviso de data fora da janela (`conferirData`). Antes eram recusados; o dev pediu em 04/12/2026 que
+  tudo que o novo aceita seja migrado.
 - **Cancelados:** cada agendamento `cancelado` ganha um `Cancelamento` (consulta, motivo de sistema
   "Outro", `observacao` = `motivo_cancelamento`). `canceladoEm` = `cancelado_em` ou, na falta (a maioria
   no legado), a última alteração do agendamento.
@@ -142,7 +145,7 @@ As entidades com ":" separam destinos de uma mesma tabela e têm linha própria 
   quando a linha não tem.
 
 Códigos de recusa: `SEM_NOME`, `PACIENTE_NAO_MIGRADO`, `PROFISSIONAL_NAO_MIGRADO`,
-`AGENDAMENTO_NAO_MIGRADO`, `PACOTE_NAO_MIGRADO`, `DATA_FORA_DO_PERIODO`, `STATUS_DESCONHECIDO`,
+`AGENDAMENTO_NAO_MIGRADO`, `PACOTE_NAO_MIGRADO`, `STATUS_DESCONHECIDO`,
 `HORARIO_INVALIDO`, `ITEM_SEM_PRODUTO`, `TIPO_NAO_MIGRADO`, `CONFIRMACAO_DESCONHECIDA`,
 `ENVIO_JA_REGISTRADO_NO_SISTEMA_NOVO`.
 
@@ -163,9 +166,10 @@ Códigos de recusa: `SEM_NOME`, `PACIENTE_NAO_MIGRADO`, `PROFISSIONAL_NAO_MIGRAD
 - **Prontuário:** alergias, medicamentos em uso, doenças crônicas, cirurgias, antecedentes familiares
   (`historicoFamiliar`) e observações vão para os campos do novo; tipo sanguíneo e alertas clínicos,
   que o novo não tem, entram nas observações com rótulo. `numero` não migra (é o id do cliente). Sem
-  nenhum conteúdo clínico (os 13 do legado), recusa `PRONTUARIO_SEM_CONTEUDO`: não cria prontuário vazio.
+  nenhum conteúdo clínico (os 13 do legado), o prontuário migra vazio, com o aviso
+  `PRONTUARIO_SEM_CONTEUDO` (o dev pediu em 04/12/2026 tudo que o novo aceita).
 
-Códigos de recusa: `PACIENTE_NAO_MIGRADO`, `PRONTUARIO_SEM_CONTEUDO`, `AGENDAMENTO_NAO_MIGRADO`,
+Códigos de recusa: `PACIENTE_NAO_MIGRADO`, `AGENDAMENTO_NAO_MIGRADO`,
 `SEM_EVOLUCAO_VALIDA` e os da #290 (`EVOLUCAO_SEM_AGENDAMENTO`, `AGENDAMENTO_NAO_ENCONTRADO`,
 `EVOLUCAO_SEM_TEXTO`, `EVOLUCAO_TIPO_DESCONHECIDO`, `RECEITA_SEM_TEXTO`, `RECEITA_TIPO_DESCONHECIDO`,
 `RECEITA_SEM_ATENDIMENTO`).

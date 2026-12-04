@@ -30,11 +30,13 @@ function textoClinico(valor: Texto): string | null {
 
 /**
  * Campos com destino próprio vão direto; tipo sanguíneo e alertas clínicos, que o novo não tem,
- * entram nas observações com um rótulo. `null` quando não há nenhum conteúdo clínico.
+ * entram nas observações com um rótulo. Sem nenhum conteúdo clínico, `vazio` (a carga cria o
+ * prontuário vazio, com aviso).
  */
-export function montarProntuarioLegado(
-  linha: ProntuarioLegadoLinha,
-): Record<string, unknown> | null {
+export function montarProntuarioLegado(linha: ProntuarioLegadoLinha): {
+  dados: Record<string, unknown>;
+  vazio: boolean;
+} {
   const tipoSanguineo = textoLegado(linha.tipo_sanguineo);
   const alertas = textoClinico(linha.alertas_clinicos);
   const observacoes = [
@@ -50,6 +52,8 @@ export function montarProntuarioLegado(
     historicoFamiliar: textoClinico(linha.antecedentes_familiares),
     observacoes: observacoes.length > 0 ? observacoes.join('\n\n') : null,
   };
-  if (Object.values(campos).every((valor) => valor === null)) return null;
-  return { ...campos, ...datasOriginais(linha.created_at, linha.updated_at) };
+  return {
+    dados: { ...campos, ...datasOriginais(linha.created_at, linha.updated_at) },
+    vazio: Object.values(campos).every((valor) => valor === null),
+  };
 }
