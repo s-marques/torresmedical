@@ -40,6 +40,8 @@
   --sidebar-accent-foreground: oklch(0.985 0.003 95);
   --sidebar-border: oklch(0.37 0.01 107);
   --sidebar-ring: oklch(0.748 0.081 83.25);
+  --scrollbar: oklch(0.82 0.01 95);
+  --sidebar-scrollbar: oklch(0.42 0.012 107);
 }
 
 .dark {
@@ -70,6 +72,8 @@
   --sidebar-accent-foreground: oklch(0.985 0.003 95);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.748 0.081 83.25);
+  --scrollbar: oklch(0.38 0.01 107);
+  --sidebar-scrollbar: oklch(0.32 0.01 107);
 }
 
 /*
@@ -181,6 +185,20 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+  /*
+   * Barras de rolagem finas nas cores do tema: a padrão do navegador (clara e larga) destoava,
+   * principalmente no menu lateral escuro. No menu, o polegar fica dourado ao passar o mouse.
+   */
+  :root {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+  [data-slot='sidebar-content'] {
+    scrollbar-color: var(--sidebar-scrollbar) transparent;
+    &:hover {
+      scrollbar-color: color-mix(in oklch, var(--sidebar-primary) 70%, transparent) transparent;
+    }
   }
   /*
    * Uso pelo celular (issue #161): um `grid` sem colunas declaradas tem uma trilha `auto`, que cresce
