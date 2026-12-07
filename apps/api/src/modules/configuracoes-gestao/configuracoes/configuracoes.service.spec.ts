@@ -179,7 +179,7 @@ describe('ConfiguracoesService', () => {
         preferencia: { ...PREFERENCIAS_PADRAO, esquemaCor: 'amarelo', idioma: 'es' },
       });
       expect(await service.obterPreferencias(USUARIO_ID)).toMatchObject({
-        esquemaCor: 'esmeralda',
+        esquemaCor: 'torres',
         idioma: 'es',
       });
     });

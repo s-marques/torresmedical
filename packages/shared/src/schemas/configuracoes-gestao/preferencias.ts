@@ -11,8 +11,19 @@ import { z } from 'zod';
 export const TEMAS = ['claro', 'escuro', 'sistema'] as const;
 export type Tema = (typeof TEMAS)[number];
 
-/** "Esquema de Cores" da aba Aparência, na ordem do print. */
-export const ESQUEMAS_COR = ['esmeralda', 'azul', 'violeta', 'rosa', 'laranja', 'ardosia'] as const;
+/**
+ * "Esquema de Cores" da aba Aparência, na ordem do print. "Torres" (dourado do logo) vem
+ * primeiro por ser a identidade visual da clínica e o padrão.
+ */
+export const ESQUEMAS_COR = [
+  'torres',
+  'esmeralda',
+  'azul',
+  'violeta',
+  'rosa',
+  'laranja',
+  'ardosia',
+] as const;
 export type EsquemaCor = (typeof ESQUEMAS_COR)[number];
 
 export const DENSIDADES = ['compacto', 'confortavel', 'espacoso'] as const;
@@ -59,7 +70,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   notificacoesPush: true,
   resumoSemanal: false,
   tema: 'sistema',
-  esquemaCor: 'esmeralda',
+  esquemaCor: 'torres',
   densidade: 'confortavel',
   idioma: 'pt-BR',
 };

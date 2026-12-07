@@ -177,12 +177,12 @@ describe('Configurações (/settings)', () => {
     await user.click(await screen.findByRole('tab', { name: 'Aparência' }));
 
     const cores = await screen.findByRole('radiogroup', { name: 'Esquema de Cores' });
-    expect(within(cores).getByRole('radio', { name: 'Esmeralda' })).toBeChecked();
+    expect(within(cores).getByRole('radio', { name: 'Torres' })).toBeChecked();
     expect(
       within(cores)
         .getAllByRole('radio')
         .map((r) => r.textContent),
-    ).toEqual(['Esmeralda', 'Azul', 'Violeta', 'Rosa', 'Laranja', 'Ardósia']);
+    ).toEqual(['Torres', 'Esmeralda', 'Azul', 'Violeta', 'Rosa', 'Laranja', 'Ardósia']);
 
     await user.click(within(cores).getByRole('radio', { name: 'Azul' }));
     await waitFor(() => expect(document.documentElement.dataset.cor).toBe('azul'));

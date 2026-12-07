@@ -251,6 +251,7 @@
       "densidade": "Density",
       "idioma": "Language",
       "cores": {
+        "torres": "Torres",
         "esmeralda": "Emerald",
         "azul": "Blue",
         "violeta": "Violet",

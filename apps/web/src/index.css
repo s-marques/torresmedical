@@ -5,73 +5,87 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Tokens do shadcn/ui. Cores do sistema atual: primária verde e menu lateral escuro
- * nos dois temas.
+ * Tokens do shadcn/ui com a identidade visual do logo da Torres Medical Center: dourado
+ * (#c6a971), grafite (#64645c) e neutros quentes (creme #f5f4f0). No tema claro a primária é um
+ * dourado mais escuro, para o texto e os botões terem contraste AA sobre o fundo claro; no escuro
+ * e no menu lateral (grafite nos dois temas) vale o dourado do logo.
  */
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --marca-ouro: oklch(0.748 0.081 83.25);
+  --marca-grafite: oklch(0.501 0.012 106.84);
+  --background: oklch(0.985 0.003 95);
+  --foreground: oklch(0.26 0.01 107);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.26 0.01 107);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.527 0.154 150.069);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.26 0.01 107);
+  --primary: oklch(0.55 0.085 83.25);
+  --primary-foreground: oklch(0.99 0.003 95);
+  --secondary: oklch(0.955 0.006 95);
+  --secondary-foreground: oklch(0.3 0.012 107);
+  --muted: oklch(0.955 0.006 95);
+  --muted-foreground: oklch(0.501 0.012 106.84);
+  --accent: oklch(0.95 0.02 85);
+  --accent-foreground: oklch(0.3 0.012 107);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.627 0.194 149.214);
-  --sidebar: oklch(0.17 0.006 165);
-  --sidebar-foreground: oklch(0.93 0 0);
-  --sidebar-primary: oklch(0.723 0.192 149.579);
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.24 0.012 165);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.27 0.008 165);
-  --sidebar-ring: oklch(0.627 0.194 149.214);
+  --border: oklch(0.91 0.007 95);
+  --input: oklch(0.91 0.007 95);
+  --ring: oklch(0.748 0.081 83.25);
+  --sidebar: oklch(0.29 0.01 107);
+  --sidebar-foreground: oklch(0.94 0.005 95);
+  --sidebar-primary: oklch(0.748 0.081 83.25);
+  --sidebar-primary-foreground: oklch(0.22 0.01 107);
+  --sidebar-accent: oklch(0.355 0.012 107);
+  --sidebar-accent-foreground: oklch(0.985 0.003 95);
+  --sidebar-border: oklch(0.37 0.01 107);
+  --sidebar-ring: oklch(0.748 0.081 83.25);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.627 0.194 149.214);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --marca-grafite: oklch(0.93 0.005 95);
+  --background: oklch(0.19 0.006 107);
+  --foreground: oklch(0.96 0.005 95);
+  --card: oklch(0.235 0.008 107);
+  --card-foreground: oklch(0.96 0.005 95);
+  --popover: oklch(0.235 0.008 107);
+  --popover-foreground: oklch(0.96 0.005 95);
+  --primary: oklch(0.748 0.081 83.25);
+  --primary-foreground: oklch(0.2 0.01 107);
+  --secondary: oklch(0.29 0.01 107);
+  --secondary-foreground: oklch(0.96 0.005 95);
+  --muted: oklch(0.29 0.01 107);
+  --muted-foreground: oklch(0.72 0.01 100);
+  --accent: oklch(0.29 0.01 107);
+  --accent-foreground: oklch(0.96 0.005 95);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.627 0.194 149.214);
-  --sidebar: oklch(0.13 0.004 165);
-  --sidebar-foreground: oklch(0.93 0 0);
-  --sidebar-primary: oklch(0.723 0.192 149.579);
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.22 0.01 165);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.748 0.081 83.25);
+  --sidebar: oklch(0.16 0.006 107);
+  --sidebar-foreground: oklch(0.94 0.005 95);
+  --sidebar-primary: oklch(0.748 0.081 83.25);
+  --sidebar-primary-foreground: oklch(0.2 0.01 107);
+  --sidebar-accent: oklch(0.24 0.01 107);
+  --sidebar-accent-foreground: oklch(0.985 0.003 95);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.627 0.194 149.214);
+  --sidebar-ring: oklch(0.748 0.081 83.25);
 }
 
 /*
  * Aparência (tela Configurações, issue #30). "Esquema de Cores": troca só a cor primária
- * (botões, destaques, menu ativo); Esmeralda é a cor padrão acima. O `<html>` recebe
+ * (botões, destaques, menu ativo); Torres (dourado do logo) é a cor padrão acima. O `<html>` recebe
  * `data-cor` e `data-densidade` (src/lib/aparencia.ts e o script do index.html).
  */
+:root[data-cor='esmeralda'] {
+  --primary: oklch(0.527 0.154 150.069);
+  --ring: oklch(0.627 0.194 149.214);
+  --sidebar-primary: oklch(0.723 0.192 149.579);
+  --sidebar-ring: oklch(0.627 0.194 149.214);
+}
+:root.dark[data-cor='esmeralda'] {
+  --primary: oklch(0.627 0.194 149.214);
+}
 :root[data-cor='azul'] {
   --primary: oklch(0.546 0.245 262.881);
   --ring: oklch(0.623 0.214 259.815);
@@ -131,6 +145,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --color-marca-ouro: var(--marca-ouro);
+  --color-marca-grafite: var(--marca-grafite);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

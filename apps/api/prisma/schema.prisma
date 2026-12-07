@@ -172,7 +172,7 @@ model PreferenciaUsuario {
   notificacoesPush   Boolean  @default(true) @map("notificacoes_push")
   resumoSemanal      Boolean  @default(false) @map("resumo_semanal")
   tema               String   @default("sistema")
-  esquemaCor         String   @default("esmeralda") @map("esquema_cor")
+  esquemaCor         String   @default("torres") @map("esquema_cor")
   densidade          String   @default("confortavel")
   idioma             String   @default("pt-BR")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

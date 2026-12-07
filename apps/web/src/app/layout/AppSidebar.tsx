@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { AvatarUsuario } from '@/components/shared/AvatarUsuario';
+import { LogoTorres } from '@/components/shared/LogoTorres';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
   Sidebar,
@@ -55,9 +56,7 @@ export function AppSidebar({ permissoes }: Readonly<AppSidebarProps>) {
     <Sidebar aria-label={t('layout.menuPrincipal')}>
       <SidebarHeader className="border-b border-sidebar-border">
         <Link to="/" className="flex items-center gap-2 rounded-md p-2">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sm font-bold text-sidebar-primary-foreground">
-            TM
-          </span>
+          <LogoTorres variante="simbolo" className="size-9 shrink-0 text-sidebar-foreground" />
           <span className="grid leading-tight">
             <span className="text-sm font-semibold uppercase">Torres Medical</span>
             <span className="text-xs text-sidebar-foreground/60 uppercase">
