@@ -239,7 +239,7 @@ describe('Configurações (e2e)', () => {
         action: 'UPDATE',
         entity: 'PreferenciaUsuario',
         entityId: usuario.id,
-        before: { esquemaCor: 'esmeralda', idioma: 'pt-BR' },
+        before: { esquemaCor: 'torres', idioma: 'pt-BR' },
         after: { esquemaCor: 'violeta', idioma: 'es' },
       });
 

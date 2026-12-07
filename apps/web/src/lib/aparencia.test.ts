@@ -11,8 +11,8 @@ import {
 } from './aparencia';
 
 describe('aparência', () => {
-  it('sem nada salvo, usa Esmeralda e Confortável', () => {
-    expect(lerCorSalva()).toBe('esmeralda');
+  it('sem nada salvo, usa Torres e Confortável', () => {
+    expect(lerCorSalva()).toBe('torres');
     expect(lerDensidadeSalva()).toBe('confortavel');
   });
 
@@ -29,7 +29,7 @@ describe('aparência', () => {
   it('ignora valores salvos fora do catálogo', () => {
     localStorage.setItem(COR_STORAGE_KEY, 'amarelo');
     localStorage.setItem(DENSIDADE_STORAGE_KEY, 'gigante');
-    expect(lerCorSalva()).toBe('esmeralda');
+    expect(lerCorSalva()).toBe('torres');
     expect(lerDensidadeSalva()).toBe('confortavel');
   });
 

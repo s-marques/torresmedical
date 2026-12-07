@@ -38,6 +38,7 @@ const ICONE_DENSIDADE: Record<Densidade, LucideIcon> = {
 
 /** Amostra de cada esquema (as mesmas cores primárias de `index.css`). */
 const AMOSTRA_COR: Record<EsquemaCor, string> = {
+  torres: 'oklch(0.55 0.085 83.25)',
   esmeralda: 'oklch(0.527 0.154 150.069)',
   azul: 'oklch(0.546 0.245 262.881)',
   violeta: 'oklch(0.541 0.281 293.009)',

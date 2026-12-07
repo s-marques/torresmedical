@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { LogoTorres } from '@/components/shared/LogoTorres';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export interface AuthLayoutProps {
@@ -13,9 +14,7 @@ export function AuthLayout({ titulo, descricao, children }: Readonly<AuthLayoutP
     <main className="flex min-h-svh items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
-          <span className="mx-auto mb-2 flex size-12 items-center justify-center rounded-lg bg-primary text-lg font-bold text-primary-foreground">
-            TM
-          </span>
+          <LogoTorres className="mx-auto mb-4 h-16 w-auto" />
           <CardTitle className="text-xl">{titulo}</CardTitle>
           <CardDescription>{descricao}</CardDescription>
         </CardHeader>
