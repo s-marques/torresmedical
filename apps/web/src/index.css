@@ -41,7 +41,7 @@
   --sidebar-border: oklch(0.37 0.01 107);
   --sidebar-ring: oklch(0.748 0.081 83.25);
   --scrollbar: oklch(0.82 0.01 95);
-  --sidebar-scrollbar: oklch(0.42 0.012 107);
+  --sidebar-scrollbar: oklch(0.48 0.012 107);
 }
 
 .dark {
@@ -73,7 +73,7 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.748 0.081 83.25);
   --scrollbar: oklch(0.38 0.01 107);
-  --sidebar-scrollbar: oklch(0.32 0.01 107);
+  --sidebar-scrollbar: oklch(0.4 0.01 107);
 }
 
 /*
@@ -188,16 +188,47 @@
   }
   /*
    * Barras de rolagem finas nas cores do tema: a padrão do navegador (clara e larga) destoava,
-   * principalmente no menu lateral escuro. No menu, o polegar fica dourado ao passar o mouse.
+   * principalmente no menu lateral escuro. No menu, o polegar fica dourado ao passar o mouse sobre ele.
+   * Chrome/Edge/Safari usam `::-webkit-scrollbar` (aceita largura em px e sem setas); o Chrome
+   * ignora esses seletores quando `scrollbar-width`/`scrollbar-color` estão definidos, por isso
+   * as propriedades padrão (mínimo `thin`) ficam só para quem não os tem (Firefox).
    */
-  :root {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar) transparent;
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: var(--scrollbar);
   }
   [data-slot='sidebar-content'] {
-    scrollbar-color: var(--sidebar-scrollbar) transparent;
-    &:hover {
-      scrollbar-color: color-mix(in oklch, var(--sidebar-primary) 70%, transparent) transparent;
+    &::-webkit-scrollbar {
+      width: 4px;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: var(--sidebar-scrollbar);
+    }
+    &::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in oklch, var(--sidebar-primary) 70%, transparent);
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    :root {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar) transparent;
+    }
+    [data-slot='sidebar-content'] {
+      scrollbar-color: var(--sidebar-scrollbar) transparent;
+      &:hover {
+        scrollbar-color: color-mix(in oklch, var(--sidebar-primary) 70%, transparent) transparent;
+      }
     }
   }
   /*
