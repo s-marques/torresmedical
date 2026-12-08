@@ -43,25 +43,24 @@ Depois de mudar dependências, rode `docker compose up -d --build -V`.
 
 ### Ambientes no servidor
 
-| Ambiente            | Porta  | Código                                                   | Atualização                       |
-| ------------------- | ------ | -------------------------------------------------------- | --------------------------------- |
-| **Homologação**     | `5173` | sempre a `main` (`~/projetos/torresmedical-homologacao`) | automática a cada merge na `main` |
-| **Desenvolvimento** | `5174` | a branch aberta em `~/projetos/torresmedical-dev`        | hot reload (como acima)           |
+O desenvolvimento acontece na máquina local; o servidor tem **Homologação** e **Produção**, cada um com
+banco, vhost do RabbitMQ e bucket próprios.
 
-Fluxo: com o card em **Em revisão**, teste a branch no desenvolvimento (`5174`); depois do merge,
-a homologação (`5173`) se atualiza sozinha.
+Fluxo: branch → PR → CI verde → merge na `main` → a **homologação** atualiza sozinha → testar →
+Actions → **Produção** → _Run workflow_ → aprovar.
 
-- A homologação usa o Postgres, o RabbitMQ e o MinIO do desenvolvimento, com banco
-  `torres_homologacao`, vhost `homologacao` e bucket `torres-arquivos-homologacao` próprios.
-- O workflow [`homologacao.yml`](.github/workflows/homologacao.yml) roda a cada push na `main` e
-  executa por SSH o `atualizar.sh` do servidor: `pull` da `main`, rebuild da imagem quando as
-  dependências mudam, recriação de `api`/`web` do zero (migrations aplicadas na subida) e espera
-  pelo healthcheck. O log fica no Actions e em `torresmedical-homologacao/atualizar.log`. Para
-  rodar de novo sem merge: Actions → Homologação → _Run workflow_.
-- Secrets usados: `HOMOLOGACAO_SSH_KEY` (chave que só executa o script), `HOMOLOGACAO_SSH_HOST`,
-  `HOMOLOGACAO_SSH_USER` e `HOMOLOGACAO_SSH_KNOWN_HOSTS`.
-- O cookie de sessão vale para o host, sem distinguir porta: logado nos dois ambientes no mesmo
-  navegador, um encerra a sessão do outro ao recarregar. Use perfis ou navegadores diferentes.
+- [`homologacao.yml`](.github/workflows/homologacao.yml): roda depois que o CI da `main` passa. O
+  servidor constrói as imagens do commit exato e recria `api`/`web` (migrations aplicadas na subida).
+  Para rodar de novo sem merge: Actions → Homologação → _Run workflow_.
+- [`producao.yml`](.github/workflows/producao.yml): manual, com aprovação do revisor do Environment
+  `producao`. Campo `ref` vazio = promove o mesmo commit que está na homologação. **Rollback**:
+  informe o SHA ou a tag (`vX.Y.Z`) anterior. Antes de cada publicação o servidor faz backup dos bancos.
+- As migrations rodam sozinhas na subida da API: migration destrutiva (apagar coluna ou tabela)
+  pede cuidado antes de promover.
+- O SSH usa um usuário `deploy` cuja chave só executa o script de entrada do servidor. Secrets:
+  `DEPLOY_SSH_KEY`, `DEPLOY_SSH_HOST`, `DEPLOY_SSH_USER` e `DEPLOY_SSH_KNOWN_HOSTS`.
+- Os arquivos de compose, `deploy.sh` e `.env` do servidor ficam fora do repositório
+  (`/opt/docker/applications/torres/`).
 
 ### Variáveis de ambiente (`.env`)
 
