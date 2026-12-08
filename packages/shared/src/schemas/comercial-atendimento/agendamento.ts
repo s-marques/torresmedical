@@ -133,6 +133,27 @@ export const AGENDAMENTO_STATUS_CANCELAVEIS: readonly AgendamentoStatus[] = [
   'REAGENDAR',
 ];
 
+/**
+ * Status que a Agenda troca no detalhe do agendamento (seletor "Status", pedido da cliente e
+ * confirmado pelo dev). Cancelar continua no botão próprio, que pede o motivo (#162); Aguardando e
+ * Em Atendimento são da Recepção e do médico.
+ */
+export const AGENDA_STATUS_ALTERAVEIS = [
+  'AGENDADO',
+  'CONFIRMADO',
+  'CHECK_IN',
+  'REAGENDAR',
+  'FALTOU',
+  'ATENDIDO',
+] as const satisfies readonly AgendamentoStatus[];
+export type AgendaStatusAlteravel = (typeof AGENDA_STATUS_ALTERAVEIS)[number];
+
+/** `PATCH /api/comercial-atendimento/agendamentos/:id/status`. */
+export const updateAgendamentoStatusSchema = z.strictObject({
+  status: z.enum(AGENDA_STATUS_ALTERAVEIS, { error: 'Status inválido' }),
+});
+export type UpdateAgendamentoStatusInput = z.infer<typeof updateAgendamentoStatusSchema>;
+
 /** Ordem da legenda no rodapé da tela. */
 export const AGENDAMENTO_STATUS_LEGENDA = [
   'AGENDADO',

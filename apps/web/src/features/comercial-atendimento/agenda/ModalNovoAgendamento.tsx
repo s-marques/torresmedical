@@ -4,6 +4,7 @@ import {
   RECORRENCIA_OCORRENCIAS_MIN,
   type AgendamentoFormulario,
 } from '@torres/shared';
+import { PlusIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -12,10 +13,13 @@ import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
+import { SePermitido } from '@/components/shared/SePermitido';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useItemLookup } from '@/lib/api/lookups';
 import { hojeISO } from '@/lib/datas';
+import { ModalPaciente } from '../pacientes/ModalPaciente';
 import { useCriarAgendamento, useSalaSugerida } from './use-agenda';
 
 const ID_FORMULARIO = 'form-novo-agendamento';
@@ -72,6 +76,13 @@ export function ModalNovoAgendamento({
     name: ['tipoAgendamentoId', 'pacienteId', 'convenio'],
   }) as [string | null, string | null, boolean];
   const [recorrente, setRecorrente] = useState(false);
+  const [novoPaciente, setNovoPaciente] = useState(false);
+
+  /** Paciente cadastrado (ou escolhido no alerta de duplicidade) já entra no agendamento. */
+  function selecionarPaciente(id: string) {
+    form.setValue('pacienteId', id, { shouldValidate: true, shouldDirty: true });
+    setNovoPaciente(false);
+  }
 
   // Procedimento e pacote só existem quando o tipo permite (flags do lookup do tipo, #287).
   const tipo = useItemLookup('tipos-agendamento', tipoId);
@@ -133,15 +144,28 @@ export function ModalNovoAgendamento({
           onFechar();
         }}
       >
-        <FormField
-          name="pacienteId"
-          label="Paciente"
-          tipo="entidade"
-          entidade="pacientes"
-          placeholder="Buscar paciente por nome…"
-          obrigatorio
-          className="sm:col-span-2"
-        />
+        <div className="flex items-end gap-2 sm:col-span-2">
+          <FormField
+            name="pacienteId"
+            label="Paciente"
+            tipo="entidade"
+            entidade="pacientes"
+            placeholder="Buscar paciente por nome…"
+            obrigatorio
+            className="min-w-0 flex-1"
+          />
+          <SePermitido permissao="comercial-atendimento.pacientes.criar">
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={t('agenda.novoPaciente.rotulo')}
+              onClick={() => setNovoPaciente(true)}
+            >
+              <PlusIcon aria-hidden />
+              {t('agenda.novoPaciente.acao')}
+            </Button>
+          </SePermitido>
+        </div>
         <FormField
           name="profissionalId"
           label="Profissional"
@@ -240,6 +264,14 @@ export function ModalNovoAgendamento({
           className="sm:col-span-2"
         />
       </FormLayout>
+      {/* Fora do <form> do agendamento: o submit do paciente não pode chegar até ele. */}
+      {novoPaciente && (
+        <ModalPaciente
+          onFechar={() => setNovoPaciente(false)}
+          onSalvo={(paciente) => selecionarPaciente(paciente.id)}
+          onAbrirExistente={selecionarPaciente}
+        />
+      )}
     </Modal>
   );
 }

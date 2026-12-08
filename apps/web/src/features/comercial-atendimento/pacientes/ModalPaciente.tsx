@@ -124,6 +124,8 @@ export interface ModalPacienteProps {
   onFechar: () => void;
   /** "Abrir registro existente" do alerta de duplicidade: abre o paciente escolhido. */
   onAbrirExistente: (id: string) => Promise<unknown> | void;
+  /** Depois de gravar, antes de fechar (ex.: o Novo Agendamento seleciona o paciente criado). */
+  onSalvo?: (paciente: Paciente) => void;
 }
 
 /** Modal "Novo Paciente" e "Editar Paciente": pessoa física ou jurídica, com endereço. */
@@ -131,6 +133,7 @@ export function ModalPaciente({
   paciente,
   onFechar,
   onAbrirExistente,
+  onSalvo,
 }: Readonly<ModalPacienteProps>) {
   const [alerta, setAlerta] = useState<AlertaAberto | null>(null);
   const [abrindo, setAbrindo] = useState(false);
@@ -187,9 +190,10 @@ export function ModalPaciente({
         return;
       }
     }
+    let salvo: Paciente;
     try {
       // Os dois aceitam o mesmo corpo; a API devolve o paciente já normalizado.
-      await (paciente ? editar : criar).mutateAsync({
+      salvo = await (paciente ? editar : criar).mutateAsync({
         ...valores,
         duplicidadeConfirmada: confirmado || undefined,
       });
@@ -204,6 +208,7 @@ export function ModalPaciente({
       }
       throw erro;
     }
+    onSalvo?.(salvo);
     onFechar();
   }
 

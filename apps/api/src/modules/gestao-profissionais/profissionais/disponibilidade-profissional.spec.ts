@@ -46,7 +46,8 @@ const avaliar = (
   data: string,
   inicio: string,
   fim: string,
-) => avaliarDisponibilidade(horarios, bloqueios, data, min(inicio), min(fim));
+  considerarAlmoco = false,
+) => avaliarDisponibilidade(horarios, bloqueios, data, min(inicio), min(fim), considerarAlmoco);
 
 describe('avaliarDisponibilidade', () => {
   it('sem nenhum horário cadastrado recusa (decisão do dev na #136)', () => {
@@ -103,15 +104,20 @@ describe('avaliarDisponibilidade', () => {
   describe('almoço', () => {
     const horarios = [semanal({ almocoInicio: '12:00', almocoFim: '13:00' })];
 
-    it('recusa quem invade o almoço, mesmo parcialmente', () => {
-      expect(avaliar(horarios, [], SEXTA, '11:30', '12:30')).toEqual({ motivo: 'NO_ALMOCO' });
-      expect(avaliar(horarios, [], SEXTA, '12:30', '13:30')).toEqual({ motivo: 'NO_ALMOCO' });
-      expect(avaliar(horarios, [], SEXTA, '12:15', '12:45')).toEqual({ motivo: 'NO_ALMOCO' });
+    it('por padrão (gravação pela Agenda) o almoço não impede', () => {
+      expect(avaliar(horarios, [], SEXTA, '12:00', '13:00')).toBeNull();
+      expect(avaliar(horarios, [], SEXTA, '11:30', '12:30')).toBeNull();
     });
 
-    it('aceita o que termina quando o almoço começa ou começa quando ele termina', () => {
-      expect(avaliar(horarios, [], SEXTA, '11:30', '12:00')).toBeNull();
-      expect(avaliar(horarios, [], SEXTA, '13:00', '13:30')).toBeNull();
+    it('considerando o almoço, recusa quem invade o almoço, mesmo parcialmente', () => {
+      expect(avaliar(horarios, [], SEXTA, '11:30', '12:30', true)).toEqual({ motivo: 'NO_ALMOCO' });
+      expect(avaliar(horarios, [], SEXTA, '12:30', '13:30', true)).toEqual({ motivo: 'NO_ALMOCO' });
+      expect(avaliar(horarios, [], SEXTA, '12:15', '12:45', true)).toEqual({ motivo: 'NO_ALMOCO' });
+    });
+
+    it('considerando o almoço, aceita o que termina quando ele começa ou começa quando ele termina', () => {
+      expect(avaliar(horarios, [], SEXTA, '11:30', '12:00', true)).toBeNull();
+      expect(avaliar(horarios, [], SEXTA, '13:00', '13:30', true)).toBeNull();
     });
   });
 

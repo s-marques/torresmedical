@@ -170,6 +170,8 @@ export class DisponibilidadeAgendaService {
         inicio: candidato.inicio,
         duracaoMinutos: busca.duracaoMinutos,
         ignorarId: busca.ignorarAgendamentoId,
+        // Mesmo gravando no almoço pela Agenda, a busca não oferece o almoço do profissional.
+        considerarAlmoco: true,
       },
       candidato.salaNome,
     );

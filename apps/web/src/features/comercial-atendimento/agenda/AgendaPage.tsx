@@ -203,6 +203,7 @@ function AgendaCalendario({ seletor }: Readonly<{ seletor: ReactNode }>) {
             setSelecionado(null);
             setCancelando(agendamento);
           }}
+          onAtualizado={setSelecionado}
         />
       )}
       {cancelando && (
@@ -284,8 +285,40 @@ function ChipProfissional({
   );
 }
 
-/** Rodapé: quantos agendamentos do período há em cada status. */
+/**
+ * Rodapé: a cor de cada profissional do período (o fundo do cartão) e quantos agendamentos há em
+ * cada status (a etiqueta do cartão).
+ */
 function Legenda({ agendamentos }: Readonly<{ agendamentos: readonly Agendamento[] }>) {
+  const { t } = useTranslation();
+  const profissionais = [
+    ...new Map(agendamentos.map((a) => [a.profissionalId, a] as const)).values(),
+  ].sort((x, y) => x.profissionalNome.localeCompare(y.profissionalNome));
+  return (
+    <div className="grid gap-1">
+      {profissionais.length > 0 && (
+        <ul
+          className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
+          aria-label={t('agenda.legendaProfissionais')}
+        >
+          {profissionais.map((a) => (
+            <li key={a.profissionalId} className="flex items-center gap-1.5 uppercase">
+              <span
+                aria-hidden
+                className="size-2.5 rounded-sm"
+                style={{ backgroundColor: PROFISSIONAL_CORES[a.profissionalCor].hex }}
+              />
+              {a.profissionalNome}
+            </li>
+          ))}
+        </ul>
+      )}
+      <LegendaStatus agendamentos={agendamentos} />
+    </div>
+  );
+}
+
+function LegendaStatus({ agendamentos }: Readonly<{ agendamentos: readonly Agendamento[] }>) {
   return (
     <ul
       className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"

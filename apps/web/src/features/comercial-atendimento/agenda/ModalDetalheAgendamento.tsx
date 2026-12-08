@@ -1,7 +1,9 @@
 import {
+  AGENDA_STATUS_ALTERAVEIS,
   AGENDAMENTO_CONFIRMACAO_ROTULOS,
   AGENDAMENTO_STATUS_CANCELAVEIS,
   AGENDAMENTO_STATUS_ROTULOS,
+  type AgendaStatusAlteravel,
   type Agendamento,
 } from '@torres/shared';
 import { PencilIcon, UserIcon, XCircleIcon } from 'lucide-react';
@@ -10,11 +12,20 @@ import { useTranslation } from 'react-i18next';
 import { Modal } from '@/components/shared/Modal';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { usePermissao } from '@/lib/auth/use-sessao';
 import { formatarData } from '@/lib/formatar';
 import { cn } from '@/lib/utils';
 import { diaLocal, horaLocal } from './agenda-datas';
 import { COR_STATUS } from './agenda-status';
 import { SeloOrigemIa } from './SeloOrigemIa';
+import { useAlterarStatusAgendamento } from './use-agenda';
 
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -25,6 +36,8 @@ export interface ModalDetalheAgendamentoProps {
   onEditar: (agendamento: Agendamento) => void;
   /** Abre o cancelamento com motivo (issue #162); só aparece com a permissão editar. */
   onCancelar: (agendamento: Agendamento) => void;
+  /** Status trocado pelo seletor: a tela passa a mostrar o agendamento devolvido pela API. */
+  onAtualizado: (agendamento: Agendamento) => void;
 }
 
 function Campo({ rotulo, children }: Readonly<{ rotulo: string; children: ReactNode }>) {
@@ -46,8 +59,11 @@ export function ModalDetalheAgendamento({
   onFechar,
   onEditar,
   onCancelar,
+  onAtualizado,
 }: Readonly<ModalDetalheAgendamentoProps>) {
   const { t } = useTranslation();
+  const podeEditar = usePermissao('comercial-atendimento.agenda.editar');
+  const alterarStatus = useAlterarStatusAgendamento(a.id);
   const valor = a.valor ?? 0;
   return (
     <Modal
@@ -94,14 +110,17 @@ export function ModalDetalheAgendamento({
           <Campo rotulo="Duração">{a.duracaoMinutos} min</Campo>
           <Campo rotulo={t('agenda.campos.sala')}>{a.salaNome ?? t('agenda.sala.semSala')}</Campo>
           <Campo rotulo="Status">
-            <span
-              className={cn(
-                'inline-block rounded-full px-3 py-0.5 text-xs font-bold',
-                COR_STATUS[a.status].pilula,
-              )}
-            >
-              {AGENDAMENTO_STATUS_ROTULOS[a.status]}
-            </span>
+            {podeEditar && a.status !== 'CANCELADO' ? (
+              <SeletorStatus
+                status={a.status}
+                desabilitado={alterarStatus.isPending}
+                onAlterar={async (status) =>
+                  onAtualizado(await alterarStatus.mutateAsync({ status }))
+                }
+              />
+            ) : (
+              <PilulaStatus status={a.status} />
+            )}
           </Campo>
           {a.tipoNome && <Campo rotulo="Tipo">{a.tipoNome}</Campo>}
           {valor > 0 && (
@@ -147,5 +166,64 @@ export function ModalDetalheAgendamento({
         )}
       </div>
     </Modal>
+  );
+}
+
+function PilulaStatus({ status }: Readonly<{ status: Agendamento['status'] }>) {
+  return (
+    <span
+      className={cn(
+        'inline-block rounded-full px-3 py-0.5 text-xs font-bold',
+        COR_STATUS[status].pilula,
+      )}
+    >
+      {AGENDAMENTO_STATUS_ROTULOS[status]}
+    </span>
+  );
+}
+
+/**
+ * Seletor "Status" do detalhe (pedido da cliente). Cancelar fica no botão próprio, com motivo; um
+ * status interno (Aguardando, Em Atendimento) aparece como valor atual, mas não é opção.
+ */
+function SeletorStatus({
+  status,
+  desabilitado,
+  onAlterar,
+}: Readonly<{
+  status: Agendamento['status'];
+  desabilitado: boolean;
+  onAlterar: (status: AgendaStatusAlteravel) => Promise<void>;
+}>) {
+  const { t } = useTranslation();
+  const opcoes: readonly Agendamento['status'][] = (
+    AGENDA_STATUS_ALTERAVEIS as readonly Agendamento['status'][]
+  ).includes(status)
+    ? AGENDA_STATUS_ALTERAVEIS
+    : [status, ...AGENDA_STATUS_ALTERAVEIS];
+  return (
+    <Select
+      value={status}
+      disabled={desabilitado}
+      onValueChange={(valor) => {
+        if (valor !== status) void onAlterar(valor as AgendaStatusAlteravel).catch(() => undefined);
+      }}
+    >
+      <SelectTrigger aria-label={t('agenda.status.rotulo')} className="h-8 w-44">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {opcoes.map((opcao) => (
+          <SelectItem
+            key={opcao}
+            value={opcao}
+            disabled={!(AGENDA_STATUS_ALTERAVEIS as readonly string[]).includes(opcao)}
+          >
+            <span aria-hidden className={cn('size-2.5 rounded-full', COR_STATUS[opcao].ponto)} />
+            {AGENDAMENTO_STATUS_ROTULOS[opcao]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
