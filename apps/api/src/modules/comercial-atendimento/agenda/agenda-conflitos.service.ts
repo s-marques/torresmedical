@@ -27,6 +27,11 @@ export interface OcupacaoPretendida {
   duracaoMinutos: number;
   /** Agendamento que está sendo alterado: não conflita consigo mesmo. */
   ignorarId?: string;
+  /**
+   * Recusa o almoço do profissional. Só a busca de horários livres (IA do WhatsApp) usa: a
+   * gravação pela Agenda aceita o almoço (pedido da cliente, confirmado pelo dev).
+   */
+  considerarAlmoco?: boolean;
 }
 
 /**
@@ -114,6 +119,7 @@ export class AgendaConflitosService {
       p.data,
       inicioMin,
       fimMin,
+      p.considerarAlmoco === true,
     );
     if (!motivo) return null;
     return this.excecaoIndisponivel(motivo, descreverIntervalo(p.inicio, p.duracaoMinutos));

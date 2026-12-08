@@ -46,8 +46,11 @@ function sobrepoe(deInicio: number, deFim: number, inicio: number, fim: number):
 /**
  * Confere se o profissional atende no intervalo `[inicioMin, fimMin)` (minutos desde as 00:00)
  * do dia `data`, com os horários de atendimento e os bloqueios de agenda dele. Regras confirmadas
- * pelo dev na #136: sem horário cadastrado recusa; o almoço não é atendimento; o intervalo
- * precisa caber inteiro num horário do dia e fora dos bloqueios.
+ * pelo dev na #136: sem horário cadastrado recusa; o intervalo precisa caber inteiro num horário
+ * do dia e fora dos bloqueios.
+ *
+ * O almoço só conta com `considerarAlmoco`: a Agenda grava no almoço (pedido da cliente,
+ * confirmado pelo dev), mas a busca de horários livres (IA do WhatsApp) não o oferece.
  *
  * `bloqueios` já vêm filtrados para o dia (`dataInicio <= data <= dataFim`).
  */
@@ -57,6 +60,7 @@ export function avaliarDisponibilidade(
   data: string,
   inicioMin: number,
   fimMin: number,
+  considerarAlmoco = false,
 ): ResultadoDisponibilidade {
   if (horarios.length === 0) return { motivo: 'SEM_HORARIO_CADASTRADO' };
 
@@ -68,6 +72,7 @@ export function avaliarDisponibilidade(
     (h) => minutosDoDia(h.inicio) <= inicioMin && fimMin <= minutosDoDia(h.fim),
   );
   if (cabem.length === 0) return { motivo: 'FORA_DO_HORARIO' };
+  if (!considerarAlmoco) return null;
 
   const semAlmoco = cabem.some(
     (h) =>

@@ -65,6 +65,7 @@
   "MOTIVO_CANCELAMENTO_SISTEMA": "Este motivo es usado por el sistema y no se puede modificar, desactivar ni eliminar",
   "MOTIVO_CANCELAMENTO_AUSENTE": "El motivo \"Contrato finalizado o cancelado\" no está registrado",
   "AGENDAMENTO_NAO_CANCELAVEL": "Solo se puede cancelar una cita agendada, confirmada o por reprogramar",
+  "AGENDAMENTO_CANCELADO_SEM_STATUS": "Una cita cancelada no cambia de estado. Cree una nueva cita.",
   "ORCAMENTO_NAO_CANCELAVEL": "Solo se puede cancelar un presupuesto pendiente o aprobado",
   "CONTA_RECEBER_NAO_PENDENTE": "Solo se puede cancelar una cuenta por cobrar pendiente",
   "PROVISAO_PERIODO_EXCEDIDO": "El período de la provisión puede abarcar como máximo 24 meses",

@@ -65,6 +65,7 @@
   "MOTIVO_CANCELAMENTO_SISTEMA": "This reason is used by the system and cannot be changed, deactivated or deleted",
   "MOTIVO_CANCELAMENTO_AUSENTE": "The \"Contract ended or canceled\" reason is not registered",
   "AGENDAMENTO_NAO_CANCELAVEL": "Only a scheduled, confirmed or to-reschedule appointment can be canceled",
+  "AGENDAMENTO_CANCELADO_SEM_STATUS": "A canceled appointment cannot change status. Create a new appointment.",
   "ORCAMENTO_NAO_CANCELAVEL": "Only a pending or approved quote can be canceled",
   "CONTA_RECEBER_NAO_PENDENTE": "Only a pending account receivable can be canceled",
   "PROVISAO_PERIODO_EXCEDIDO": "The provision period can span at most 24 months",

@@ -12,6 +12,7 @@ import {
   salaSugeridaQuerySchema,
   salaSugeridaSchema,
   updateAgendamentoSchema,
+  updateAgendamentoStatusSchema,
   type Agendamento,
   type AgendamentoLista,
   type CancelarComMotivoInput,
@@ -22,6 +23,7 @@ import {
   type SalaSugerida,
   type SalaSugeridaQuery,
   type UpdateAgendamentoInput,
+  type UpdateAgendamentoStatusInput,
 } from '@torres/shared';
 import { Audit } from '../../../common/audit/audit.decorator';
 import { RequirePermission } from '../../../common/auth/auth.decorators';
@@ -132,6 +134,20 @@ export class AgendaController {
     @Body(new ZodValidationPipe(updateAgendamentoSchema)) body: UpdateAgendamentoInput,
   ): Promise<Agendamento> {
     return this.agenda.update(id, body);
+  }
+
+  @Patch(':id/status')
+  @RequirePermission('comercial-atendimento.agenda.editar')
+  @Audit({ entity: ENTITY })
+  @ApiOperation({ summary: 'Troca o status pelo detalhe do agendamento (exceto cancelar)' })
+  @ApiZodBody(updateAgendamentoStatusSchema)
+  @ApiZodResponse(200, agendamentoSchema)
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  alterarStatus(
+    @IdParam() id: string,
+    @Body(new ZodValidationPipe(updateAgendamentoStatusSchema)) body: UpdateAgendamentoStatusInput,
+  ): Promise<Agendamento> {
+    return this.agenda.alterarStatus(id, body);
   }
 
   @Post(':id/cancelar')

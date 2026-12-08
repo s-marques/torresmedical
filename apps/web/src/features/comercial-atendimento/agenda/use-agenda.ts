@@ -10,6 +10,7 @@ import {
   type CreateAgendamentoInput,
   type SalaSugerida,
   type UpdateAgendamentoInput,
+  type UpdateAgendamentoStatusInput,
 } from '@torres/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -127,6 +128,24 @@ export function useCancelarAgendamento(id: string) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: agendaKeys.todas });
       toast.success(t('cancelamento.agenda.sucesso'));
+    },
+  });
+}
+
+/** Troca o status pelo seletor do detalhe; erros (409 do cancelado) aparecem em toast. */
+export function useAlterarStatusAgendamento(id: string) {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  return useMutation({
+    mutationFn: (dados: UpdateAgendamentoStatusInput) =>
+      apiFetch(`${URL_AGENDAMENTOS}/${id}/status`, {
+        method: 'PATCH',
+        body: dados,
+        schema: agendamentoSchema,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: agendaKeys.todas });
+      toast.success(t('agenda.status.sucesso'));
     },
   });
 }

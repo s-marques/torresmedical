@@ -1,4 +1,4 @@
-import { AGENDAMENTO_STATUS_ROTULOS, type Agendamento } from '@torres/shared';
+import { AGENDAMENTO_STATUS_ROTULOS, PROFISSIONAL_CORES, type Agendamento } from '@torres/shared';
 import { CheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -100,6 +100,10 @@ interface CartaoProps {
   onSelecionar: (agendamento: Agendamento) => void;
 }
 
+/**
+ * Cartão pintado com a cor do profissional (pedido da cliente, confirmado pelo dev); o status vai
+ * numa etiqueta com a cor da legenda. O cancelado fica esmaecido e riscado.
+ */
 function CartaoAgendamento({
   agendamento: a,
   topo,
@@ -110,6 +114,7 @@ function CartaoAgendamento({
   const fim = minutosDoDia(a.inicio) + a.duracaoMinutos;
   const altura = Math.max((a.duracaoMinutos / 60) * ALTURA_HORA - 2, ALTURA_MINIMA_CARTAO);
   const largura = 100 / faixas;
+  const cancelado = a.status === 'CANCELADO';
   return (
     <button
       type="button"
@@ -118,9 +123,10 @@ function CartaoAgendamento({
       className={cn(
         'absolute overflow-hidden rounded px-1.5 py-1 text-left text-xs leading-tight text-white shadow-sm',
         'focus-visible:ring-ring cursor-pointer outline-none hover:brightness-110 focus-visible:ring-2',
-        COR_STATUS[a.status].fundo,
+        cancelado && 'opacity-60',
       )}
       style={{
+        backgroundColor: PROFISSIONAL_CORES[a.profissionalCor].hex,
         top: topo + 1,
         height: altura,
         left: `${faixa * largura}%`,
@@ -130,9 +136,20 @@ function CartaoAgendamento({
       <span className="flex items-center gap-1 font-semibold">
         {horaLocal(a.inicio)}-{formatarHora(fim % 1440)}
         {a.status === 'CONFIRMADO' && <CheckIcon aria-hidden className="size-3" />}
-        {a.valor ? <span className="ml-auto opacity-70">R$ {a.valor}</span> : null}
+        {a.valor ? <span className="opacity-70">R$ {a.valor}</span> : null}
+        <span
+          data-testid={`status-${a.id}`}
+          className={cn(
+            'ml-auto shrink-0 rounded-full px-1.5 text-[10px] leading-4 font-bold ring-1 ring-white/70',
+            COR_STATUS[a.status].pilula,
+          )}
+        >
+          {AGENDAMENTO_STATUS_ROTULOS[a.status]}
+        </span>
       </span>
-      <span className="block truncate font-semibold">{a.pacienteNome}</span>
+      <span className={cn('block truncate font-semibold', cancelado && 'line-through')}>
+        {a.pacienteNome}
+      </span>
       <span className="block truncate opacity-80">
         {[a.tipoNome, a.profissionalNome.split(' ')[0], a.salaNome].filter(Boolean).join(' • ')} •{' '}
         {a.duracaoMinutos}min

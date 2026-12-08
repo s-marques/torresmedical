@@ -1218,7 +1218,16 @@
     "origem": {
       "iaWhatsapp": "AI/WhatsApp",
       "dica": "Booked by the first-contact AI on WhatsApp"
-    }
+    },
+    "novoPaciente": {
+      "acao": "New",
+      "rotulo": "Register new patient"
+    },
+    "status": {
+      "rotulo": "Change status",
+      "sucesso": "Status updated."
+    },
+    "legendaProfissionais": "Professional colors"
   },
   "alvarasLicencas": {
     "titulo": "Permits and Licenses",

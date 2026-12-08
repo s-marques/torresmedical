@@ -91,7 +91,13 @@ describe('AgendaConflitosService', () => {
     await expect(service.garantirLivre(PRETENDIDA)).resolves.toBeUndefined();
 
     expect(ordem).toEqual(['trava-sala', 'trava-profissional']);
-    expect(agendaProfissional.disponibilidade).toHaveBeenCalledWith(PROF, '2026-11-20', 840, 870);
+    expect(agendaProfissional.disponibilidade).toHaveBeenCalledWith(
+      PROF,
+      '2026-11-20',
+      840,
+      870,
+      false,
+    );
     expect(bloqueiosSala.sobrepostosAoHorario).toHaveBeenCalledWith(
       SALA,
       '2026-11-20',

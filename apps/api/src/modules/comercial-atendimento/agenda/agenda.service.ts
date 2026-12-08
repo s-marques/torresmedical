@@ -14,6 +14,7 @@ import {
   type SalaSugerida,
   type SalaSugeridaQuery,
   type UpdateAgendamentoInput,
+  type UpdateAgendamentoStatusInput,
 } from '@torres/shared';
 import type { Agendamento, Prisma } from '../../../generated/prisma/client';
 import { AuditService } from '../../../common/audit/audit.service';
@@ -31,6 +32,7 @@ import { ProfissionaisService } from '../../gestao-profissionais/profissionais/p
 import { SalasService } from '../../gestao-profissionais/salas/salas.service';
 import { PacientesService } from '../pacientes/pacientes.service';
 import { PacotesService } from '../pacotes/pacotes.service';
+import { horariosDaTransicao } from '../recepcao/recepcao-horarios';
 import { somarDias } from '../confirmacoes/envio-confirmacao.service';
 import { AgendaConflitosService } from './agenda-conflitos.service';
 import { dataHoraLocal, instanteDeInicio } from './agenda-tempo';
@@ -341,6 +343,46 @@ export class AgendaService {
     await this.txHost.tx.agendamento.update({
       where: { id: atual.id },
       data: { status: 'CANCELADO' },
+    });
+    return this.findById(atual.id);
+  }
+
+  /**
+   * Troca o status pelo seletor do detalhe (pedido da cliente). O cancelado não volta por aqui:
+   * o cancelamento tem motivo próprio (#162) e liberou a sala e o horário. Grava os horários de
+   * chegada/entrada/fim como a Recepção (#147) e, em "Confirmado", também a confirmação (#287).
+   */
+  async alterarStatus(id: string, input: UpdateAgendamentoStatusInput): Promise<AgendamentoDto> {
+    const atual = isUuid(id)
+      ? await this.txHost.tx.agendamento.findFirst({ where: { id, deletedAt: null } })
+      : null;
+    if (!atual) {
+      throw new BusinessException(ErrorCode.NOT_FOUND, 'Agendamento não encontrado', {
+        status: 404,
+      });
+    }
+    this.escopo.garantirProfissional(atual.profissionalId);
+    if (atual.status === 'CANCELADO') {
+      throw new BusinessException(
+        'AGENDAMENTO_CANCELADO_SEM_STATUS',
+        'Agendamento cancelado não muda de status. Crie um novo agendamento.',
+        { status: 409 },
+      );
+    }
+    if (atual.status === input.status) return this.findById(atual.id);
+
+    const agora = new Date();
+    const confirmacao =
+      input.status === 'CONFIRMADO'
+        ? { confirmacao: 'CONFIRMADO' as const, confirmadoEm: atual.confirmadoEm ?? agora }
+        : {};
+    await this.txHost.tx.agendamento.update({
+      where: { id: atual.id },
+      data: {
+        status: input.status,
+        ...horariosDaTransicao(atual, input.status, agora),
+        ...confirmacao,
+      },
     });
     return this.findById(atual.id);
   }

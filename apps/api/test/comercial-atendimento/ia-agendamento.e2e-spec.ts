@@ -499,6 +499,34 @@ describe('IA do WhatsApp: agendamento automático (e2e)', () => {
       });
     });
 
+    it('não oferece o almoço do profissional, embora a Agenda grave nele', async () => {
+      const { profissional, consulta } = await clinica();
+      await prisma.horarioAtendimento.updateMany({
+        where: { profissionalId: profissional.id },
+        data: { almocoInicio: '10:00', almocoFim: '12:00' },
+      });
+      const usuario = await criarUsuarioTeste(app, { permissoes: PERMISSOES });
+      const dia = amanha();
+
+      const res = await comUsuario(app, usuario)
+        .get(`${BASE}/horarios-livres`)
+        .query({
+          profissionalId: profissional.id,
+          tipoAgendamentoId: consulta.id,
+          de: dia,
+          ate: dia,
+          limite: 4,
+        })
+        .expect(200);
+
+      expect(horariosLivresSchema.parse(res.body).data.map((h) => h.hora)).toEqual([
+        '08:00',
+        '09:00',
+        '12:00',
+        '13:00',
+      ]);
+    });
+
     it('valida a consulta (400), exige permissão e escopo (403) e o tipo existente (404)', async () => {
       const { profissional } = await clinica();
       const outro = await prisma.profissional.create({ data: { nome: 'Outro Profissional' } });

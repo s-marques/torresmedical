@@ -76,13 +76,15 @@ export class ProfissionalAgendaService {
   /**
    * Se o profissional atende em `[inicioMin, fimMin)` (minutos desde as 00:00) do dia `data`
    * (`AAAA-MM-DD`), pelos horários de atendimento e bloqueios dele. `null` = disponível.
-   * Regra da Agenda (issue #136); o profissional já deve existir.
+   * Regra da Agenda (issue #136); o profissional já deve existir. O almoço só recusa com
+   * `considerarAlmoco` (busca de horários livres).
    */
   async disponibilidade(
     profissionalId: string,
     data: string,
     inicioMin: number,
     fimMin: number,
+    considerarAlmoco = false,
   ): Promise<ResultadoDisponibilidade> {
     const dia = paraData(data);
     const horarios = await this.txHost.tx.horarioAtendimento.findMany({
@@ -97,6 +99,7 @@ export class ProfissionalAgendaService {
       data,
       inicioMin,
       fimMin,
+      considerarAlmoco,
     );
   }
 

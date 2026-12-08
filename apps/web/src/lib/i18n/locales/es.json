@@ -1218,7 +1218,16 @@
     "origem": {
       "iaWhatsapp": "IA/WhatsApp",
       "dica": "Agendado por la IA de primera atención en WhatsApp"
-    }
+    },
+    "novoPaciente": {
+      "acao": "Nuevo",
+      "rotulo": "Registrar nuevo paciente"
+    },
+    "status": {
+      "rotulo": "Cambiar estado",
+      "sucesso": "Estado actualizado."
+    },
+    "legendaProfissionais": "Colores de los profesionales"
   },
   "alvarasLicencas": {
     "titulo": "Permisos y Licencias",

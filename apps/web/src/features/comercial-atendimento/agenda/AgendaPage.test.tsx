@@ -1,4 +1,4 @@
-import type { AgendaProfissional, Agendamento } from '@torres/shared';
+import type { AgendaProfissional, Agendamento, Paciente } from '@torres/shared';
 import { PERMISSOES, PREFERENCIAS_PADRAO } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -999,5 +999,237 @@ describe('Agenda: campos do legado no agendamento (#287)', { timeout: 20_000 }, 
     expect(within(modal).getByText('Pacote Fictício')).toBeVisible();
     expect(within(modal).getByText(/Confirmado · 20\/10\/2026/)).toBeVisible();
     expect(within(modal).getByText('Faz parte de uma série')).toBeVisible();
+  });
+});
+
+/** Paciente devolvido pelo cadastro (só o essencial preenchido; o resto vazio). */
+function pacienteNovo(id: string, nome: string): Paciente {
+  return {
+    id,
+    tipo: 'PF',
+    nome,
+    menorIdade: false,
+    status: 'NOVO',
+    aceitaCampanhasWhatsapp: true,
+    aceitaComunicacao: true,
+    nomeSocial: null,
+    email: null,
+    documento: null,
+    rg: null,
+    telefone: null,
+    celular: null,
+    dataNascimento: null,
+    sexo: null,
+    profissao: null,
+    origemClienteId: null,
+    origemNome: null,
+    observacoes: null,
+    canalOrigem: null,
+    whatsapp: null,
+    preferenciaComunicacao: null,
+    indicacaoTipo: null,
+    indicacaoReferenciaId: null,
+    indicacaoTexto: null,
+    indicacaoNome: null,
+    profissionalVinculoId: null,
+    profissionalVinculoNome: null,
+    especialidadeVinculoId: null,
+    especialidadeVinculoNome: null,
+    razaoSocial: null,
+    nomeFantasia: null,
+    inscricaoEstadual: null,
+    representanteNome: null,
+    representanteCelular: null,
+    responsavelNome: null,
+    responsavelParentesco: null,
+    responsavelCelular: null,
+    cep: null,
+    logradouro: null,
+    numero: null,
+    complemento: null,
+    bairro: null,
+    cidade: null,
+    uf: null,
+    codigoIbge: null,
+    createdAt: '2026-10-22T13:30:00.000Z',
+    updatedAt: '2026-10-22T13:30:00.000Z',
+  };
+}
+
+describe('Agenda: pedidos da cliente (cores, status e novo paciente)', { timeout: 20_000 }, () => {
+  const ID_NOVO = '00000000-0000-4000-8000-0000000000b9';
+  const STATUS = `${API}/${ID_AG}/status`;
+  const comCores = [
+    agendamento({}),
+    agendamento({
+      id: ID_AG_2,
+      numero: 1231,
+      pacienteNome: 'Carla Paciente Teste',
+      profissionalId: ID_PROF_B,
+      profissionalNome: 'Dra. Diana Teste',
+      profissionalCor: 'roxo',
+      inicio: em(22, 9),
+      status: 'CANCELADO',
+    }),
+  ];
+
+  it('o cartão tem a cor do profissional e a etiqueta do status; a legenda mostra as cores', async () => {
+    renderTela(api({ rotas: { [API]: () => json({ data: comCores }) } }));
+
+    const ana = await screen.findByRole('button', { name: /Ana Paciente Teste/ });
+    expect(ana).toHaveStyle({ backgroundColor: 'rgb(34, 197, 94)' }); // verde
+    expect(within(ana).getByText('Reagendar')).toBeVisible();
+    const carla = screen.getByRole('button', { name: /Carla Paciente Teste/ });
+    expect(carla).toHaveStyle({ backgroundColor: 'rgb(168, 85, 247)' }); // roxo
+    expect(carla).toHaveClass('opacity-60');
+    expect(within(carla).getByText('Carla Paciente Teste')).toHaveClass('line-through');
+
+    const cores = screen.getByRole('list', { name: 'Cores dos profissionais' });
+    expect(
+      within(cores)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Dr. Bruno Teste', 'Dra. Diana Teste']);
+  });
+
+  it('troca o status pelo seletor do detalhe e mostra o novo status', async () => {
+    let corpo: Record<string, unknown> | null = null;
+    const fetchMock = api({
+      rotas: {
+        [STATUS]: (init) => {
+          corpo = corpoDe(init);
+          return json(agendamento({ status: 'CONFIRMADO' }));
+        },
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await user.click(await screen.findByRole('button', { name: /Ana Paciente Teste/ }));
+    const modal = await screen.findByRole('dialog', { name: 'Agendamento #1224' });
+    const seletor = within(modal).getByRole('combobox', { name: 'Alterar status' });
+    expect(seletor).toHaveTextContent('Reagendar');
+
+    await user.click(seletor);
+    const opcoes = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    expect(opcoes).toEqual([
+      'Agendado',
+      'Confirmado',
+      'Check-in',
+      'Reagendar',
+      'Faltou',
+      'Atendido',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'Confirmado' }));
+
+    await waitFor(() => expect(corpo).toEqual({ status: 'CONFIRMADO' }));
+    expect(chamadasPara(fetchMock, STATUS)[0]?.[1]?.method).toBe('PATCH');
+    await waitFor(() =>
+      expect(within(modal).getByRole('combobox', { name: 'Alterar status' })).toHaveTextContent(
+        'Confirmado',
+      ),
+    );
+    expect(await screen.findByText('Status atualizado.')).toBeVisible();
+  });
+
+  it('cancelado, ou sem a permissão editar, mostra o status sem o seletor', async () => {
+    const semEditar = PERMISSOES.filter((p) => p !== 'comercial-atendimento.agenda.editar');
+    const { user } = renderTela(
+      api({
+        usuario: { ...USUARIO_TESTE, permissoes: semEditar },
+        rotas: { [API]: () => json({ data: comCores }) },
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: /Ana Paciente Teste/ }));
+    const modal = await screen.findByRole('dialog', { name: 'Agendamento #1224' });
+    expect(within(modal).queryByRole('combobox', { name: 'Alterar status' })).toBeNull();
+    expect(within(modal).getByText('Reagendar')).toBeVisible();
+  });
+
+  it('cancelado não tem o seletor de status', async () => {
+    const { user } = renderTela(api({ rotas: { [API]: () => json({ data: comCores }) } }));
+    await user.click(await screen.findByRole('button', { name: /Carla Paciente Teste/ }));
+    const modal = await screen.findByRole('dialog', { name: 'Agendamento #1231' });
+    expect(within(modal).queryByRole('combobox', { name: 'Alterar status' })).toBeNull();
+    expect(within(modal).getByText('Cancelado')).toBeVisible();
+  });
+
+  it('"Novo" cadastra o paciente sem sair do agendamento e já o seleciona', async () => {
+    let corpo: Record<string, unknown> | null = null;
+    const fetchMock = api({
+      rotas: {
+        '/api/comercial-atendimento/pacientes': (init) => {
+          expect(init?.method).toBe('POST');
+          return json(pacienteNovo(ID_NOVO, 'Nova Paciente Teste'), 201);
+        },
+        [`/api/lookups/pacientes/${ID_NOVO}`]: () =>
+          json({ id: ID_NOVO, label: 'Nova Paciente Teste', descricao: null }),
+        [API]: (init) => {
+          if (init?.method !== 'POST') return json({ data: AGENDAMENTOS });
+          corpo = corpoDe(init);
+          return json(agendamento({ id: ID_AG_2 }), 201);
+        },
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await user.click(await screen.findByRole('button', { name: 'Novo Agendamento' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Agendamento' });
+
+    await user.click(within(modal).getByRole('button', { name: 'Cadastrar novo paciente' }));
+    const cadastro = await screen.findByRole('dialog', { name: 'Novo Paciente' });
+    await user.type(within(cadastro).getByPlaceholderText('Nome completo'), 'Nova Paciente Teste');
+    for (const tipo of ['Tratamento de dados', 'Comunicação', 'Campanhas']) {
+      const grupo = within(cadastro).getByRole('radiogroup', { name: tipo });
+      await user.click(within(grupo).getByRole('radio', { name: 'Aceito' }));
+    }
+    await user.selectOptions(
+      within(cadastro).getByLabelText('Onde foi dado o consentimento'),
+      'PRESENCIAL',
+    );
+    await user.click(within(cadastro).getByRole('button', { name: 'Cadastrar' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Novo Paciente' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('dialog', { name: 'Novo Agendamento' })).toBeVisible();
+    expect(await within(modal).findByRole('combobox', { name: /Paciente/ })).toHaveTextContent(
+      'Nova Paciente Teste',
+    );
+    expect(chamadasPara(fetchMock, API).filter(([, i]) => i?.method === 'POST')).toHaveLength(0);
+
+    await user.click(within(modal).getByRole('combobox', { name: /Profissional/ }));
+    await user.click(await screen.findByRole('option', { name: /Dr. Bruno Teste/ }));
+    await user.click(within(modal).getByRole('combobox', { name: /Sala/ }));
+    await user.click(await screen.findByRole('option', { name: /Sala Verde/ }));
+    await user.click(within(modal).getByRole('button', { name: 'Agendar' }));
+
+    await waitFor(() => expect(corpo).toMatchObject({ pacienteId: ID_NOVO }));
+  });
+
+  it('sem a permissão de criar paciente, o "Novo" não aparece', async () => {
+    const semPaciente = PERMISSOES.filter((p) => p !== 'comercial-atendimento.pacientes.criar');
+    const { user } = renderTela(api({ usuario: { ...USUARIO_TESTE, permissoes: semPaciente } }));
+    await user.click(await screen.findByRole('button', { name: 'Novo Agendamento' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Agendamento' });
+    expect(within(modal).queryByRole('button', { name: 'Cadastrar novo paciente' })).toBeNull();
+  });
+
+  it('em inglês, o "Novo", o seletor de status e a legenda são traduzidos', async () => {
+    const { user } = renderTela(
+      api({
+        usuario: { ...USUARIO_TESTE, preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' } },
+      }),
+    );
+    await screen.findByRole('button', { name: /Ana Paciente Teste/ });
+    expect(screen.getByRole('list', { name: 'Professional colors' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: /Ana Paciente Teste/ }));
+    const detalhe = await screen.findByRole('dialog', { name: 'Agendamento #1224' });
+    expect(within(detalhe).getByRole('combobox', { name: 'Change status' })).toBeVisible();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Agendamento' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Agendamento' });
+    expect(within(modal).getByRole('button', { name: 'Register new patient' })).toHaveTextContent(
+      'New',
+    );
   });
 });

@@ -654,20 +654,15 @@ describe('Agenda (e2e)', () => {
           .expect(201);
       });
 
-      it('o almoço do profissional não recebe agendamento', async () => {
+      it('o almoço do profissional não impede o agendamento pela Agenda', async () => {
         const paciente = await criarPaciente();
         const prof = await criarProfissional();
         const sala = await criarSala();
         await atender(prof.id, { almocoInicio: '12:00', almocoFim: '13:00' });
 
-        const res = await http()
-          .post(BASE)
-          .send(corpo({ paciente, prof, sala }, { hora: '11:45' }))
-          .expect(409);
-        expect(res.body.message).toContain('coincide com o almoço');
         await http()
           .post(BASE)
-          .send(corpo({ paciente, prof, sala }, { hora: '11:30' }))
+          .send(corpo({ paciente, prof, sala }, { hora: '11:45' }))
           .expect(201);
       });
 
@@ -1327,6 +1322,104 @@ describe('Agenda (e2e)', () => {
     });
   });
 
+  describe('PATCH /:id/status (seletor do detalhe)', () => {
+    async function agendado(extra: Record<string, unknown> = {}) {
+      const c = await cenario();
+      const a = await agendar(c.paciente.id, c.prof.id, ISO_1600, { salaId: c.sala.id, ...extra });
+      return { c, id: a.id };
+    }
+    const status = (id: string, novo: string) =>
+      http().patch(`${BASE}/${id}/status`).send({ status: novo });
+
+    it('troca o status, grava a chegada no check-in e audita antes/depois', async () => {
+      const { id } = await agendado();
+
+      const res = await status(id, 'CHECK_IN').expect(200);
+
+      expect(agendamentoSchema.parse(res.body)).toMatchObject({ id, status: 'CHECK_IN' });
+      const gravado = await prisma.agendamento.findUniqueOrThrow({ where: { id } });
+      expect(gravado.chegadaEm).not.toBeNull();
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: id,
+        before: { status: 'AGENDADO' },
+        after: { status: 'CHECK_IN' },
+        userId: usuario.id,
+      });
+    });
+
+    it('"Confirmado" também marca a confirmação; voltar para Agendado apaga a chegada', async () => {
+      const { id } = await agendado({ status: 'CHECK_IN', chegadaEm: new Date() });
+
+      await status(id, 'CONFIRMADO').expect(200);
+      let gravado = await prisma.agendamento.findUniqueOrThrow({ where: { id } });
+      expect(gravado).toMatchObject({
+        status: 'CONFIRMADO',
+        confirmacao: 'CONFIRMADO',
+        chegadaEm: null,
+      });
+      expect(gravado.confirmadoEm).not.toBeNull();
+
+      await status(id, 'FALTOU').expect(200);
+      gravado = await prisma.agendamento.findUniqueOrThrow({ where: { id } });
+      expect(gravado).toMatchObject({ status: 'FALTOU', confirmacao: 'CONFIRMADO' });
+    });
+
+    it('o mesmo status não altera o agendamento (nem os horários já gravados)', async () => {
+      const chegadaEm = new Date('2026-10-22T18:55:00Z');
+      const { id } = await agendado({ status: 'CHECK_IN', chegadaEm });
+
+      const res = await status(id, 'CHECK_IN').expect(200);
+
+      expect(res.body.status).toBe('CHECK_IN');
+      const gravado = await prisma.agendamento.findUniqueOrThrow({ where: { id } });
+      expect(gravado.chegadaEm).toEqual(chegadaEm);
+    });
+
+    it('cancelado não muda de status (409); cancelar e status internos são recusados (400)', async () => {
+      const { id } = await agendado({ status: 'CANCELADO' });
+
+      const res = await status(id, 'CONFIRMADO').expect(409);
+      expect(res.body.code).toBe('AGENDAMENTO_CANCELADO_SEM_STATUS');
+      const outro = await agendado();
+      for (const invalido of ['CANCELADO', 'EM_ATENDIMENTO', 'AGUARDANDO', 'QUALQUER']) {
+        await status(outro.id, invalido).expect(400);
+      }
+      await http().patch(`${BASE}/${outro.id}/status`).send({}).expect(400);
+      await expectNoAudit(prisma, { entity: ENTITY, action: 'UPDATE' });
+    });
+
+    it('404 para inexistente e 400 para id inválido', async () => {
+      await status(INEXISTENTE, 'CONFIRMADO').expect(404);
+      await status('nao-e-uuid', 'CONFIRMADO').expect(400);
+    });
+
+    it('usuário restrito só troca o status dos profissionais vinculados (403)', async () => {
+      const { c, id } = await agendado();
+      const restrito = await criarUsuarioTeste(app, {
+        permissoes: PERMISSOES,
+        escopoDados: 'PROFISSIONAIS_VINCULADOS',
+        profissionalIds: [(await criarProfissional('Outro Profissional')).id],
+      });
+      const vinculado = await criarUsuarioTeste(app, {
+        permissoes: PERMISSOES,
+        escopoDados: 'PROFISSIONAIS_VINCULADOS',
+        profissionalIds: [c.prof.id],
+      });
+
+      await comUsuario(app, restrito)
+        .patch(`${BASE}/${id}/status`)
+        .send({ status: 'CONFIRMADO' })
+        .expect(403);
+      await expectNoAudit(prisma, { entity: ENTITY, action: 'UPDATE' });
+      await comUsuario(app, vinculado)
+        .patch(`${BASE}/${id}/status`)
+        .send({ status: 'CONFIRMADO' })
+        .expect(200);
+    });
+  });
+
   describe('permissões', () => {
     const ROTAS = [
       { metodo: 'get', caminho: `${BASE}?inicio=2026-10-19&fim=2026-10-25`, permissao: 'ver' },
@@ -1335,6 +1428,7 @@ describe('Agenda (e2e)', () => {
       { metodo: 'get', caminho: `${BASE}/${INEXISTENTE}`, permissao: 'ver' },
       { metodo: 'post', caminho: BASE, permissao: 'criar' },
       { metodo: 'patch', caminho: `${BASE}/${INEXISTENTE}`, permissao: 'editar' },
+      { metodo: 'patch', caminho: `${BASE}/${INEXISTENTE}/status`, permissao: 'editar' },
     ] as const;
 
     it.each(ROTAS)(
