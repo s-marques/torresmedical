@@ -1,0 +1,54 @@
+# Promove para a produção. Manual e com aprovação: o Environment "producao" exige revisor.
+# Sem informar nada, promove o commit que está hoje na homologação (o que foi testado).
+# Rollback: informe um SHA ou tag (vX.Y.Z) anterior no campo "ref".
+name: Produção
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'SHA ou tag (vX.Y.Z) a publicar. Vazio = o mesmo commit da homologação.'
+        required: false
+        default: ''
+        type: string
+
+# Nunca dois deploys de produção ao mesmo tempo.
+concurrency:
+  group: producao
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    name: Publicar em produção
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: producao
+    steps:
+      - name: Validar o ref informado
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF" ] && ! printf '%s' "$REF" | grep -Eq '^([0-9a-f]{7,40}|v[0-9][A-Za-z0-9._-]{0,40})$'; then
+            echo "Ref inválido. Use um SHA (7 a 40 hex) ou uma tag vX.Y.Z." >&2
+            exit 1
+          fi
+
+      - name: Publicar no servidor (backup, build e restart)
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          REF: ${{ inputs.ref }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          if [ -n "$REF" ]; then CMD="producao $REF"; else CMD="promover"; fi
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" "$CMD"
+          echo "Produção publicada: ${CMD}." >> "$GITHUB_STEP_SUMMARY"

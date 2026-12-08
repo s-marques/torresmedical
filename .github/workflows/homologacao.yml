@@ -1,10 +1,12 @@
-# Atualiza a homologação do servidor (http://<servidor>:5173) a cada push na main, ou seja,
-# a cada merge de PR. A chave SSH só consegue executar o script de atualização no servidor
-# (comando forçado no authorized_keys); o script e o compose da homologação ficam fora do repositório.
+# Atualiza a homologação a cada merge na main, depois que o CI passou. O servidor constrói as imagens
+# do commit exato que passou no CI. A chave SSH só executa o script de entrada do servidor (comando
+# forçado no authorized_keys do usuário "deploy"); o compose, o deploy.sh e o .env ficam fora do repo.
 name: Homologação
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -19,19 +21,26 @@ permissions:
 jobs:
   atualizar:
     name: Atualizar homologação
+    # Só depois de um CI verde disparado por push na main (ou manualmente).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    environment: homologacao
     steps:
-      - name: Atualizar o servidor (pull da main, rebuild e restart)
+      - name: Atualizar o servidor (build do commit e restart)
         env:
-          SSH_KEY: ${{ secrets.HOMOLOGACAO_SSH_KEY }}
-          SSH_HOST: ${{ secrets.HOMOLOGACAO_SSH_HOST }}
-          SSH_USER: ${{ secrets.HOMOLOGACAO_SSH_USER }}
-          SSH_KNOWN_HOSTS: ${{ secrets.HOMOLOGACAO_SSH_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/homologacao
-          chmod 600 ~/.ssh/homologacao
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/homologacao -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" atualizar
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" "homologacao $SHA"
+          echo "Homologação atualizada para ${SHA::10}." >> "$GITHUB_STEP_SUMMARY"

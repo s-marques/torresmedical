@@ -1,0 +1,9 @@
+# Fim de linha LF em tudo que roda em Linux (scripts e Dockerfiles quebram com CRLF do Windows).
+* text=auto eol=lf
+*.sh text eol=lf
+Dockerfile* text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.pdf binary
