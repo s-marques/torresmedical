@@ -1,6 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
-import { apiFalsa, chamadasPara, ERRO_401, json, sessaoJson } from '../../test/render-app';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  apiFalsa,
+  chamadasPara,
+  ERRO_401,
+  json,
+  sessaoJson,
+  USUARIO_TESTE,
+} from '../../test/render-app';
 import { apiFetch, authorizationHeader } from '../api/client';
+import { definirFusoClinica, fusoClinica } from '../fuso-clinica';
 import { destinoAposLogin } from './redirect';
 import {
   encerrarSessaoLocal,
@@ -12,6 +20,17 @@ import {
 } from './sessao';
 
 describe('sessão', () => {
+  afterEach(() => definirFusoClinica('America/Sao_Paulo'));
+
+  it('o fuso da clínica vem da sessão ao entrar (issue #364)', async () => {
+    const usuario = { ...USUARIO_TESTE, fusoHorario: 'America/Cuiaba' };
+    vi.stubGlobal('fetch', apiFalsa({ rotas: { '/api/auth/login': () => sessaoJson(usuario) } }));
+
+    await entrar({ email: 'pessoa@example.com', senha: 'x' });
+
+    expect(fusoClinica()).toBe('America/Cuiaba');
+  });
+
   it('entra e passa a enviar o access token', async () => {
     const fetchMock = apiFalsa({ rotas: { '/api/auth/login': () => sessaoJson() } });
     vi.stubGlobal('fetch', fetchMock);

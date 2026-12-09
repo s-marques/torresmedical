@@ -1,9 +1,13 @@
 import type { Agendamento } from '@torres/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { definirFusoClinica } from '@/lib/fuso-clinica';
 import {
   diasDoPeriodo,
+  diaLocal,
   faixaDeHoras,
+  horaLocal,
   inicioDaSemana,
+  minutosDoDia,
   periodoDaVisao,
   posicionar,
   rotuloDoDia,
@@ -11,8 +15,13 @@ import {
   tituloDoPeriodo,
 } from './agenda-datas';
 
+/** Instante em out/2026 no relógio da clínica (America/Sao_Paulo, UTC-3), qualquer que seja o fuso do navegador. */
 const em = (dia: number, hora: number, minuto = 0) =>
-  new Date(2026, 9, dia, hora, minuto).toISOString();
+  new Date(
+    `2026-10-${String(dia).padStart(2, '0')}T${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}:00-03:00`,
+  ).toISOString();
+
+afterEach(() => definirFusoClinica('America/Sao_Paulo'));
 
 function ag(numero: number, inicio: string, duracaoMinutos: number): Agendamento {
   return { numero, inicio, duracaoMinutos } as Agendamento;
@@ -87,5 +96,33 @@ describe('posicionar', () => {
       [3, 1, 2],
       [4, 0, 1],
     ]);
+  });
+});
+
+describe('hora e dia no fuso da clínica (issue #364)', () => {
+  // 11:00 em Brasília = 14:00Z = 10:00 em Cuiabá.
+  const INSTANTE = '2026-12-10T14:00:00.000Z';
+
+  it('mostra a hora digitada, independente do fuso do navegador', () => {
+    expect(horaLocal(INSTANTE)).toBe('11:00');
+    expect(minutosDoDia(INSTANTE)).toBe(11 * 60);
+    expect(diaLocal(INSTANTE)).toBe('2026-12-10');
+  });
+
+  it('segue o fuso configurado na empresa', () => {
+    definirFusoClinica('America/Cuiaba');
+    expect(horaLocal(INSTANTE)).toBe('10:00');
+    expect(minutosDoDia(INSTANTE)).toBe(10 * 60);
+  });
+
+  it('o dia acompanha o fuso perto da meia-noite', () => {
+    expect(diaLocal('2026-12-10T02:30:00.000Z')).toBe('2026-12-09');
+    definirFusoClinica('America/Noronha');
+    expect(diaLocal('2026-12-10T02:30:00.000Z')).toBe('2026-12-10');
+  });
+
+  it('a faixa de horas da grade usa o relógio da clínica', () => {
+    const [primeira] = faixaDeHoras([ag(1, '2026-12-10T09:30:00.000Z', 30)]); // 06:30 em Brasília
+    expect(primeira).toBe(6);
   });
 });

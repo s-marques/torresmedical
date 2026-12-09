@@ -12,6 +12,7 @@ import type {
   HorarioFuncionamento,
   HorarioIntervalo,
 } from '../../../generated/prisma/client';
+import { definirFusoClinica } from '../../../common/clinica/fuso-clinica';
 import { AuditService } from '../../../common/audit/audit.service';
 import { BusinessException } from '../../../common/errors/api.exception';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
@@ -43,6 +44,7 @@ function toEmpresaDto(empresa: Empresa): EmpresaDto {
     site: empresa.site,
     observacoes: empresa.observacoes,
     logoArquivoId: empresa.logoArquivoId,
+    fusoHorario: empresa.fusoHorario,
     createdAt: empresa.createdAt.toISOString(),
     updatedAt: empresa.updatedAt.toISOString(),
   };
@@ -97,6 +99,8 @@ export class MinhaEmpresaService {
       before: antes,
       after: atualizada,
     });
+    // O sistema tem uma única empresa: o fuso dela passa a valer para o processo todo (#364).
+    definirFusoClinica(atualizada.fusoHorario);
     return toEmpresaDto(atualizada);
   }
 

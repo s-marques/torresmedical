@@ -1,5 +1,6 @@
 import type { Permissao, Preferencias, UsuarioSessao } from '@torres/shared';
 import type { Request } from 'express';
+import { fusoClinica } from '../clinica/fuso-clinica';
 import type { EscopoDados } from './escopo-dados';
 
 /** Usuário da requisição, carregado pelo guard global a cada chamada. */
@@ -39,6 +40,7 @@ export function toUsuarioSessao(usuario: UsuarioAutenticado): UsuarioSessao {
     avatarArquivoId: usuario.avatarArquivoId,
     trocarSenha: usuario.trocarSenha,
     preferencias: usuario.preferencias,
+    fusoHorario: fusoClinica(),
   };
 }
 

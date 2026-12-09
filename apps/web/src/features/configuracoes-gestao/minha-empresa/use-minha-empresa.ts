@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api/client';
+import { atualizarUsuarioSessao } from '@/lib/auth/sessao';
 import { i18next } from '@/lib/i18n';
 import { META_FORMULARIO } from '@/lib/api/query-client';
 
@@ -33,6 +34,8 @@ export function useAtualizarEmpresa() {
       apiFetch(URL_BASE, { method: 'PUT', body: dados, schema: empresaSchema }),
     onSuccess: async (empresa) => {
       queryClient.setQueryData(CHAVE_EMPRESA, empresa);
+      // O fuso da clínica vale já, sem novo login (issue #364).
+      atualizarUsuarioSessao(() => ({ fusoHorario: empresa.fusoHorario }));
       toast.success(i18next.t('minhaEmpresa.dados.salvo'));
     },
   });

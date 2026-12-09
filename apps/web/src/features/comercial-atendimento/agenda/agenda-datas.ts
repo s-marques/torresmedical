@@ -1,4 +1,5 @@
 import type { Agendamento } from '@torres/shared';
+import { partesNaClinica } from '@/lib/fuso-clinica';
 
 export type VisaoAgenda = 'semana' | 'dia';
 
@@ -74,14 +75,15 @@ export function rotuloDoDia(iso: string): string {
   return `${DIAS_LONGOS[data.getDay()]}, ${SEM_ANO.format(data)}`;
 }
 
-/** Hora e minuto locais de um instante ISO, em minutos desde 00:00. */
+/** Hora e minuto de um instante ISO no relógio da clínica, em minutos desde 00:00. */
 export function minutosDoDia(inicio: string): number {
-  const data = new Date(inicio);
-  return data.getHours() * MINUTOS_HORA + data.getMinutes();
+  const { hora, minuto } = partesNaClinica(inicio);
+  return hora * MINUTOS_HORA + minuto;
 }
 
+/** Dia (`AAAA-MM-DD`) de um instante ISO no relógio da clínica. */
 export function diaLocal(inicio: string): string {
-  return paraISO(new Date(inicio));
+  return partesNaClinica(inicio).dia;
 }
 
 export function formatarHora(minutos: number): string {

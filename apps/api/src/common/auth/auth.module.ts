@@ -14,6 +14,7 @@ import {
   NOTIFICADOR_REDEFINICAO_SENHA,
   NotificadorRedefinicaoSenhaPendente,
 } from './notificador-redefinicao-senha';
+import { FusoClinicaService } from '../clinica/fuso-clinica.service';
 import { PoliticaSegurancaService } from './politica-seguranca.service';
 import { SessoesService } from './sessoes.service';
 
@@ -42,6 +43,7 @@ import { SessoesService } from './sessoes.service';
     { provide: APP_GUARD, useClass: AuthGuard },
     AuthService,
     PoliticaSegurancaService,
+    FusoClinicaService,
     EncerramentoAcessoService,
     SessoesService,
     EscopoDadosService,

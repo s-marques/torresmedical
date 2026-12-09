@@ -1,4 +1,12 @@
-import { empresaInputSchema, UNIDADE_UFS, type Empresa, type EmpresaInput } from '@torres/shared';
+import {
+  chaveFusoHorario,
+  empresaInputSchema,
+  FUSO_HORARIO_PADRAO,
+  FUSOS_HORARIOS,
+  UNIDADE_UFS,
+  type Empresa,
+  type EmpresaInput,
+} from '@torres/shared';
 import { Building2Icon } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +21,13 @@ import {
   useDefinirLogoEmpresa,
   useLinkArquivo,
 } from './use-minha-empresa';
+
+/** Fuso salvo na empresa; valor fora da lista aceita cai no padrão (o select precisa de uma opção). */
+function fusoDaEmpresa(fuso: string): EmpresaInput['fusoHorario'] {
+  return (FUSOS_HORARIOS as readonly string[]).includes(fuso)
+    ? (fuso as EmpresaInput['fusoHorario'])
+    : FUSO_HORARIO_PADRAO;
+}
 
 function valoresIniciais(empresa: Empresa): EmpresaInput {
   return {
@@ -36,6 +51,7 @@ function valoresIniciais(empresa: Empresa): EmpresaInput {
     uf: empresa.uf ?? '',
     site: empresa.site ?? '',
     observacoes: empresa.observacoes ?? '',
+    fusoHorario: fusoDaEmpresa(empresa.fusoHorario),
   };
 }
 
@@ -56,6 +72,15 @@ export function AbaDados({ empresa }: Readonly<AbaDadosProps>) {
       { valor: '', rotulo: t('comum.selecione') },
       ...UNIDADE_UFS.map((uf) => ({ valor: uf, rotulo: uf })),
     ],
+    [t],
+  );
+
+  const opcoesFuso = useMemo(
+    () =>
+      FUSOS_HORARIOS.map((fuso) => ({
+        valor: fuso,
+        rotulo: t(`minhaEmpresa.dados.fusos.${chaveFusoHorario(fuso)}`),
+      })),
     [t],
   );
 
@@ -146,6 +171,13 @@ export function AbaDados({ empresa }: Readonly<AbaDadosProps>) {
         <FormField name="bairro" label={t('minhaEmpresa.dados.bairro')} />
         <FormField name="cidade" label={t('minhaEmpresa.dados.cidade')} />
         <FormField name="uf" label={t('minhaEmpresa.dados.uf')} tipo="select" opcoes={opcoesUf} />
+        <FormField
+          name="fusoHorario"
+          label={t('minhaEmpresa.dados.fusoHorario')}
+          tipo="select"
+          opcoes={opcoesFuso}
+          descricao={t('minhaEmpresa.dados.fusoHorarioDica')}
+        />
         <FormField
           name="observacoes"
           label={t('minhaEmpresa.dados.observacoes')}

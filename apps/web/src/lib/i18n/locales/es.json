@@ -3078,6 +3078,18 @@
       "bairro": "Barrio",
       "cidade": "Ciudad",
       "uf": "Estado",
+      "fusoHorario": "Zona horaria de la clínica",
+      "fusoHorarioDica": "La agenda y los informes muestran los horarios en esta zona horaria, en cualquier computadora.",
+      "fusos": {
+        "America_Noronha": "Fernando de Noronha (UTC-2)",
+        "America_Sao_Paulo": "Brasilia (UTC-3)",
+        "America_Cuiaba": "Cuiabá, Mato Grosso (UTC-4)",
+        "America_Campo_Grande": "Campo Grande, Mato Grosso do Sul (UTC-4)",
+        "America_Manaus": "Manaus, Amazonas (UTC-4)",
+        "America_Porto_Velho": "Porto Velho, Rondônia (UTC-4)",
+        "America_Boa_Vista": "Boa Vista, Roraima (UTC-4)",
+        "America_Rio_Branco": "Rio Branco, Acre (UTC-5)"
+      },
       "observacoes": "Observaciones",
       "logo": "Logo de la Empresa",
       "trocarLogo": "Cambiar logo",

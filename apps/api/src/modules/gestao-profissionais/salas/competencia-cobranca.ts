@@ -1,15 +1,18 @@
-import { EXPORT_TIME_ZONE } from '../../../common/export/export-values';
+import { formatadorNoFuso } from '../../../common/clinica/fuso-clinica';
 
-const DIA_NA_CLINICA = new Intl.DateTimeFormat('en-CA', {
-  timeZone: EXPORT_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+const DIA_NA_CLINICA = formatadorNoFuso(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }),
+);
 
 /** Mês de competência (`AAAA-MM`) atual no fuso da clínica. */
 export function competenciaAtual(agora: Date = new Date()): string {
-  return DIA_NA_CLINICA.format(agora).slice(0, 7);
+  return DIA_NA_CLINICA().format(agora).slice(0, 7);
 }
 
 /** Último dia do mês de competência (`AAAA-MM`), de 28 a 31. */

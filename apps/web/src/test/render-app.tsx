@@ -16,6 +16,7 @@ export const USUARIO_TESTE: UsuarioSessao = {
   avatarArquivoId: null,
   trocarSenha: false,
   preferencias: PREFERENCIAS_PADRAO,
+  fusoHorario: 'America/Sao_Paulo',
 };
 
 export const ERRO_401 = { statusCode: 401, code: 'SESSAO_INVALIDA', message: 'Sessão expirada' };

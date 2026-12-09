@@ -1,26 +1,27 @@
+import { formatadorNoFuso } from '../clinica/fuso-clinica';
 import type { ExportColumnType } from './export.types';
-
-/** Fuso da clínica para datas/horas exportadas. */
-export const EXPORT_TIME_ZONE = 'America/Sao_Paulo';
 
 const NUMBER = new Intl.NumberFormat('pt-BR');
 const CURRENCY = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const DATE_UTC = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'short' });
-const DATETIME_LOCAL = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: EXPORT_TIME_ZONE,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
-const LOCAL_PARTS = new Intl.DateTimeFormat('en-US', {
-  timeZone: EXPORT_TIME_ZONE,
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: 'numeric',
-  second: 'numeric',
-});
+// Datas e horas seguem o fuso da clínica (issue #364), que a empresa pode trocar.
+const DATETIME_LOCAL = formatadorNoFuso(
+  (timeZone) =>
+    new Intl.DateTimeFormat('pt-BR', { timeZone, dateStyle: 'short', timeStyle: 'short' }),
+);
+const LOCAL_PARTS = formatadorNoFuso(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    }),
+);
 
 type Converter<R> = (value: unknown) => R | undefined;
 
@@ -28,7 +29,7 @@ const TEXT_FORMATTERS: Partial<Record<ExportColumnType, Converter<string>>> = {
   number: (value) => map(toNumber(value), (n) => NUMBER.format(n)),
   currency: (value) => map(toNumber(value), (n) => CURRENCY.format(n)),
   date: (value) => map(toDate(value), (d) => DATE_UTC.format(d)),
-  datetime: (value) => map(toDate(value), (d) => DATETIME_LOCAL.format(d)),
+  datetime: (value) => map(toDate(value), (d) => DATETIME_LOCAL().format(d)),
   boolean: (value) => (value ? 'Sim' : 'Não'),
 };
 
@@ -67,12 +68,14 @@ export function excelNumFmt(type: ExportColumnType = 'text'): string | undefined
 }
 
 /**
- * O Excel não tem fuso: grava a data/hora "de parede" de São Paulo como se fosse UTC,
+ * O Excel não tem fuso: grava a data/hora "de parede" da clínica como se fosse UTC,
  * para a célula mostrar o horário local.
  */
 export function toLocalWallClock(date: Date): Date {
   const parts = Object.fromEntries(
-    LOCAL_PARTS.formatToParts(date).map((part) => [part.type, Number(part.value)]),
+    LOCAL_PARTS()
+      .formatToParts(date)
+      .map((part) => [part.type, Number(part.value)]),
   ) as Record<string, number>;
   return new Date(
     Date.UTC(

@@ -180,6 +180,7 @@ describe('empresaSchema', () => {
       site: null,
       observacoes: null,
       logoArquivoId: null,
+      fusoHorario: 'America/Sao_Paulo',
       createdAt: '2026-10-14T12:00:00.000Z',
       updatedAt: '2026-10-14T12:00:00.000Z',
     };

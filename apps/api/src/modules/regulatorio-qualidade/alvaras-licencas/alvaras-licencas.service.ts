@@ -1,3 +1,4 @@
+import { fusoClinica } from '../../../common/clinica/fuso-clinica';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
@@ -27,7 +28,6 @@ import { UnidadesService } from '../../configuracoes-gestao/unidades/unidades.se
 
 const NAO_EXCLUIDOS = { deletedAt: null } as const;
 const DIA_MS = 86_400_000;
-const FUSO_CLINICA = 'America/Sao_Paulo';
 
 const INCLUIR = {
   unidade: { select: { nome: true } },
@@ -47,7 +47,7 @@ const STATUS_TEXTO: Record<LicencaStatus, string> = {
 /** Hoje na data da clínica, como `Date` à meia-noite UTC (mesma base das colunas `@db.Date`). */
 export function hojeDaClinica(agora: Date = new Date()): Date {
   const data = new Intl.DateTimeFormat('en-CA', {
-    timeZone: FUSO_CLINICA,
+    timeZone: fusoClinica(),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

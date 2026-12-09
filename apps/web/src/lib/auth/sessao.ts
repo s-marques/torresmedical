@@ -8,6 +8,7 @@ import {
   type UsuarioSessao,
 } from '@torres/shared';
 import { apiFetch, configurarAutenticacao } from '../api/client';
+import { definirFusoClinica } from '../fuso-clinica';
 
 export type EstadoSessao =
   | { status: 'carregando' }
@@ -25,6 +26,8 @@ const ouvintes = new Set<() => void>();
 function definir(novo: EstadoSessao, token: string | null): void {
   estado = novo;
   accessToken = token;
+  // Datas e horas da agenda seguem o fuso da clínica, não o do navegador (issue #364).
+  if (novo.status === 'autenticado') definirFusoClinica(novo.usuario.fusoHorario);
   for (const ouvinte of ouvintes) ouvinte();
 }
 

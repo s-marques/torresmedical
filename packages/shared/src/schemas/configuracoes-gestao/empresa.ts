@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { cnpjValido, cpfValido } from '../comercial-atendimento/paciente';
 import { traduzirValidacao } from '../../i18n/validacao';
 import { textoObrigatorio } from '../common/obrigatorio';
+import { fusoHorarioSchema } from './fuso-horario';
 import { UNIDADE_UFS } from './unidade';
 
 export const EMPRESA_NOME_MAX = 200;
@@ -102,6 +103,8 @@ export const empresaInputSchema = z.strictObject({
   uf,
   site,
   observacoes: textoOpcional(2000, 'Observações'),
+  /** Fuso da clínica (issue #364). Ausente: mantém o atual. */
+  fusoHorario: fusoHorarioSchema.optional(),
 });
 
 export type EmpresaInput = z.infer<typeof empresaInputSchema>;
@@ -129,6 +132,7 @@ export const empresaSchema = z.object({
   site: z.string().nullable(),
   observacoes: z.string().nullable(),
   logoArquivoId: z.uuid().nullable(),
+  fusoHorario: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

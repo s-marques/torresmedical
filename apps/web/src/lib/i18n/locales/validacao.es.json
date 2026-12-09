@@ -101,6 +101,7 @@
     "cpfInvalido": "CPF no válido",
     "cepInvalido": "Código postal no válido",
     "ufInvalida": "Estado no válido",
+    "fusoInvalido": "Zona horaria no válida",
     "siteInvalido": "Sitio web no válido. Use una dirección http:// o https://",
     "telefoneInvalido": "Teléfono no válido",
     "textoInvalido": "{{campo}} no válido"

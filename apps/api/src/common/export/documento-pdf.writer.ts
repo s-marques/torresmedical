@@ -1,13 +1,12 @@
+import { formatadorNoFuso } from '../clinica/fuso-clinica';
 import PDFDocument from 'pdfkit';
-import { EXPORT_TIME_ZONE } from './export-values';
 import { collect, drawPageNumbers } from './pdf.writer';
 
 const MARGIN = 48;
-const GERADO_EM = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: EXPORT_TIME_ZONE,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
+const GERADO_EM = formatadorNoFuso(
+  (timeZone) =>
+    new Intl.DateTimeFormat('pt-BR', { timeZone, dateStyle: 'short', timeStyle: 'short' }),
+);
 
 /** Blocos de um documento corrido (prontuário, ficha). Texto simples, sem formatação rica. */
 export type BlocoDocumento =
@@ -40,7 +39,7 @@ export function writeDocumentoPdf(documento: DocumentoPdf): Promise<Buffer> {
   doc.font('Helvetica').fontSize(9).fillColor('#4B5563');
   for (const linha of documento.subtitulos ?? []) doc.text(linha);
   doc
-    .text(`Gerado em ${GERADO_EM.format(documento.geradoEm)}`)
+    .text(`Gerado em ${GERADO_EM().format(documento.geradoEm)}`)
     .fillColor('black')
     .moveDown();
 
