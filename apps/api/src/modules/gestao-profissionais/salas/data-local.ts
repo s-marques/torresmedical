@@ -1,8 +1,8 @@
-import { EXPORT_TIME_ZONE } from '../../../common/export/export-values';
+import { formatadorNoFuso } from '../../../common/clinica/fuso-clinica';
 
-const DIA = new Intl.DateTimeFormat('sv-SE', { timeZone: EXPORT_TIME_ZONE });
+const DIA = formatadorNoFuso((timeZone) => new Intl.DateTimeFormat('sv-SE', { timeZone }));
 
 /** Hoje no fuso da clínica, como `AAAA-MM-DD`. */
 export function hojeEmSaoPaulo(agora = new Date()): string {
-  return DIA.format(agora);
+  return DIA().format(agora);
 }

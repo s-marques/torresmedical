@@ -19,8 +19,11 @@ const ID_SALA_B = '00000000-0000-4000-8000-0000000000d2';
 const SALA_SUGERIDA = `${API}/sala-sugerida`;
 
 /** Instante ISO de um horário local de outubro/2026 (os testes não dependem do fuso da máquina). */
+/** Instante em out/2026 no relógio da clínica (America/Sao_Paulo, UTC-3), qualquer que seja o fuso do computador. */
 const em = (dia: number, hora: number, minuto = 0) =>
-  new Date(2026, 9, dia, hora, minuto).toISOString();
+  new Date(
+    `2026-10-${String(dia).padStart(2, '0')}T${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}:00-03:00`,
+  ).toISOString();
 
 function agendamento(parcial: Partial<Agendamento>): Agendamento {
   return {
@@ -119,7 +122,7 @@ const consultas = (fetchMock: ReturnType<typeof api>) =>
 beforeEach(() => {
   // Quinta-feira, 22/10/2026: a semana vai de 19/10 a 25/10.
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(2026, 9, 22, 10, 30));
+  vi.setSystemTime(new Date('2026-10-22T10:30:00-03:00'));
 });
 
 afterEach(() => {

@@ -1,3 +1,4 @@
+import { fusoClinica } from '../../../common/clinica/fuso-clinica';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
@@ -22,7 +23,6 @@ import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { ExportService, selectColumns } from '../../../common/export/export.service';
 import type { ExportColumn, ExportFile } from '../../../common/export/export.types';
-import { EXPORT_TIME_ZONE } from '../../../common/export/export-values';
 import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ProdutosService } from '../../compras-estoque/produtos/produtos.service';
@@ -51,7 +51,7 @@ const ENTITY_AUDITORIA = 'Pacote';
 /** Hoje (`AAAA-MM-DD`) no fuso da clínica, para decidir se o pacote está vencido. */
 export function hojeNaClinica(agora = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: EXPORT_TIME_ZONE,
+    timeZone: fusoClinica(),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

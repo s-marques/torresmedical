@@ -7,6 +7,7 @@ import {
   type DiaHorario,
 } from '@torres/shared';
 import request from 'supertest';
+import { definirFusoClinica, fusoClinica } from '../../src/common/clinica/fuso-clinica';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { createE2eApp } from '../utils/create-e2e-app';
 import { truncateAll } from '../utils/database';
@@ -46,6 +47,8 @@ describe('Minha Empresa (e2e)', () => {
     usuario = await criarUsuarioTeste(app, { permissoes: PERMISSOES });
     empresaId = usuario.empresaId;
   });
+
+  afterEach(() => definirFusoClinica('America/Sao_Paulo'));
 
   afterAll(async () => {
     await app.close();
@@ -127,6 +130,80 @@ describe('Minha Empresa (e2e)', () => {
         .expect(409);
 
       expect(res.body.code).toBe('DUPLICATE');
+    });
+  });
+
+  describe('fuso horário da clínica (issue #364)', () => {
+    const DADOS = {
+      nome: 'Clínica Teste',
+      documento: '11222333000181',
+      email: null,
+      telefone: null,
+    };
+
+    it('o padrão é America/Sao_Paulo e o login já traz o fuso', async () => {
+      const empresa = empresaSchema.parse((await http().get(BASE).expect(200)).body);
+      expect(empresa.fusoHorario).toBe('America/Sao_Paulo');
+      const me = await http().get('/api/auth/me').expect(200);
+      expect(me.body.fusoHorario).toBe('America/Sao_Paulo');
+    });
+
+    it('200, grava o fuso, vale na hora para a API toda, aparece na sessão e audita', async () => {
+      const res = await http()
+        .put(BASE)
+        .send({ ...DADOS, fusoHorario: 'America/Cuiaba' })
+        .expect(200);
+
+      expect(res.body.fusoHorario).toBe('America/Cuiaba');
+      expect(fusoClinica()).toBe('America/Cuiaba');
+      const me = await http().get('/api/auth/me').expect(200);
+      expect(me.body.fusoHorario).toBe('America/Cuiaba');
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: 'Empresa',
+        entityId: empresaId,
+        before: { fusoHorario: 'America/Sao_Paulo' },
+        after: { fusoHorario: 'America/Cuiaba' },
+        userId: usuario.id,
+      });
+    });
+
+    it('sem o campo no corpo, mantém o fuso já salvo', async () => {
+      await http()
+        .put(BASE)
+        .send({ ...DADOS, fusoHorario: 'America/Manaus' })
+        .expect(200);
+
+      const res = await http().put(BASE).send(DADOS).expect(200);
+
+      expect(res.body.fusoHorario).toBe('America/Manaus');
+      expect(fusoClinica()).toBe('America/Manaus');
+    });
+
+    it('400 para fuso fora da lista, sem alterar nem auditar', async () => {
+      const res = await http()
+        .put(BASE)
+        .send({ ...DADOS, fusoHorario: 'Europe/Lisbon' })
+        .expect(400);
+
+      expect(res.body.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'fusoHorario', message: 'Fuso horário inválido' }),
+        ]),
+      );
+      expect(fusoClinica()).toBe('America/Sao_Paulo');
+      await expectNoAudit(prisma, { entity: 'Empresa' });
+    });
+
+    it('403 sem a permissão de editar', async () => {
+      const somenteVer = await criarUsuarioTeste(app, {
+        permissoes: ['configuracoes-gestao.minha-empresa.ver'],
+      });
+      await comUsuario(app, somenteVer)
+        .put(BASE)
+        .send({ ...DADOS, fusoHorario: 'America/Cuiaba' })
+        .expect(403);
+      expect(fusoClinica()).toBe('America/Sao_Paulo');
     });
   });
 

@@ -8,6 +8,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { definirFusoClinica, fusoClinica } from '@/lib/fuso-clinica';
 import { aplicarIdioma } from '@/lib/i18n';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
@@ -40,6 +41,7 @@ function empresa(parcial: Partial<Empresa> = {}): Empresa {
     site: null,
     observacoes: null,
     logoArquivoId: null,
+    fusoHorario: 'America/Sao_Paulo',
     createdAt: '2026-10-14T12:00:00.000Z',
     updatedAt: '2026-10-14T12:00:00.000Z',
     ...parcial,
@@ -322,6 +324,94 @@ describe('Minha Empresa (/settings/empresa)', () => {
       expect(screen.getByLabelText('Responsible Person CPF')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Look up ZIP Code' })).toBeVisible();
       expect(screen.getByRole('button', { name: 'Save Changes' })).toBeVisible();
+    });
+  });
+
+  describe('aba Dados: fuso horário da clínica (issue #364)', () => {
+    afterEach(() => definirFusoClinica('America/Sao_Paulo'));
+
+    function apiComFuso(fusoSalvo = 'America/Sao_Paulo') {
+      let atual = fusoSalvo;
+      return apiFalsa({
+        rotas: {
+          [API_BASE]: (init) => {
+            if (init?.method === 'PUT') {
+              atual = JSON.parse(String(init.body)).fusoHorario ?? atual;
+            }
+            return json(empresa({ fusoHorario: atual }));
+          },
+          [`${API_BASE}/usuarios`]: () => json({ data: [] }),
+          [`${API_BASE}/horarios`]: () => json({ data: diasFechados() }),
+          [API_UNIDADES]: () => paginaUnidades(),
+        },
+      });
+    }
+
+    it('mostra o fuso salvo, deixa escolher outro e envia no PUT', async () => {
+      const fetchMock = apiComFuso();
+      const { user } = renderTela(fetchMock);
+
+      const campo = await screen.findByRole(
+        'combobox',
+        { name: 'Fuso horário da clínica' },
+        { timeout: 10_000 },
+      );
+      expect(campo).toHaveTextContent('Brasília (UTC-3)');
+      expect(
+        screen.getByText(
+          'Agenda e relatórios mostram os horários neste fuso, em qualquer computador.',
+        ),
+      ).toBeVisible();
+
+      await user.click(campo);
+      await user.click(await screen.findByRole('option', { name: 'Cuiabá, Mato Grosso (UTC-4)' }));
+      await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
+
+      await waitFor(() =>
+        expect(chamadasPara(fetchMock, API_BASE).some(([, init]) => init?.method === 'PUT')).toBe(
+          true,
+        ),
+      );
+      const put = chamadasPara(fetchMock, API_BASE).find(([, init]) => init?.method === 'PUT');
+      expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ fusoHorario: 'America/Cuiaba' });
+      expect(await screen.findByText('Alterações salvas.')).toBeVisible();
+      // Vale já, sem novo login: a Agenda passa a mostrar os horários no fuso novo.
+      await waitFor(() => expect(fusoClinica()).toBe('America/Cuiaba'));
+    });
+
+    it('fuso desconhecido na empresa cai no padrão em vez de deixar o campo vazio', async () => {
+      renderTela(apiComFuso('Asia/Tokyo'));
+
+      const campo = await screen.findByRole(
+        'combobox',
+        { name: 'Fuso horário da clínica' },
+        { timeout: 10_000 },
+      );
+      expect(campo).toHaveTextContent('Brasília (UTC-3)');
+    });
+
+    it('em inglês, mostra os textos traduzidos', async () => {
+      const usuarioEn = {
+        ...USUARIO_TESTE,
+        preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' as const },
+      };
+      const fetchMock = apiFalsa({
+        usuario: usuarioEn,
+        rotas: {
+          [API_BASE]: () => json(empresa({ fusoHorario: 'America/Rio_Branco' })),
+          [`${API_BASE}/usuarios`]: () => json({ data: [] }),
+          [`${API_BASE}/horarios`]: () => json({ data: diasFechados() }),
+          [API_UNIDADES]: () => paginaUnidades(),
+        },
+      });
+      renderTela(fetchMock);
+
+      const campo = await screen.findByRole(
+        'combobox',
+        { name: 'Clinic time zone' },
+        { timeout: 10_000 },
+      );
+      expect(campo).toHaveTextContent('Rio Branco, Acre (UTC-5)');
     });
   });
 

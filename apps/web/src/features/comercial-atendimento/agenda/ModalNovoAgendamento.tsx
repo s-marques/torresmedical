@@ -19,6 +19,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useItemLookup } from '@/lib/api/lookups';
 import { hojeISO } from '@/lib/datas';
+import { partesNaClinica } from '@/lib/fuso-clinica';
 import { ModalPaciente } from '../pacientes/ModalPaciente';
 import { useCriarAgendamento, useSalaSugerida } from './use-agenda';
 
@@ -33,9 +34,9 @@ export interface ModalNovoAgendamentoProps {
   onFechar: () => void;
 }
 
-/** Hora cheia atual (`16:00`), valor inicial do campo Hora. */
+/** Hora cheia atual (`16:00`) no relógio da clínica, valor inicial do campo Hora. */
 function horaCheia(agora = new Date()): string {
-  return `${String(agora.getHours()).padStart(2, '0')}:00`;
+  return `${String(partesNaClinica(agora).hora).padStart(2, '0')}:00`;
 }
 
 /** Modal "Novo Agendamento" (campos e padrões do print do inventário). */

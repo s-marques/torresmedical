@@ -1,9 +1,9 @@
+import { formatadorNoFuso } from '../clinica/fuso-clinica';
 import { Injectable } from '@nestjs/common';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ExportFormat } from '@torres/shared';
 import { BusinessException } from '../errors/api.exception';
 import { writeCsv } from './csv.writer';
-import { EXPORT_TIME_ZONE } from './export-values';
 import type { ExportColumn, ExportFile, ExportRequest, ExportTable } from './export.types';
 import { writePdf } from './pdf.writer';
 import { writeXlsx } from './xlsx.writer';
@@ -26,7 +26,7 @@ const WRITERS: Readonly<Record<ExportFormat, (table: ExportTable) => Buffer | Pr
   csv: writeCsv,
 };
 
-const FILE_DATE = new Intl.DateTimeFormat('sv-SE', { timeZone: EXPORT_TIME_ZONE });
+const FILE_DATE = formatadorNoFuso((timeZone) => new Intl.DateTimeFormat('sv-SE', { timeZone }));
 
 /**
  * Exportação Excel/PDF/CSV a partir das mesmas linhas da listagem.
@@ -57,7 +57,7 @@ export class ExportService {
     return {
       buffer,
       contentType: CONTENT_TYPES[request.format],
-      filename: `${request.filename}-${FILE_DATE.format(now)}.${request.format}`,
+      filename: `${request.filename}-${FILE_DATE().format(now)}.${request.format}`,
     };
   }
 }

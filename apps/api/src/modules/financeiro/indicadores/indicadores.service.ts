@@ -1,3 +1,4 @@
+import { fusoClinica } from '../../../common/clinica/fuso-clinica';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import {
@@ -37,7 +38,7 @@ const MES = /^\d{4}-\d{2}$/;
 /** Mês atual (`AAAA-MM`) no fuso da clínica. */
 function mesAtual(agora: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Sao_Paulo',
+    timeZone: fusoClinica(),
     year: 'numeric',
     month: '2-digit',
   })

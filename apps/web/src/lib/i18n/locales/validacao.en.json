@@ -101,6 +101,7 @@
     "cpfInvalido": "Invalid CPF",
     "cepInvalido": "Invalid ZIP code",
     "ufInvalida": "Invalid state",
+    "fusoInvalido": "Invalid time zone",
     "siteInvalido": "Invalid website. Use an http:// or https:// address",
     "telefoneInvalido": "Invalid phone",
     "textoInvalido": "Invalid {{campo}}"

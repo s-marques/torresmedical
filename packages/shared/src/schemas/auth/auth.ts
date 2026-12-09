@@ -74,6 +74,8 @@ export const usuarioSessaoSchema = z.object({
   trocarSenha: z.boolean().default(false),
   /** Preferências e aparência (issue #30): o front aplica tema, cor, densidade e idioma. */
   preferencias: preferenciasSchema,
+  /** Fuso da clínica (issue #364): o front mostra datas e horas nele, não no fuso do navegador. */
+  fusoHorario: z.string().default('America/Sao_Paulo'),
 });
 
 export type UsuarioSessao = z.infer<typeof usuarioSessaoSchema>;

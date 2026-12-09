@@ -1,3 +1,4 @@
+import { formatadorNoFuso } from '../../../common/clinica/fuso-clinica';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
@@ -21,7 +22,7 @@ import {
   writeDocumentoPdf,
   type BlocoDocumento,
 } from '../../../common/export/documento-pdf.writer';
-import { EXPORT_TIME_ZONE, formatValue } from '../../../common/export/export-values';
+import { formatValue } from '../../../common/export/export-values';
 import type { ExportFile } from '../../../common/export/export.types';
 import { nomeSeguroZip, writeZip, type EntradaZip } from '../../../common/export/zip.writer';
 import { ArquivosService } from '../../../common/storage/arquivos.service';
@@ -38,10 +39,9 @@ export const PRONTUARIO_ZIP_MAX_BYTES = 100 * 1024 * 1024;
 
 const data = (valor: unknown) => formatValue(valor, 'date');
 const dataHora = (valor: unknown) => formatValue(valor, 'datetime');
-const DIA_LOCAL = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: EXPORT_TIME_ZONE,
-  dateStyle: 'short',
-});
+const DIA_LOCAL = formatadorNoFuso(
+  (timeZone) => new Intl.DateTimeFormat('pt-BR', { timeZone, dateStyle: 'short' }),
+);
 
 /**
  * Exportação do prontuário completo do paciente (issue #158, R §39): PDF com o prontuário,
@@ -313,5 +313,5 @@ export class ProntuarioExportacaoService {
 }
 
 function diaLocal(agora: Date): string {
-  return DIA_LOCAL.format(agora).split('/').reverse().join('-');
+  return DIA_LOCAL().format(agora).split('/').reverse().join('-');
 }

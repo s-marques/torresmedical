@@ -125,6 +125,7 @@ export const VALIDACAO_PT_BR = {
     cpfInvalido: 'CPF inválido',
     cepInvalido: 'CEP inválido',
     ufInvalida: 'UF inválida',
+    fusoInvalido: 'Fuso horário inválido',
     siteInvalido: 'Site inválido. Use um endereço http:// ou https://',
     telefoneInvalido: 'Telefone inválido',
     textoInvalido: '{{campo}} inválido',

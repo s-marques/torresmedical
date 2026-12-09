@@ -1,5 +1,6 @@
+import { formatadorNoFuso } from '../clinica/fuso-clinica';
 import PDFDocument from 'pdfkit';
-import { EXPORT_TIME_ZONE, formatValue } from './export-values';
+import { formatValue } from './export-values';
 import type { ExportTable } from './export.types';
 
 const MARGIN = 36;
@@ -10,11 +11,10 @@ const LINE_COLOR = '#D1D5DB';
 /** A partir de quantas colunas a página fica em paisagem. */
 const LANDSCAPE_FROM = 6;
 
-const GENERATED_AT = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: EXPORT_TIME_ZONE,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
+const GENERATED_AT = formatadorNoFuso(
+  (timeZone) =>
+    new Intl.DateTimeFormat('pt-BR', { timeZone, dateStyle: 'short', timeStyle: 'short' }),
+);
 
 export type Doc = InstanceType<typeof PDFDocument>;
 
@@ -37,7 +37,7 @@ export function writePdf(table: ExportTable): Promise<Buffer> {
     .font('Helvetica')
     .fontSize(FONT_SIZE)
     .fillColor('#4B5563')
-    .text(`Gerado em ${GENERATED_AT.format(table.generatedAt)}`)
+    .text(`Gerado em ${GENERATED_AT().format(table.generatedAt)}`)
     .fillColor('black')
     .moveDown();
 

@@ -1,16 +1,19 @@
+import { formatadorNoFuso } from '../../../common/clinica/fuso-clinica';
 import type { FiltrosPainel } from '@torres/shared';
-import { EXPORT_TIME_ZONE } from '../../../common/export/export-values';
 
-const DIA = new Intl.DateTimeFormat('en-CA', {
-  timeZone: EXPORT_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+const DIA = formatadorNoFuso(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }),
+);
 
 /** Dia de hoje (`AAAA-MM-DD`) no fuso da clínica. */
 export function hojeNaClinica(agora: Date = new Date()): string {
-  return DIA.format(agora);
+  return DIA().format(agora);
 }
 
 /** Período De/Até (`AAAA-MM-DD`) dos filtros: o mês escolhido (padrão: o atual) ou o De/Até. */

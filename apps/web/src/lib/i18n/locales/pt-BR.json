@@ -2966,6 +2966,18 @@
       "bairro": "Bairro",
       "cidade": "Cidade",
       "uf": "UF",
+      "fusoHorario": "Fuso horário da clínica",
+      "fusoHorarioDica": "Agenda e relatórios mostram os horários neste fuso, em qualquer computador.",
+      "fusos": {
+        "America_Noronha": "Fernando de Noronha (UTC-2)",
+        "America_Sao_Paulo": "Brasília (UTC-3)",
+        "America_Cuiaba": "Cuiabá, Mato Grosso (UTC-4)",
+        "America_Campo_Grande": "Campo Grande, Mato Grosso do Sul (UTC-4)",
+        "America_Manaus": "Manaus, Amazonas (UTC-4)",
+        "America_Porto_Velho": "Porto Velho, Rondônia (UTC-4)",
+        "America_Boa_Vista": "Boa Vista, Roraima (UTC-4)",
+        "America_Rio_Branco": "Rio Branco, Acre (UTC-5)"
+      },
       "observacoes": "Observações",
       "logo": "Logo da Empresa",
       "trocarLogo": "Trocar logo",

@@ -1,3 +1,4 @@
+import { formatadorNoFuso } from '../../../common/clinica/fuso-clinica';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
@@ -33,16 +34,19 @@ export const BLOCO_ESGOTADO = 'Todas as folhas deste bloco já foram usadas';
 const dia = (data: Date) => data.toISOString().slice(0, 10);
 const dataDoBanco = (data: string) => new Date(`${data}T00:00:00.000Z`);
 
-const DIA_CLINICA = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Sao_Paulo',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+const DIA_CLINICA = formatadorNoFuso(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }),
+);
 
 /** Data de hoje (`AAAA-MM-DD`) no fuso da clínica. */
 export function hojeNaClinica(agora: Date = new Date()): string {
-  return DIA_CLINICA.format(agora);
+  return DIA_CLINICA().format(agora);
 }
 
 interface Nomes {

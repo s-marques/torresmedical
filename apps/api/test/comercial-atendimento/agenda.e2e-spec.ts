@@ -5,6 +5,7 @@ import {
   agendamentoSchema,
   salaSugeridaSchema,
 } from '@torres/shared';
+import { definirFusoClinica } from '../../src/common/clinica/fuso-clinica';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth';
 import { createE2eApp } from '../utils/create-e2e-app';
@@ -38,6 +39,8 @@ describe('Agenda (e2e)', () => {
     await truncateAll(prisma);
     usuario = await criarUsuarioTeste(app, { permissoes: PERMISSOES });
   });
+
+  afterEach(() => definirFusoClinica('America/Sao_Paulo'));
 
   afterAll(async () => {
     await app.close();
@@ -364,6 +367,20 @@ describe('Agenda (e2e)', () => {
         },
         userId: usuario.id,
       });
+    });
+
+    it('converte data/hora pelo fuso configurado na empresa e devolve o mesmo horário (issue #364)', async () => {
+      const c = await cenario();
+      definirFusoClinica('America/Cuiaba'); // UTC-4: 16:00 local = 20:00Z (em Brasília seria 19:00Z)
+
+      const res = await http().post(BASE).send(corpo(c)).expect(201);
+
+      const criado = agendamentoSchema.parse(res.body);
+      expect(criado.inicio).toBe(`${DIA}T20:00:00.000Z`);
+      const gravado = await prisma.agendamento.findUniqueOrThrow({ where: { id: criado.id } });
+      expect(gravado.inicio.toISOString()).toBe(`${DIA}T20:00:00.000Z`);
+      const detalhe = await http().get(`${BASE}/${criado.id}`).expect(200);
+      expect(agendamentoSchema.parse(detalhe.body).inicio).toBe(`${DIA}T20:00:00.000Z`);
     });
 
     it('usa os padrões: 30 minutos, sem valor, sem convênio', async () => {
