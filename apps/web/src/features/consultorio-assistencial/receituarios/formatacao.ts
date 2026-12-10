@@ -3,10 +3,11 @@ import {
   RECEITUARIO_TIPO_ROTULOS,
   type ReceituarioBloco,
 } from '@torres/shared';
+import { hojeISO } from '@/lib/datas';
 
-/** Data de hoje (`AAAA-MM-DD`) no fuso do navegador: o modal abre com hoje. */
+/** Data de hoje (`AAAA-MM-DD`) no fuso da clínica: o modal abre com hoje. */
 export function hojeLocal(agora = new Date()): string {
-  return agora.toLocaleDateString('en-CA');
+  return hojeISO(agora);
 }
 
 /** Ex.: "Amarela (A) · 000001 - 000020 · Dr. Fulano (5/20)". */

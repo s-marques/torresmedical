@@ -61,6 +61,6 @@ describe('agruparPorFornecedor', () => {
 
 describe('hojeLocal', () => {
   it('devolve a data no formato AAAA-MM-DD', () => {
-    expect(hojeLocal(new Date(2026, 10, 30, 23, 30))).toBe('2026-11-30');
+    expect(hojeLocal(new Date('2026-12-01T02:30:00Z'))).toBe('2026-11-30');
   });
 });

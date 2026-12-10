@@ -54,9 +54,9 @@ export interface ModalHorasContratoProps {
 
 /** Relógio da tabela (contratos de Hora Avulsa): "Horas Utilizadas". Lança, lista e cobra as horas do mês. */
 export function ModalHorasContrato({ contrato, onFechar }: Readonly<ModalHorasContratoProps>) {
-  const hoje = new Date();
-  const [mes, setMes] = useState(hoje.getMonth());
-  const [ano, setAno] = useState(hoje.getFullYear());
+  const hoje = hojeISO();
+  const [mes, setMes] = useState(Number(hoje.slice(5, 7)) - 1);
+  const [ano, setAno] = useState(Number(hoje.slice(0, 4)));
   const [removendo, setRemovendo] = useState<ContratoHora | null>(null);
   const periodo = `${String(ano).padStart(4, '0')}-${String(mes + 1).padStart(2, '0')}`;
   const horas = useHorasContrato(contrato.id, ano >= 2000 && ano <= 2100 ? periodo : '');

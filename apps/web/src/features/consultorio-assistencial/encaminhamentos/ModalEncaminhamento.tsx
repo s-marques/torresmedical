@@ -4,6 +4,7 @@ import {
   type EncaminhamentoFormulario,
 } from '@torres/shared';
 import { useTranslation } from 'react-i18next';
+import { hojeISO } from '@/lib/datas';
 import { FormAcoes } from '@/components/shared/form/FormAcoes';
 import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
@@ -29,8 +30,8 @@ function valoresIniciais(e?: Encaminhamento): EncaminhamentoFormulario {
     origemProfissionalId: e?.origemProfissionalId ?? '',
     destinoProfissionalId: e?.destinoProfissionalId ?? '',
     especialidadeId: e?.especialidadeId ?? null,
-    // O modal já abre com a data de hoje (dia do calendário local).
-    data: e?.data ?? new Date().toLocaleDateString('en-CA'),
+    // O modal já abre com a data de hoje (dia do calendário da clínica).
+    data: e?.data ?? hojeISO(),
     motivo: e?.motivo ?? '',
   };
 }

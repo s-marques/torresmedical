@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
+import { fimDoMesISO, inicioDoMesISO } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { ConsultasRealizadas } from './ConsultasRealizadas';
 import { ModalPdv } from './ModalPdv';
@@ -17,18 +18,9 @@ type AbaId = (typeof ABAS)[number]['id'];
 
 const PARAMETRO_ABA = 'aba';
 
-function dataIso(data: Date): string {
-  const dois = (n: number) => String(n).padStart(2, '0');
-  return `${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`;
-}
-
 /** Primeiro e último dia do mês atual, o período que a tela abre no inventário. */
 function mesAtual(): { de: string; ate: string } {
-  const hoje = new Date();
-  return {
-    de: dataIso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
-    ate: dataIso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0)),
-  };
+  return { de: inicioDoMesISO(), ate: fimDoMesISO() };
 }
 
 /**

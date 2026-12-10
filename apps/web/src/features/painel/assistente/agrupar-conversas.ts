@@ -1,4 +1,5 @@
 import type { ConversaAssistente } from '@torres/shared';
+import { partesNaClinica } from '@/lib/fuso-clinica';
 
 export type GrupoConversas = 'hoje' | 'ontem' | 'anteriores';
 
@@ -9,13 +10,12 @@ export interface ConversasDoGrupo {
 
 const ORDEM: readonly GrupoConversas[] = ['hoje', 'ontem', 'anteriores'];
 
-/** Dia local (meia-noite) de uma data. */
-const inicioDoDia = (data: Date) => new Date(data.getFullYear(), data.getMonth(), data.getDate());
+/** Dia da clínica (não o do navegador) como número de dias. */
+const diaDaClinica = (data: Date) =>
+  Date.parse(`${partesNaClinica(data).dia}T00:00:00Z`) / 86_400_000;
 
 function grupoDaConversa(atualizadaEm: string, agora: Date): GrupoConversas {
-  const dias = Math.round(
-    (inicioDoDia(agora).getTime() - inicioDoDia(new Date(atualizadaEm)).getTime()) / 86_400_000,
-  );
+  const dias = diaDaClinica(agora) - diaDaClinica(new Date(atualizadaEm));
   if (dias <= 0) return 'hoje';
   return dias === 1 ? 'ontem' : 'anteriores';
 }

@@ -16,6 +16,7 @@ import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { hojeISO } from '@/lib/datas';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import { useCriarPedidoCompra, useEditarPedidoCompra } from './use-pedidos-compra';
 
@@ -34,11 +35,7 @@ export interface ModalPedidoProps {
   onSalvo?: () => void;
 }
 
-const hoje = () => {
-  const agora = new Date();
-  const local = new Date(agora.getTime() - agora.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
-};
+const hoje = () => hojeISO();
 
 function valoresIniciais(pedido?: PedidoCompra): PedidoCompraFormulario {
   if (!pedido) {

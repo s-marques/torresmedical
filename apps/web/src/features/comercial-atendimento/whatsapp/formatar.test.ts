@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { definirFusoClinica } from '@/lib/fuso-clinica';
 import {
   formatarDuracao,
   horaDaMensagem,
@@ -9,14 +10,26 @@ import {
   textoNaoLidas,
 } from './formatar';
 
+afterEach(() => definirFusoClinica('America/Sao_Paulo'));
+
 describe('quandoDaConversa', () => {
-  const agora = new Date(2026, 9, 15, 18, 0); // qui., 15/10/2026
+  // Instantes em UTC; a clínica está em Brasília (UTC-3): 18:00 de qui., 15/10/2026.
+  const agora = new Date('2026-10-15T21:00:00Z');
 
   it('hoje: hora; ontem: "Ontem"; na semana: dia abreviado; antes: dd/MM', () => {
-    expect(quandoDaConversa(new Date(2026, 9, 15, 9, 5), agora)).toBe('09:05');
-    expect(quandoDaConversa(new Date(2026, 9, 14, 23, 59), agora)).toBe('Ontem');
-    expect(quandoDaConversa(new Date(2026, 9, 10, 8, 0), agora)).toBe('sáb.');
-    expect(quandoDaConversa(new Date(2026, 9, 8, 8, 0), agora)).toBe('08/10');
+    expect(quandoDaConversa(new Date('2026-10-15T12:05:00Z'), agora)).toBe('09:05');
+    expect(quandoDaConversa(new Date('2026-10-15T02:59:00Z'), agora)).toBe('Ontem'); // 23:59 de 14/10
+    expect(quandoDaConversa(new Date('2026-10-10T11:00:00Z'), agora)).toBe('sáb.');
+    expect(quandoDaConversa(new Date('2026-10-08T11:00:00Z'), agora)).toBe('08/10');
+  });
+
+  it('usa o dia e a hora da clínica, não os do navegador', () => {
+    definirFusoClinica('America/Cuiaba'); // UTC-4
+    expect(quandoDaConversa(new Date('2026-10-15T12:05:00Z'), agora)).toBe('08:05');
+    // 02:59Z = 22:59 de 14/10 em Cuiabá; "agora" (21:00Z) = 17:00 de 15/10.
+    expect(quandoDaConversa(new Date('2026-10-15T02:59:00Z'), agora)).toBe('Ontem');
+    // 03:30Z = 23:30 de 14/10 em Cuiabá, mas 00:30 de 15/10 em Brasília (hoje).
+    expect(quandoDaConversa(new Date('2026-10-15T03:30:00Z'), agora)).toBe('Ontem');
   });
 });
 
@@ -38,10 +51,10 @@ describe('textoNaoLidas', () => {
 
 describe('painel da conversa', () => {
   it('horário do balão, separador de dia e duração', () => {
-    const agora = new Date(2026, 9, 15, 18, 0);
-    expect(horaDaMensagem(new Date(2026, 9, 15, 8, 5))).toBe('08:05');
-    expect(rotuloDoDia(new Date(2026, 9, 15, 0, 1), agora)).toBe('Hoje');
-    expect(rotuloDoDia(new Date(2026, 8, 25, 14, 42), agora)).toBe('25/09/2026');
+    const agora = new Date('2026-10-15T21:00:00Z');
+    expect(horaDaMensagem(new Date('2026-10-15T11:05:00Z'))).toBe('08:05');
+    expect(rotuloDoDia(new Date('2026-10-15T03:01:00Z'), agora)).toBe('Hoje'); // 00:01
+    expect(rotuloDoDia(new Date('2026-09-25T17:42:00Z'), agora)).toBe('25/09/2026');
     expect(formatarDuracao(47)).toBe('0:47');
     expect(formatarDuracao(125)).toBe('2:05');
   });

@@ -1,23 +1,31 @@
 import { MENSAGEM_WHATSAPP_ROTULO_AUTOR, type MensagemWhatsappAutor } from '@torres/shared';
+import { hojeISO, somarDiasISO } from '@/lib/datas';
+import { formatoDataClinica } from '@/lib/formatar';
+import { partesNaClinica } from '@/lib/fuso-clinica';
 
 const UM_DIA_MS = 24 * 60 * 60 * 1000;
 
-function inicioDoDia(data: Date): number {
-  return new Date(data.getFullYear(), data.getMonth(), data.getDate()).getTime();
+/** Dia da clínica (não o do navegador) como número de dias, para diferenças entre datas. */
+function diaDaClinica(data: Date): number {
+  return Date.parse(`${partesNaClinica(data).dia}T00:00:00Z`) / UM_DIA_MS;
+}
+
+/** `AAAA-MM-DD` do dia da clínica de um instante (chave para agrupar mensagens por dia). */
+export function chaveDoDia(valor: Date | string): string {
+  const data = new Date(valor);
+  return Number.isNaN(data.getTime()) ? '' : partesNaClinica(data).dia;
 }
 
 /**
  * Hora da conversa na lista, como no sistema atual: `18:29` (hoje), `Ontem`, `sex.` (até
- * 6 dias atrás) e `07/10` (mais antiga).
+ * 6 dias atrás) e `07/10` (mais antiga). Tudo no dia e no fuso da clínica.
  */
 export function quandoDaConversa(data: Date, agora: Date = new Date()): string {
-  const dias = Math.round((inicioDoDia(agora) - inicioDoDia(data)) / UM_DIA_MS);
-  if (dias <= 0) {
-    return data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  }
+  const dias = diaDaClinica(agora) - diaDaClinica(data);
+  if (dias <= 0) return horaDaMensagem(data);
   if (dias === 1) return 'Ontem';
-  if (dias < 7) return data.toLocaleDateString('pt-BR', { weekday: 'short' });
-  return data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  if (dias < 7) return formatoDataClinica({ weekday: 'short' }).format(data);
+  return formatoDataClinica({ day: '2-digit', month: '2-digit' }).format(data);
 }
 
 /** Iniciais do avatar: `Maria Souza` → `MS`; sem nome, `?`. */
@@ -37,27 +45,24 @@ export function textoNaoLidas(naoLidas: number): string {
 /** Período inicial do modal: os últimos 30 dias, como no print do sistema atual. */
 export const DIAS_PERIODO_ANUNCIOS = 30;
 
-function dataLocal(data: Date): string {
-  const dois = (n: number) => String(n).padStart(2, '0');
-  return `${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`;
-}
-
 export function periodoInicialAnuncios(hoje: Date = new Date()): { de: string; ate: string } {
-  const inicio = new Date(hoje);
-  inicio.setDate(inicio.getDate() - DIAS_PERIODO_ANUNCIOS);
-  return { de: dataLocal(inicio), ate: dataLocal(hoje) };
+  const ate = hojeISO(hoje);
+  return { de: somarDiasISO(ate, -DIAS_PERIODO_ANUNCIOS), ate };
 }
 
 /** Horário do balão: `08:15`. */
 export function horaDaMensagem(data: Date): string {
-  return data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return formatoDataClinica({ hour: '2-digit', minute: '2-digit' }).format(data);
+}
+
+/** Data de uma transferência: `25/09/2026`. */
+export function dataDaMensagem(data: Date): string {
+  return formatoDataClinica({ day: '2-digit', month: '2-digit', year: 'numeric' }).format(data);
 }
 
 /** Separador de dia da conversa: `Hoje` ou `25/09/2026`. */
 export function rotuloDoDia(data: Date, agora: Date = new Date()): string {
-  return inicioDoDia(data) === inicioDoDia(agora)
-    ? 'Hoje'
-    : data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return diaDaClinica(data) === diaDaClinica(agora) ? 'Hoje' : dataDaMensagem(data);
 }
 
 /** Duração de áudio e vídeo: `47` → `0:47`, `125` → `2:05`. */

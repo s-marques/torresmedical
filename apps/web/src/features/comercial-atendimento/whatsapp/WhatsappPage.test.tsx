@@ -416,7 +416,7 @@ describe('WhatsApp (/atendimento)', () => {
 
 describe('periodoInicialAnuncios', () => {
   it('30 dias antes até hoje', () => {
-    expect(periodoInicialAnuncios(new Date(2026, 9, 15))).toEqual({
+    expect(periodoInicialAnuncios(new Date('2026-10-15T15:00:00Z'))).toEqual({
       de: '2026-09-15',
       ate: '2026-10-15',
     });

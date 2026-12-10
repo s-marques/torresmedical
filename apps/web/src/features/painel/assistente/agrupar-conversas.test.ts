@@ -2,10 +2,11 @@ import type { ConversaAssistente } from '@torres/shared';
 import { describe, expect, it } from 'vitest';
 import { agruparConversas } from './agrupar-conversas';
 
-const AGORA = new Date(2026, 10, 29, 10, 0);
+// Brasília (UTC-3): 10:00 de 29/11/2026.
 
-function conversa(id: string, atualizadaEm: Date): ConversaAssistente {
-  const iso = atualizadaEm.toISOString();
+const AGORA = new Date('2026-11-29T13:00:00Z');
+
+function conversa(id: string, iso: string): ConversaAssistente {
   return { id, titulo: id, criadaEm: iso, atualizadaEm: iso };
 }
 
@@ -13,10 +14,10 @@ describe('agruparConversas', () => {
   it('separa em hoje, ontem e anteriores, mantendo a ordem e omitindo grupos vazios', () => {
     const grupos = agruparConversas(
       [
-        conversa('a', new Date(2026, 10, 29, 9, 0)),
-        conversa('b', new Date(2026, 10, 29, 1, 0)),
-        conversa('c', new Date(2026, 10, 28, 23, 0)),
-        conversa('d', new Date(2026, 10, 20, 12, 0)),
+        conversa('a', '2026-11-29T12:00:00Z'),
+        conversa('b', '2026-11-29T04:00:00Z'),
+        conversa('c', '2026-11-29T02:00:00Z'),
+        conversa('d', '2026-11-20T15:00:00Z'),
       ],
       AGORA,
     );

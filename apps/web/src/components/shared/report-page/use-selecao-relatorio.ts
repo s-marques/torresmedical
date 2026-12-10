@@ -1,26 +1,16 @@
 import type { SelecaoRelatorio } from '@torres/shared';
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { hojeISO, somarDiasISO } from '@/lib/datas';
 
 export const PARAMETRO_RELATORIO = 'relatorio';
 
 /** Dias do período padrão: os últimos 30 dias até hoje (o print do inventário mostra 30 dias). */
 export const DIAS_PERIODO_PADRAO = 30;
 
-/** Data local `AAAA-MM-DD` (o `toISOString` usaria UTC e poderia mudar o dia). */
-export function dataLocal(data: Date): string {
-  const mes = String(data.getMonth() + 1).padStart(2, '0');
-  const dia = String(data.getDate()).padStart(2, '0');
-  return `${data.getFullYear()}-${mes}-${dia}`;
-}
-
 export function periodoPadrao(hoje = new Date()): { de: string; ate: string } {
-  const inicio = new Date(
-    hoje.getFullYear(),
-    hoje.getMonth(),
-    hoje.getDate() - DIAS_PERIODO_PADRAO,
-  );
-  return { de: dataLocal(inicio), ate: dataLocal(hoje) };
+  const ate = hojeISO(hoje);
+  return { de: somarDiasISO(ate, -DIAS_PERIODO_PADRAO), ate };
 }
 
 /**

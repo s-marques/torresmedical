@@ -5,11 +5,11 @@ import { Modal } from '@/components/shared/Modal';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SePermitido } from '@/components/shared/SePermitido';
+import { formatarDataHora } from '@/lib/formatar';
 import { cn } from '@/lib/utils';
 import { diffLinhas } from './diff-linhas';
 import { useRestaurarVersao, useVersoesInstrucao } from './use-instrucoes-agente';
 
-const DATA_HORA = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const MARCA = { igual: '  ', removida: '- ', adicionada: '+ ' } as const;
 const COR = {
   igual: '',
@@ -65,7 +65,7 @@ export function ModalVersoes({
                     {versao.numero === instrucao.versaoAtual && ' (atual)'}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {DATA_HORA.format(new Date(versao.createdAt))}
+                    {formatarDataHora(versao.createdAt)}
                     {versao.criadoPorNome ? ` · ${versao.criadoPorNome}` : ''}
                   </span>
                 </button>

@@ -5,7 +5,7 @@ import {
   formatarValorRelatorio,
   rodapeDoRelatorio,
 } from './colunas-relatorio';
-import { aplicarSelecao, dataLocal, periodoPadrao } from './use-selecao-relatorio';
+import { aplicarSelecao, periodoPadrao } from './use-selecao-relatorio';
 
 describe('formatarValorRelatorio', () => {
   it.each([
@@ -92,12 +92,12 @@ describe('filtrosDoRelatorio e rodapeDoRelatorio', () => {
 });
 
 describe('período padrão', () => {
-  it('últimos 30 dias até hoje, em data local', () => {
-    expect(periodoPadrao(new Date(2026, 2, 15, 23, 30))).toEqual({
+  it('últimos 30 dias até hoje, no dia da clínica', () => {
+    // 23:30 em Brasília = 02:30Z do dia seguinte: o dia da clínica é 15/03.
+    expect(periodoPadrao(new Date('2026-03-16T02:30:00Z'))).toEqual({
       de: '2026-02-13',
       ate: '2026-03-15',
     });
-    expect(dataLocal(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
 });
 

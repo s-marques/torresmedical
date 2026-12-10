@@ -3,7 +3,7 @@ import { MessageSquareIcon } from 'lucide-react';
 import { Fragment, useEffect, useRef } from 'react';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
-import { rotuloDoDia } from './formatar';
+import { chaveDoDia, rotuloDoDia } from './formatar';
 import { MensagemBalao } from './MensagemBalao';
 
 export interface ListaMensagensProps {
@@ -15,11 +15,6 @@ export interface ListaMensagensProps {
   onCarregarAnteriores: () => void;
   /** Muda ao abrir outra conversa: volta a rolar para o fim. */
   conversaId: string;
-}
-
-function chaveDoDia(iso: string): string {
-  const data = new Date(iso);
-  return `${data.getFullYear()}-${data.getMonth()}-${data.getDate()}`;
 }
 
 /** Linha do tempo da conversa, com um separador por dia ("Hoje", "25/09/2026"). */

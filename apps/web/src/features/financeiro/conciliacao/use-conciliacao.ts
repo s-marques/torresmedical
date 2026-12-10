@@ -5,7 +5,7 @@ import {
 } from '@torres/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/client';
-import { hojeISO } from '@/lib/datas';
+import { hojeISO, somarDiasISO } from '@/lib/datas';
 
 export const URL_LANCAMENTOS = '/api/financeiro/conciliacao/lancamentos';
 export const URL_RESUMO = '/api/financeiro/conciliacao/resumo';
@@ -20,9 +20,8 @@ export interface Periodo {
 
 /** Período inicial da aba: os últimos 30 dias até hoje. */
 export function periodoInicial(agora = new Date()): Periodo {
-  const inicio = new Date(agora);
-  inicio.setDate(inicio.getDate() - 30);
-  return { de: hojeISO(inicio), ate: hojeISO(agora) };
+  const ate = hojeISO(agora);
+  return { de: somarDiasISO(ate, -30), ate };
 }
 
 const periodoValido = ({ de, ate }: Periodo) => Boolean(de && ate && de <= ate);

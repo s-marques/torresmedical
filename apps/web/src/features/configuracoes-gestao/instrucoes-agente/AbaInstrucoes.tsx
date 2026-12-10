@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatarData } from '@/lib/formatar';
 import { ModalInstrucao } from './ModalInstrucao';
 import { ModalVersoes } from './ModalVersoes';
 import {
@@ -24,7 +25,6 @@ import {
 } from './use-instrucoes-agente';
 
 const PERMISSAO = 'configuracoes-gestao.instrucoes-agente';
-const DATA = new Intl.DateTimeFormat('pt-BR');
 
 const TOM_STATUS: Record<AgenteInstrucaoStatus, TomStatus> = {
   RASCUNHO: 'neutro',
@@ -131,12 +131,11 @@ export function AbaInstrucoes() {
                 Temp: {instrucao.temperatura} | Tokens: {instrucao.maxTokens} | Versão{' '}
                 {instrucao.versaoAtual}
               </span>
-              <span>{DATA.format(new Date(instrucao.createdAt))}</span>
+              <span>{formatarData(instrucao.createdAt)}</span>
             </div>
             {instrucao.aprovadoPorNome && instrucao.aprovadoEm && (
               <p className="text-xs text-muted-foreground">
-                Aprovada por {instrucao.aprovadoPorNome} em{' '}
-                {DATA.format(new Date(instrucao.aprovadoEm))}
+                Aprovada por {instrucao.aprovadoPorNome} em {formatarData(instrucao.aprovadoEm)}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-1 border-t pt-3">

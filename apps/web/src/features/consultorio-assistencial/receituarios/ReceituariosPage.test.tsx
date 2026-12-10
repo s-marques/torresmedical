@@ -327,6 +327,6 @@ describe('Receituários (/receituarios)', () => {
   it('rotuloBloco mostra tipo, numeração, médico e uso', () => {
     expect(rotuloBloco(bloco())).toBe('Amarela (A) · 000001 - 000020 · Dra. Teste (5/20)');
     expect(rotuloBloco(bloco({ profissionalNome: null }))).toContain('Sem médico');
-    expect(hojeLocal(new Date(2026, 10, 9, 12))).toBe('2026-11-09');
+    expect(hojeLocal(new Date('2026-11-09T15:00:00Z'))).toBe('2026-11-09');
   });
 });

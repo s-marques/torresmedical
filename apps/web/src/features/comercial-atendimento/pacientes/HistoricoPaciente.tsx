@@ -1,6 +1,7 @@
 import type { AuditAction, Paciente } from '@torres/shared';
 import { Modal } from '@/components/shared/Modal';
 import { Button } from '@/components/ui/button';
+import { formatarDataHora } from '@/lib/formatar';
 import { camposAlterados } from './formatadores';
 import { useHistoricoPaciente } from './use-pacientes';
 
@@ -49,7 +50,7 @@ export function HistoricoPaciente({ paciente, onFechar }: Readonly<HistoricoPaci
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong>{ACOES[item.action]}</strong>
                 <time dateTime={item.occurredAt} className="text-muted-foreground">
-                  {new Date(item.occurredAt).toLocaleString('pt-BR')}
+                  {formatarDataHora(item.occurredAt)}
                 </time>
               </div>
               {campos.length > 0 && (
