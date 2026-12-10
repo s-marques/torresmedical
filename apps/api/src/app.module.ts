@@ -5,6 +5,7 @@ import { AuditModule } from './common/audit/audit.module';
 import { AuthModule } from './common/auth/auth.module';
 import { BackupModule } from './common/backup/backup.module';
 import { CancelamentosModule } from './common/cancelamentos/cancelamentos.module';
+import { ClinicaModule } from './common/clinica/clinica.module';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { RequestContextModule } from './common/context/request-context.module';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
@@ -36,6 +37,8 @@ import { RegulatorioQualidadeModule } from './modules/regulatorio-qualidade/regu
     MessagingModule,
     // Tarefas periódicas (ex.: agendador de campanhas).
     ScheduleModule.forRoot(),
+    // Rotinas diárias no fuso da clínica (`@CronClinica`, issue #366).
+    ClinicaModule,
     ExportModule,
     CryptoModule,
     RelatoriosModule,

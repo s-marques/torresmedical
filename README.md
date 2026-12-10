@@ -642,7 +642,7 @@ administração.
 - **Quem é cobrado (decisão do dev):** só títulos com **profissional sacado** (contratos de sala). Paciente
   fica fora. Canal: só WhatsApp (o e-mail não existe no sistema e fica para outra issue), usando o canal
   conectado do profissional ou da clínica, pela mesma fila das mensagens automáticas.
-- **Rodada:** `InadimplenciaAgendador`, toda hora cheia das 8h às 18h (fuso de São Paulo; desliga com
+- **Rodada:** `InadimplenciaAgendador`, toda hora cheia das 8h às 18h (fuso da clínica; desliga com
   `CAMPANHAS_AGENDADOR=off`). A restrição única `(conta_receber_id, marco)` em `cobrancas_envios` garante o
   aviso **uma única vez** por título e marco: as rodadas seguintes e um reinício da API não repetem. Falta de
   telefone (`SEM_TELEFONE`) ou de canal (`SEM_CANAL`) fica como **Falha** no histórico e não é repetida
@@ -661,7 +661,7 @@ de cada execução, alerta de falha e restauração testada. Fica desligado até
 
 ### O que faz
 
-| Quando (fuso de São Paulo)              | O quê                                                                                               |
+| Quando (fuso da clínica)                | O quê                                                                                               |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Todo dia, 2h (`BACKUP_CRON`)            | `pg_dump` do banco e cópia dos arquivos novos do storage (MinIO/S3)                                 |
 | Domingo, 4h (`BACKUP_RESTAURACAO_CRON`) | **Restauração de teste** do último backup num banco descartável, com conferência                    |

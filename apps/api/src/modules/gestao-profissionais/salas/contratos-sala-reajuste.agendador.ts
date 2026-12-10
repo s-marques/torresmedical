@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { CronClinica } from '../../../common/clinica/cron-clinica';
 import { ClsService } from 'nestjs-cls';
 import { agendadorLigado } from '../../comercial-atendimento/campanhas/campanhas.agendador';
 import { ContratosSalaReajusteAvisoService } from './contratos-sala-reajuste-aviso.service';
@@ -18,7 +18,7 @@ export class ContratosSalaReajusteAgendador {
     private readonly avisos: ContratosSalaReajusteAvisoService,
   ) {}
 
-  @Cron('0 9 * * *', { name: 'aviso-reajuste-contrato', timeZone: 'America/Sao_Paulo' })
+  @CronClinica('0 9 * * *', 'aviso-reajuste-contrato')
   async todoDia(): Promise<void> {
     if (!agendadorLigado() || this.rodando) return;
     this.rodando = true;

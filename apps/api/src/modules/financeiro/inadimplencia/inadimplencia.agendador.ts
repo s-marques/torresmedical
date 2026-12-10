@@ -1,6 +1,6 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { CronClinica } from '../../../common/clinica/cron-clinica';
 import { ClsService } from 'nestjs-cls';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { agendadorLigado } from '../../comercial-atendimento/campanhas/campanhas.agendador';
@@ -23,7 +23,7 @@ export class InadimplenciaAgendador {
     private readonly regua: ReguaCobrancaService,
   ) {}
 
-  @Cron('0 8-18 * * *', { name: 'regua-cobranca', timeZone: 'America/Sao_Paulo' })
+  @CronClinica('0 8-18 * * *', 'regua-cobranca')
   async aCadaHora(): Promise<void> {
     if (!agendadorLigado() || this.rodando) return;
     this.rodando = true;

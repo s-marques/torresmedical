@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { CronClinica } from '../clinica/cron-clinica';
 import type { BackupTipo } from '@torres/shared';
 import { BackupService } from './backup.service';
 
@@ -14,18 +14,12 @@ export class BackupAgendador {
 
   constructor(private readonly backup: BackupService) {}
 
-  @Cron(process.env.BACKUP_CRON || '0 2 * * *', {
-    name: 'backup-diario',
-    timeZone: 'America/Sao_Paulo',
-  })
+  @CronClinica(process.env.BACKUP_CRON || '0 2 * * *', 'backup-diario')
   backupDiario(): Promise<void> {
     return this.rodar('BACKUP');
   }
 
-  @Cron(process.env.BACKUP_RESTAURACAO_CRON || '0 4 * * 0', {
-    name: 'backup-restauracao-teste',
-    timeZone: 'America/Sao_Paulo',
-  })
+  @CronClinica(process.env.BACKUP_RESTAURACAO_CRON || '0 4 * * 0', 'backup-restauracao-teste')
   restauracaoSemanal(): Promise<void> {
     return this.rodar('RESTAURACAO_TESTE');
   }
