@@ -12,6 +12,7 @@ import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { hojeISO, somarDiasISO } from '@/lib/datas';
 import { formatoNumero } from '@/lib/i18n';
 import { useCanaisWhatsapp } from '../agentes-ia/use-canais-whatsapp';
 import { formatarDuracao } from './formatar-duracao';
@@ -21,10 +22,7 @@ const filtrosSchema = z.object({ de: z.string(), ate: z.string(), canalId: z.str
 type Filtros = z.infer<typeof filtrosSchema>;
 
 function dia(deslocamentoDias: number): string {
-  const data = new Date();
-  data.setDate(data.getDate() + deslocamentoDias);
-  const mes = String(data.getMonth() + 1).padStart(2, '0');
-  return `${data.getFullYear()}-${mes}-${String(data.getDate()).padStart(2, '0')}`;
+  return somarDiasISO(hojeISO(), deslocamentoDias);
 }
 
 function Indicador({ rotulo, valor }: Readonly<{ rotulo: string; valor: string }>) {

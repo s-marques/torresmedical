@@ -2,6 +2,7 @@ import { PREFERENCIAS_PADRAO, type ContratoSala, type Sala } from '@torres/share
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hojeISO, mesAtualISO } from '@/lib/datas';
 import { MOTIVO_ID, rotaMotivosCancelamento } from '@/test/motivos-cancelamento';
 import {
   apiFalsa,
@@ -688,11 +689,8 @@ describe('Gestão de Salas: Horas Utilizadas', () => {
     expect(within(modal).getByLabelText('Entrada')).toHaveValue('08:00');
     expect(within(modal).getByLabelText('Saída')).toHaveValue('09:00');
     expect(within(modal).getByRole('button', { name: 'Gerar Cobrança' })).toBeDisabled();
-    const mes = String(new Date().getMonth() + 1).padStart(2, '0');
     const consulta = chamadasPara(fetchMock, HORAS).at(-1)?.[0] ?? '';
-    expect(new URL(consulta, 'http://x').searchParams.get('mes')).toBe(
-      `${new Date().getFullYear()}-${mes}`,
-    );
+    expect(new URL(consulta, 'http://x').searchParams.get('mes')).toBe(mesAtualISO());
   });
 
   it('lista os lançamentos do mês com duração, observação e os totais', async () => {
@@ -775,10 +773,7 @@ describe('Gestão de Salas: Horas Utilizadas', () => {
 });
 
 describe('Gestão de Salas: encerrar e cancelar contrato', () => {
-  const hoje = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
+  const hoje = () => hojeISO();
   const encerrado = contrato({
     id: ID_3,
     locatarioNome: 'Carla Encerrada Teste',

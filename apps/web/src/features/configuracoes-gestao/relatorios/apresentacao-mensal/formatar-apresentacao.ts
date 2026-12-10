@@ -1,4 +1,5 @@
 import type { FormatoIndicadorApresentacao } from '@torres/shared';
+import { mesAtualISO, somarMesesISO } from '@/lib/datas';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import { formatoData, formatoNumero } from '@/lib/i18n';
 
@@ -52,6 +53,5 @@ export const mesValido = (mes: string | null | undefined): mes is string =>
 
 /** Mês anterior ao de hoje (`AAAA-MM`): a reunião mensal revisa o mês já fechado. */
 export function mesPadrao(hoje = new Date()): string {
-  const anterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-  return `${anterior.getFullYear()}-${String(anterior.getMonth() + 1).padStart(2, '0')}`;
+  return somarMesesISO(mesAtualISO(hoje), -1);
 }

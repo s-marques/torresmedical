@@ -9,6 +9,7 @@ import {
   type MatrizTurno,
   type ModoPeriodo,
 } from '@torres/shared';
+import { mesAtualISO, somarMesesISO } from '@/lib/datas';
 
 export const ROTULOS_ABA: Record<AbaPainel, string> = {
   hoje: 'Hoje',
@@ -43,9 +44,8 @@ export function mesDe(data: Date): string {
 }
 
 export function mesesDisponiveis(hoje = new Date()): string[] {
-  return Array.from({ length: QUANTIDADE_MESES }, (_, i) =>
-    mesDe(new Date(hoje.getFullYear(), hoje.getMonth() - i, 1)),
-  );
+  const atual = mesAtualISO(hoje);
+  return Array.from({ length: QUANTIDADE_MESES }, (_, i) => somarMesesISO(atual, -i));
 }
 
 export interface FiltrosAplicados {

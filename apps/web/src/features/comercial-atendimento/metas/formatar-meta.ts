@@ -1,5 +1,6 @@
 import { META_METRICA_MONETARIA, type MetaMetrica, type MetaPeriodoTipo } from '@torres/shared';
 import type { TFunction } from 'i18next';
+import { hojeISO } from '@/lib/datas';
 import { formatoData, formatoNumero } from '@/lib/i18n';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 
@@ -29,7 +30,7 @@ export function rotuloPeriodo(t: TFunction, tipo: MetaPeriodoTipo, periodo: stri
 export function opcoesDePeriodo(
   t: TFunction,
   tipo: MetaPeriodoTipo,
-  anoBase = new Date().getFullYear(),
+  anoBase = Number(hojeISO().slice(0, 4)),
 ): { valor: string; rotulo: string }[] {
   const itens = tipo === 'MES' ? 12 : 4;
   return [anoBase - 1, anoBase, anoBase + 1].flatMap((ano) =>
@@ -43,8 +44,7 @@ export function opcoesDePeriodo(
 
 /** Período corrente no formato do tipo, para preencher o formulário. */
 export function periodoAtual(tipo: MetaPeriodoTipo, hoje = new Date()): string {
-  const ano = hoje.getFullYear();
-  const mes = hoje.getMonth() + 1;
+  const [ano, mes] = hojeISO(hoje).split('-').map(Number) as [number, number];
   return tipo === 'MES'
     ? `${ano}-${String(mes).padStart(2, '0')}`
     : `${ano}-T${Math.ceil(mes / 3)}`;

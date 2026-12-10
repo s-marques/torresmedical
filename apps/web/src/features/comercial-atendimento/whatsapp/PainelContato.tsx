@@ -15,7 +15,7 @@ import { formatarDataHora } from '@/lib/formatar';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
 import { AvatarContato } from './AvatarContato';
-import { horaDaMensagem } from './formatar';
+import { dataDaMensagem, horaDaMensagem } from './formatar';
 import { useAlterarTagDaConversa } from './use-whatsapp';
 
 function Secao({ titulo, children }: Readonly<{ titulo: string; children: ReactNode }>) {
@@ -162,7 +162,7 @@ export function PainelContato({ conversa }: Readonly<{ conversa: ConversaWhatsap
         <Secao titulo="Última transferência">
           <p className="text-sm text-muted-foreground">
             {transferencia.de ? `De ${transferencia.de}` : 'Transferida'} em{' '}
-            {new Date(transferencia.em).toLocaleDateString('pt-BR')} às{' '}
+            {dataDaMensagem(new Date(transferencia.em))} às{' '}
             {horaDaMensagem(new Date(transferencia.em))}
           </p>
         </Secao>

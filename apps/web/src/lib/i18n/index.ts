@@ -8,6 +8,7 @@ import {
   VALIDACAO_PT_BR,
 } from '@torres/shared';
 import i18next, { type TFunction } from 'i18next';
+import { fusoClinica } from '../fuso-clinica';
 import { initReactI18next } from 'react-i18next';
 import EN from './locales/en.json';
 import ES from './locales/es.json';
@@ -147,12 +148,17 @@ export function idiomaAtual(): Idioma {
 
 const formatadores = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
 
-/** `Intl.DateTimeFormat` do idioma atual, guardado por idioma e opções. */
+/**
+ * `Intl.DateTimeFormat` do idioma atual, guardado por idioma e opções. Sem `timeZone` nas
+ * opções, vale o fuso da clínica (issue #367), nunca o do navegador. Dias do calendário
+ * (`AAAA-MM-DD`) passam `timeZone: 'UTC'` (veja `formatoDia` em `@/lib/formatar`).
+ */
 export function formatoData(opcoes: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const chave = `d:${idiomaAtual()}:${JSON.stringify(opcoes)}`;
+  const completas = { timeZone: fusoClinica(), ...opcoes };
+  const chave = `d:${idiomaAtual()}:${JSON.stringify(completas)}`;
   let formato = formatadores.get(chave);
   if (!formato) {
-    formato = new Intl.DateTimeFormat(idiomaAtual(), opcoes);
+    formato = new Intl.DateTimeFormat(idiomaAtual(), completas);
     formatadores.set(chave, formato);
   }
   return formato as Intl.DateTimeFormat;

@@ -8,9 +8,10 @@ import {
 } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MOTIVO_ID, rotaMotivosCancelamento } from '@/test/motivos-cancelamento';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
+import { definirFusoClinica } from '@/lib/fuso-clinica';
 import { hojeIso } from './formatar';
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -452,5 +453,21 @@ describe('Confirmações (/confirmacoes)', () => {
     const { user } = renderTela(undefined, []);
     await user.click(await screen.findByRole('tab', { name: 'Modelos e Config' }));
     expect(await screen.findByText('Nenhum modelo cadastrado.')).toBeVisible();
+  });
+
+  describe('fuso da clínica (#367)', () => {
+    afterEach(() => definirFusoClinica('America/Sao_Paulo'));
+
+    it('mostra o horário do agendamento no relógio da clínica (Brasília)', async () => {
+      renderTela();
+      const linha = (await screen.findByText('Ana Fictícia')).closest('tr')!;
+      expect(linha).toHaveTextContent('18/11/2026 20:00');
+    });
+
+    it('com a clínica em Cuiabá o mesmo instante aparece uma hora antes', async () => {
+      renderTela({ usuario: { ...USUARIO_TESTE, fusoHorario: 'America/Cuiaba' } });
+      const linha = (await screen.findByText('Ana Fictícia')).closest('tr')!;
+      expect(linha).toHaveTextContent('18/11/2026 19:00');
+    });
   });
 });

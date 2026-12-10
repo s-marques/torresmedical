@@ -106,7 +106,7 @@ function renderTela(caminho = '/agenda?modo=matriz', fetchMock = api()) {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(2026, 9, 22, 10, 30));
+  vi.setSystemTime(new Date('2026-10-22T13:30:00Z')); // 10:30 em Brasília
 });
 
 afterEach(() => {

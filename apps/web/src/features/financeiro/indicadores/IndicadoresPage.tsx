@@ -7,15 +7,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { mesAtualISO } from '@/lib/datas';
 import { CardIndicador } from './CardIndicador';
 import { useIndicadores } from './use-indicadores';
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-function mesAtual(): string {
-  const hoje = new Date();
-  return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
-}
+const mesAtual = (): string => mesAtualISO();
 
 /**
  * Indicadores Financeiros (`/financeiro/indicadores`,

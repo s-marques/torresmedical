@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatoData } from '@/lib/i18n';
+import { formatarHora } from '@/lib/formatar';
 import { StatusAgendamento } from '../atendimento-medico/StatusAgendamento';
 import { EstadoVazio } from './EstadoVazio';
 import { useFilaDia } from './use-soroterapia';
@@ -27,7 +27,7 @@ export function AbaFilaDia() {
       {data.map((agendamento) => (
         <li key={agendamento.id} className="flex items-center gap-3 rounded-lg border p-3">
           <span className="w-14 shrink-0 font-mono text-sm">
-            {formatoData({ timeStyle: 'short' }).format(new Date(agendamento.inicio))}
+            {formatarHora(agendamento.inicio)}
           </span>
           <span className="grid min-w-0 flex-1">
             <span className="truncate font-medium">{agendamento.pacienteNome}</span>

@@ -119,7 +119,7 @@ describe('datas e números no idioma do usuário (moeda sempre em R$)', () => {
     aplicarIdioma('en');
     expect(formatarData('2026-10-31')).toBe('10/31/26');
     expect(formatarMoeda(1234.5)).toBe('R$1,234.50');
-    expect(formatarDataHora('2026-10-31T14:03:00')).toMatch(/^10\/31\/26, 2:03\sPM$/);
+    expect(formatarDataHora('2026-10-31T17:03:00Z')).toMatch(/^10\/31\/26, 2:03\sPM$/);
 
     aplicarIdioma('es');
     expect(formatarData('2026-10-31')).toBe('31/10/26');

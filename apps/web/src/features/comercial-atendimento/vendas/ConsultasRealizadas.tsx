@@ -18,7 +18,7 @@ import type {
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatarData } from '@/lib/formatar';
+import { formatarData, formatarHora } from '@/lib/formatar';
 import { formatarMascara, formatarMoeda } from '@/lib/forms/mascaras';
 import { URL_CONSULTAS, useTotaisConsultas } from './use-vendas';
 
@@ -39,12 +39,6 @@ const EXPORTACAO: ExportacaoGrid = {
   nomeArquivo: 'consultas-realizadas',
   schema: exportConsultasRealizadasQuerySchema,
 };
-
-const HORA = new Intl.DateTimeFormat('pt-BR', {
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'America/Sao_Paulo',
-});
 
 /**
  * Receber e NFSe aparecem como no inventário, mas ainda sem ação: o fluxo de cada um depende da
@@ -71,7 +65,7 @@ const COLUNAS: ColunaGrid<ConsultaRealizada>[] = [
     celula: (c) => (
       <div className="grid leading-tight">
         <span className="font-medium">{formatarData(c.data)}</span>
-        <span className="text-xs text-muted-foreground">{HORA.format(new Date(c.data))}</span>
+        <span className="text-xs text-muted-foreground">{formatarHora(c.data)}</span>
       </div>
     ),
   },

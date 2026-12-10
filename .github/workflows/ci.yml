@@ -168,6 +168,13 @@ jobs:
       - name: Testes (com cobertura)
         run: pnpm --filter @torres/web exec vitest run --coverage --shard=${{ matrix.parte }}/3
 
+      # O runner usa UTC. Este passo roda com o navegador num fuso bem diferente do da clínica
+      # (Brasília), para pegar tela que formata data/hora pelo relógio do navegador (#367).
+      - name: Testes com o navegador em outro fuso (Pacific/Auckland)
+        env:
+          TZ: Pacific/Auckland
+        run: pnpm --filter @torres/web exec vitest run --shard=${{ matrix.parte }}/3
+
       - name: Publicar cobertura para o Sonar
         uses: actions/upload-artifact@v4
         with:

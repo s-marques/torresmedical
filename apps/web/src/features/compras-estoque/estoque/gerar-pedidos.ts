@@ -1,4 +1,5 @@
 import type { PedidoCompraFormulario, SugestaoCompra } from '@torres/shared';
+import { hojeISO } from '@/lib/datas';
 
 /** Um pedido a gerar: os produtos selecionados cujo fornecedor é o mesmo. */
 export interface PedidoSugerido {
@@ -14,10 +15,9 @@ export interface PedidosSugeridos {
   semFornecedor: SugestaoCompra[];
 }
 
-/** Hoje no fuso do navegador (AAAA-MM-DD), como o modal "Novo Pedido de Compra" abre. */
+/** Hoje no fuso da clínica (AAAA-MM-DD), como o modal "Novo Pedido de Compra" abre. */
 export function hojeLocal(agora = new Date()): string {
-  const local = new Date(agora.getTime() - agora.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
+  return hojeISO(agora);
 }
 
 /**

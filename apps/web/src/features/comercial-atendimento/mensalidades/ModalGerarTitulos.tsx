@@ -9,6 +9,7 @@ import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
+import { hojeISO } from '@/lib/datas';
 import { useGerarTitulosMensalidades } from './use-mensalidades';
 
 const ID_FORMULARIO = 'form-gerar-titulos';
@@ -21,14 +22,14 @@ const OPCOES_MES = MESES.map((rotulo, indice) => ({
 /** Mês e ano atuais: o modal abre com eles selecionados, como no print. */
 function valoresIniciais(hoje: Date): GerarTitulosMensalidadesFormulario {
   return {
-    mes: String(hoje.getMonth() + 1).padStart(2, '0'),
-    ano: String(hoje.getFullYear()),
+    mes: hojeISO(hoje).slice(5, 7),
+    ano: hojeISO(hoje).slice(0, 4),
   };
 }
 
 /** Ano anterior, atual e os dois próximos. */
 function opcoesAno(hoje: Date) {
-  const atual = hoje.getFullYear();
+  const atual = Number(hojeISO(hoje).slice(0, 4));
   return [atual - 1, atual, atual + 1, atual + 2].map((ano) => ({
     valor: String(ano),
     rotulo: String(ano),

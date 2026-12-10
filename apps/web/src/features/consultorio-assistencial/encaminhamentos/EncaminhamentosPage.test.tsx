@@ -7,6 +7,7 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { hojeISO } from '@/lib/datas';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -219,9 +220,7 @@ describe('Encaminhamentos (/encaminhamentos)', () => {
     const modal = await abrirNovo(user);
 
     expect(within(modal).getByLabelText('Motivo')).toBeVisible();
-    expect(within(modal).getByLabelText('Data')).toHaveValue(
-      new Date().toLocaleDateString('en-CA'),
-    );
+    expect(within(modal).getByLabelText('Data')).toHaveValue(hojeISO());
     expect(within(modal).getByRole('combobox', { name: /Paciente/ })).toBeVisible();
     expect(within(modal).getByRole('combobox', { name: /Especialidade/ })).toBeVisible();
     expect(within(modal).getByRole('combobox', { name: /Profissional de origem/ })).toBeVisible();
@@ -288,7 +287,7 @@ describe('Encaminhamentos (/encaminhamentos)', () => {
       origemProfissionalId: ORIGEM,
       destinoProfissionalId: DESTINO,
       especialidadeId: null,
-      data: new Date().toLocaleDateString('en-CA'),
+      data: hojeISO(),
       motivo: 'Avaliação cardiológica',
     });
     await waitFor(() =>
