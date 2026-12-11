@@ -1,5 +1,6 @@
 import { fakerPT_BR as faker } from '@faker-js/faker';
 import type { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import {
   diaHorarioSchema,
   empresaSchema,
@@ -7,6 +8,7 @@ import {
   type DiaHorario,
 } from '@torres/shared';
 import request from 'supertest';
+import { proximoDisparo } from '../../src/common/clinica/cron-clinica';
 import { definirFusoClinica, fusoClinica } from '../../src/common/clinica/fuso-clinica';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { createE2eApp } from '../utils/create-e2e-app';
@@ -166,6 +168,29 @@ describe('Minha Empresa (e2e)', () => {
         after: { fusoHorario: 'America/Cuiaba' },
         userId: usuario.id,
       });
+    });
+
+    it('trocar o fuso reagenda as rotinas diárias no relógio da clínica, sem reiniciar (#366)', async () => {
+      const registro = app.get(SchedulerRegistry);
+      const proximo = (nome: string) =>
+        registro.getCronJob(nome).nextDate().toJSDate().toISOString();
+      const ROTINAS = [
+        ['alertas-do-dia', '0 6 * * *'],
+        ['regua-cobranca', '0 8-18 * * *'],
+        ['classificacao-parceiro', '0 3 * * *'],
+      ] as const;
+      for (const [nome, cron] of ROTINAS) {
+        expect(proximo(nome)).toBe(proximoDisparo(cron, 'America/Sao_Paulo').toISOString());
+      }
+
+      await http()
+        .put(BASE)
+        .send({ ...DADOS, fusoHorario: 'America/Cuiaba' })
+        .expect(200);
+
+      for (const [nome, cron] of ROTINAS) {
+        expect(proximo(nome)).toBe(proximoDisparo(cron, 'America/Cuiaba').toISOString());
+      }
     });
 
     it('sem o campo no corpo, mantém o fuso já salvo', async () => {

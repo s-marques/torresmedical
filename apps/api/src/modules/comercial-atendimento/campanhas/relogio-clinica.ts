@@ -1,6 +1,6 @@
 import { toLocalWallClock } from '../../../common/export/export-values';
 
-/** O instante e a leitura dele no relógio da clínica (America/Sao_Paulo). */
+/** O instante e a leitura dele no relógio da clínica (`fusoClinica()`). */
 export interface AgoraClinica {
   instante: Date;
   /** `AAAA-MM-DD`. */

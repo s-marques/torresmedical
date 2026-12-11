@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { CronClinica } from '../../../common/clinica/cron-clinica';
 import { ClsService } from 'nestjs-cls';
 import { agendadorLigado } from '../../comercial-atendimento/campanhas/campanhas.agendador';
 import { AlertasService } from './alertas.service';
@@ -29,7 +29,7 @@ export class AlertasAgendador implements OnApplicationBootstrap {
     }
   }
 
-  @Cron('0 6 * * *', { name: 'alertas-do-dia', timeZone: 'America/Sao_Paulo' })
+  @CronClinica('0 6 * * *', 'alertas-do-dia')
   async todoDia(): Promise<void> {
     if (!agendadorLigado() || this.rodando) return;
     this.rodando = true;

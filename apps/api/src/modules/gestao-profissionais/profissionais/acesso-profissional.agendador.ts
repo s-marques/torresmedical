@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { CronClinica } from '../../../common/clinica/cron-clinica';
 import { ClsService } from 'nestjs-cls';
 import { agendadorLigado } from '../../comercial-atendimento/campanhas/campanhas.agendador';
 import { AcessoProfissionalService } from './acesso-profissional.service';
@@ -18,7 +18,7 @@ export class AcessoProfissionalAgendador {
     private readonly acesso: AcessoProfissionalService,
   ) {}
 
-  @Cron('0 2 * * *', { name: 'acesso-profissional', timeZone: 'America/Sao_Paulo' })
+  @CronClinica('0 2 * * *', 'acesso-profissional')
   async todoDia(): Promise<void> {
     if (!agendadorLigado() || this.rodando) return;
     this.rodando = true;

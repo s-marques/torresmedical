@@ -1,6 +1,6 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { CronClinica } from '../../../common/clinica/cron-clinica';
 import { ClsService } from 'nestjs-cls';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { agendadorLigado } from '../campanhas/campanhas.agendador';
@@ -19,7 +19,7 @@ export class PesquisaProfissionalAgendador {
     private readonly envios: EnvioPesquisaProfissionalService,
   ) {}
 
-  @Cron('0 9 * * *', { name: 'pesquisa-profissional', timeZone: 'America/Sao_Paulo' })
+  @CronClinica('0 9 * * *', 'pesquisa-profissional')
   async todoDia(): Promise<void> {
     if (!agendadorLigado() || this.rodando) return;
     this.rodando = true;
