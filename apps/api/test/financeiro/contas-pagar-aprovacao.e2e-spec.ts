@@ -14,7 +14,7 @@ const PERMISSOES_LANCADOR = [
   'financeiro.contas-pagar.editar',
 ] as const;
 const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
-const NOVA_CONTA = { descricao: 'Aluguel', valor: 500, dataVencimento: '2026-12-10' };
+const NOVA_CONTA = { descricao: 'Aluguel', valor: 500, dataVencimento: '2099-12-10' };
 
 /** Aprovação financeira antes da baixa (issue #164, R §16). */
 describe('Contas a Pagar: aprovação antes da baixa (e2e)', () => {

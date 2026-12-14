@@ -24,7 +24,7 @@ function conta(parcial: Partial<ContaPagar> = {}): ContaPagar {
     beneficiarioId: null,
     beneficiarioNome: null,
     valor: '150.50',
-    dataVencimento: '2026-12-10',
+    dataVencimento: '2099-12-10',
     formaPagamentoId: null,
     formaPagamentoNome: null,
     planoContaId: null,
@@ -134,7 +134,7 @@ describe('Contas a Pagar: parcela, emissão e compra (#308)', () => {
     const modal = await screen.findByRole('dialog', { name: 'Nova Conta a Pagar' });
     await user.type(within(modal).getByLabelText('Descrição'), 'Nova');
     await user.type(within(modal).getByLabelText('Valor'), '15050');
-    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2026-12-10');
+    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2099-12-10');
     await user.clear(within(modal).getByLabelText('Total Parcelas'));
     await user.type(within(modal).getByLabelText('Total Parcelas'), '3');
     await user.type(within(modal).getByLabelText('Data de emissão'), '2026-10-05');
@@ -160,7 +160,7 @@ describe('Contas a Pagar: parcela, emissão e compra (#308)', () => {
     const modal = await screen.findByRole('dialog', { name: 'Nova Conta a Pagar' });
     await user.type(within(modal).getByLabelText('Descrição'), 'Nova');
     await user.type(within(modal).getByLabelText('Valor'), '15050');
-    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2026-12-10');
+    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2099-12-10');
     await user.type(within(modal).getByLabelText('Nº da parcela'), '4');
     await user.click(within(modal).getByRole('button', { name: 'Cadastrar' }));
 

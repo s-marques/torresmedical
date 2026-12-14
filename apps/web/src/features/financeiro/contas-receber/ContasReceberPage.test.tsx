@@ -31,7 +31,7 @@ function conta(parcial: Partial<ContaReceber>): ContaReceber {
     valorRecebido: '0.00',
     saldo: '150.50',
     valor: '150.50',
-    dataVencimento: '2026-12-10',
+    dataVencimento: '2099-12-10',
     formaPagamentoId: null,
     formaPagamentoNome: null,
     planoContaId: null,
@@ -188,7 +188,7 @@ describe('Contas a Receber (/receber)', () => {
     const l1 = (await screen.findByText('Mensalidade Outubro')).closest('tr') as HTMLElement;
     // Valor e Saldo (conta sem baixa: o saldo é o valor inteiro).
     expect(within(l1).getAllByText('R$ 150,50')).toHaveLength(2);
-    expect(within(l1).getByText('10/12/2026')).toBeVisible();
+    expect(within(l1).getByText('10/12/2099')).toBeVisible();
     expect(within(l1).getByText('A vencer')).toBeVisible();
     // Cliente, Parcela e Contrato vazios; a emissão aparece formatada.
     expect(within(l1).getAllByText('-')).toHaveLength(3);
@@ -295,11 +295,11 @@ describe('Contas a Receber (/receber)', () => {
     const modal = await screen.findByRole('dialog', { name: 'Nova Conta a Receber' });
     await user.type(within(modal).getByLabelText('Descrição'), 'Nova');
     await user.type(within(modal).getByLabelText('Valor'), '20000');
-    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2026-12-20');
+    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2099-12-20');
     await user.click(within(modal).getByRole('button', { name: 'Cadastrar' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(corpo).toMatchObject({ descricao: 'Nova', valor: 200, dataVencimento: '2026-12-20' });
+    expect(corpo).toMatchObject({ descricao: 'Nova', valor: 200, dataVencimento: '2099-12-20' });
     expect(
       chamadasPara(fetchMock, API).filter(([, i]) => !i?.method || i.method === 'GET'),
     ).toHaveLength(2);

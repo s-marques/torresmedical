@@ -474,7 +474,7 @@ describe('Contas a Receber: contrato, profissional, baixa parcial e renegociaç�
     const modal = await screen.findByRole('dialog', { name: 'Nova Conta a Receber' });
     await user.type(within(modal).getByLabelText('Descrição'), 'Nova');
     await user.type(within(modal).getByLabelText('Valor'), '20000');
-    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2026-12-20');
+    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2099-12-20');
     await user.type(within(modal).getByLabelText('Competência'), '2026-11');
     await user.click(within(modal).getByRole('button', { name: 'Cadastrar' }));
 

@@ -66,7 +66,7 @@ describe('Contas a Pagar (e2e)', () => {
       data: {
         descricao,
         valor: '100.00',
-        dataVencimento: new Date('2026-12-10'),
+        dataVencimento: new Date('2099-12-10'),
         // As contas já nascem aprovadas aqui; a aprovação tem o e2e próprio (contas-pagar-aprovacao).
         aprovacao: 'APROVADA',
         ...extra,
@@ -125,7 +125,7 @@ describe('Contas a Pagar (e2e)', () => {
           beneficiarioTipo: 'FORNECEDOR',
           beneficiarioId: fornecedor.id,
           valor: 150.5,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
         })
         .expect(201);
       expect(contaPagarSchema.parse(res.body)).toMatchObject({
@@ -151,7 +151,7 @@ describe('Contas a Pagar (e2e)', () => {
           beneficiarioTipo: 'FORNECEDOR',
           beneficiarioId: INEXISTENTE,
           valor: 10,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
         })
         .expect(404);
     });
@@ -175,7 +175,7 @@ describe('Contas a Pagar (e2e)', () => {
       const conta = await criarNoBanco('Água');
       const res = await http()
         .patch(`${BASE}/${conta.id}`)
-        .send({ descricao: 'Água Paga', valor: 100, dataVencimento: '2026-12-10', status: 'PAGO' })
+        .send({ descricao: 'Água Paga', valor: 100, dataVencimento: '2099-12-10', status: 'PAGO' })
         .expect(200);
       expect(res.body).toMatchObject({ descricao: 'Água Paga', status: 'PAGO' });
       await expectAudit(prisma, {
@@ -191,7 +191,7 @@ describe('Contas a Pagar (e2e)', () => {
     it('404 para inexistente', async () => {
       await http()
         .patch(`${BASE}/${INEXISTENTE}`)
-        .send({ descricao: 'X', valor: 100, dataVencimento: '2026-12-10' })
+        .send({ descricao: 'X', valor: 100, dataVencimento: '2099-12-10' })
         .expect(404);
     });
   });
@@ -263,7 +263,7 @@ describe('Contas a Pagar (e2e)', () => {
         .send({
           descricao: 'Energia',
           valor: 300,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
           competencia: '2026-11',
           centroCustoId: centro.id,
           documentoArquivoId: ARQUIVO_ID,
@@ -293,7 +293,7 @@ describe('Contas a Pagar (e2e)', () => {
         .send({
           descricao: 'Energia',
           valor: 100,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
           competencia: '2026-10',
           centroCustoId: centro.id,
         })
@@ -311,14 +311,14 @@ describe('Contas a Pagar (e2e)', () => {
     it('400 com competência fora do formato AAAA-MM, sem auditar', async () => {
       const res = await http()
         .post(BASE)
-        .send({ descricao: 'X', valor: 10, dataVencimento: '2026-12-10', competencia: '11/2026' })
+        .send({ descricao: 'X', valor: 10, dataVencimento: '2099-12-10', competencia: '11/2026' })
         .expect(400);
       expect(res.body.details).toEqual([expect.objectContaining({ field: 'competencia' })]);
       await expectNoAudit(prisma, { entity: ENTITY });
     });
 
     it('404 com centro de custo inexistente e 422 com centro inativo', async () => {
-      const base = { descricao: 'X', valor: 10, dataVencimento: '2026-12-10' };
+      const base = { descricao: 'X', valor: 10, dataVencimento: '2099-12-10' };
       await http()
         .post(BASE)
         .send({ ...base, centroCustoId: INEXISTENTE })
@@ -353,7 +353,7 @@ describe('Contas a Pagar (e2e)', () => {
         .send({
           descricao: 'Material',
           valor: 90,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
           totalParcelas: 3,
           numeroParcela: 2,
           dataEmissao: '2026-11-01',
@@ -381,7 +381,7 @@ describe('Contas a Pagar (e2e)', () => {
     it('sem emissão grava hoje; PATCH sem emissão mantém a gravada e audita before/after', async () => {
       const criada = await http()
         .post(BASE)
-        .send({ descricao: 'Água', valor: 50, dataVencimento: '2026-12-10' })
+        .send({ descricao: 'Água', valor: 50, dataVencimento: '2099-12-10' })
         .expect(201);
       expect(criada.body.dataEmissao).toBe(new Date().toISOString().slice(0, 10));
       const conta = await criarNoBanco('Energia', {});
@@ -391,7 +391,7 @@ describe('Contas a Pagar (e2e)', () => {
       });
       const res = await http()
         .patch(`${BASE}/${conta.id}`)
-        .send({ descricao: 'Energia', valor: 100, dataVencimento: '2026-12-10', numeroParcela: 1 })
+        .send({ descricao: 'Energia', valor: 100, dataVencimento: '2099-12-10', numeroParcela: 1 })
         .expect(200);
       expect(res.body.dataEmissao).toBe('2026-05-20');
       await expectAudit(prisma, {
@@ -405,7 +405,7 @@ describe('Contas a Pagar (e2e)', () => {
     });
 
     it('404 com compra inexistente; 400 com parcela acima do total ou emissão absurda, sem auditar', async () => {
-      const base = { descricao: 'X', valor: 10, dataVencimento: '2026-12-10' };
+      const base = { descricao: 'X', valor: 10, dataVencimento: '2099-12-10' };
       await http()
         .post(BASE)
         .send({ ...base, compraId: INEXISTENTE })
@@ -430,7 +430,7 @@ describe('Contas a Pagar (e2e)', () => {
           data: {
             descricao,
             valor: '30.00',
-            dataVencimento: new Date('2026-12-10'),
+            dataVencimento: new Date('2099-12-10'),
             aprovacao: 'APROVADA',
             totalParcelas: 2,
             numeroParcela,
@@ -470,7 +470,7 @@ describe('Contas a Pagar (e2e)', () => {
       beneficiarioTipo: 'FORNECEDOR',
       beneficiarioId: fornecedorId,
       valor: 300,
-      dataVencimento: '2026-12-10',
+      dataVencimento: '2099-12-10',
     });
 
     /** Corpo de `POST /duplicidade`: só os campos que identificam o título. */
@@ -478,7 +478,7 @@ describe('Contas a Pagar (e2e)', () => {
       beneficiarioTipo: 'FORNECEDOR',
       beneficiarioId: fornecedorId,
       valor: 300,
-      dataVencimento: '2026-12-10',
+      dataVencimento: '2099-12-10',
     });
 
     it('lançar a mesma conta duas vezes dá 409 até confirmar; a confirmação é auditada', async () => {
@@ -510,7 +510,7 @@ describe('Contas a Pagar (e2e)', () => {
     it('mesmo número de documento também avisa, mesmo com valor e fornecedor diferentes', async () => {
       await http()
         .post(BASE)
-        .send({ descricao: 'A', valor: 10, dataVencimento: '2026-12-10', documento: 'NF-77' })
+        .send({ descricao: 'A', valor: 10, dataVencimento: '2099-12-10', documento: 'NF-77' })
         .expect(201);
       const res = await http()
         .post(BASE)
@@ -524,7 +524,7 @@ describe('Contas a Pagar (e2e)', () => {
       await criarNoBanco('Cancelada', {
         fornecedorId: fornecedor.id,
         valor: '300.00',
-        dataVencimento: new Date('2026-12-10'),
+        dataVencimento: new Date('2099-12-10'),
         status: 'CANCELADO',
       });
       await http().post(BASE).send(titulo(fornecedor.id)).expect(201);

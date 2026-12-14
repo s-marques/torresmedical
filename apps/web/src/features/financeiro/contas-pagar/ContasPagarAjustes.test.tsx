@@ -33,7 +33,7 @@ function conta(parcial: Partial<ContaPagar> = {}): ContaPagar {
     beneficiarioId: null,
     beneficiarioNome: null,
     valor: '150.50',
-    dataVencimento: '2026-12-10',
+    dataVencimento: '2099-12-10',
     formaPagamentoId: null,
     formaPagamentoNome: null,
     planoContaId: null,
@@ -94,7 +94,7 @@ const DUPLICADA: ContaPagarPossivelDuplicada = {
   descricao: 'Água Cuiaba anterior',
   beneficiarioNome: 'Distribuidora Alfa',
   valor: '150.5',
-  dataVencimento: '2026-12-10',
+  dataVencimento: '2099-12-10',
   documento: 'NF-1',
   status: 'PENDENTE',
   motivos: ['MESMO_TITULO', 'MESMO_DOCUMENTO'],
@@ -142,7 +142,7 @@ async function preencherConta(
 ) {
   await user.type(within(modal).getByLabelText('Descrição'), descricao);
   await user.type(within(modal).getByLabelText('Valor'), '15050');
-  await user.type(within(modal).getByLabelText('Data de Vencimento'), '2026-12-10');
+  await user.type(within(modal).getByLabelText('Data de Vencimento'), '2099-12-10');
 }
 
 async function abrirMenu(user: ReturnType<typeof userEvent.setup>, linha: string, item: string) {
@@ -363,7 +363,7 @@ describe('Contas a Pagar: alerta de duplicidade (#163)', () => {
       beneficiarioTipo: 'FORNECEDOR',
       beneficiarioId: null,
       valor: 150.5,
-      dataVencimento: '2026-12-10',
+      dataVencimento: '2099-12-10',
       documento: 'NF-1',
     });
   });
@@ -712,7 +712,7 @@ describe('Contas a Pagar: textos em inglês (#163)', () => {
 
     await user.type(within(modal).getByLabelText('Descrição'), 'Nova');
     await user.type(within(modal).getByLabelText('Valor'), '15050');
-    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2026-12-10');
+    await user.type(within(modal).getByLabelText('Data de Vencimento'), '2099-12-10');
     await user.click(within(modal).getByRole('button', { name: 'Cadastrar' }));
 
     const alerta = await screen.findByRole('dialog', { name: 'Possible duplicate payable' });

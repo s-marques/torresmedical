@@ -21,7 +21,7 @@ function conta(parcial: Partial<ContaPagar>): ContaPagar {
     beneficiarioId: null,
     beneficiarioNome: null,
     valor: '150.50',
-    dataVencimento: '2026-12-10',
+    dataVencimento: '2099-12-10',
     formaPagamentoId: null,
     formaPagamentoNome: null,
     planoContaId: null,
