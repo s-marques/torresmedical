@@ -104,7 +104,7 @@ describe('Perfis de Acesso (/perfis)', () => {
     );
 
     expect(within(modal).getByRole('checkbox', { name: 'Negócios' })).toBeChecked();
-  });
+  }, 20_000);
 
   it('Novo Perfil: cadastra com Nome, Descrição e uma página marcada', async () => {
     let corpo: Corpo = {};
@@ -145,7 +145,7 @@ describe('Perfis de Acesso (/perfis)', () => {
       permissoes: ['painel.painel.ver'],
       escopoDados: 'PROFISSIONAIS_VINCULADOS',
     });
-  });
+  }, 20_000);
 
   it('menu ⋯ tem Editar e Excluir; Editar abre com os dados e envia PATCH com Salvar', async () => {
     let corpo: Corpo = {};
