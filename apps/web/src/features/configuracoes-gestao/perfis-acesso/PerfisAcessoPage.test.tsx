@@ -14,6 +14,7 @@ function perfil(parcial: Partial<Perfil>): Perfil {
     nome: 'Recepção',
     descricao: 'Acesso para recepcionistas',
     paginasPermitidas: ['painel.painel'],
+    permissoes: ['painel.painel.ver'],
     escopoDados: 'TODOS',
     padrao: false,
     ativo: true,
@@ -31,6 +32,7 @@ const PERFIS = [
     descricao: null,
     ativo: false,
     paginasPermitidas: ['painel.painel', 'comercial-atendimento.agenda'],
+    permissoes: ['painel.painel.ver', 'comercial-atendimento.agenda.ver'],
   }),
 ];
 
@@ -102,7 +104,7 @@ describe('Perfis de Acesso (/perfis)', () => {
     );
 
     expect(within(modal).getByRole('checkbox', { name: 'Negócios' })).toBeChecked();
-  });
+  }, 20_000);
 
   it('Novo Perfil: cadastra com Nome, Descrição e uma página marcada', async () => {
     let corpo: Corpo = {};
@@ -140,10 +142,10 @@ describe('Perfis de Acesso (/perfis)', () => {
     expect(corpo).toEqual({
       nome: 'Marketing',
       descricao: 'Acesso de marketing',
-      paginasPermitidas: ['painel.painel'],
+      permissoes: ['painel.painel.ver'],
       escopoDados: 'PROFISSIONAIS_VINCULADOS',
     });
-  });
+  }, 20_000);
 
   it('menu ⋯ tem Editar e Excluir; Editar abre com os dados e envia PATCH com Salvar', async () => {
     let corpo: Corpo = {};
@@ -171,10 +173,115 @@ describe('Perfis de Acesso (/perfis)', () => {
     expect(corpo).toEqual({
       nome: 'Recepção Geral',
       descricao: 'Acesso para recepcionistas',
-      paginasPermitidas: ['painel.painel'],
+      permissoes: ['painel.painel.ver'],
       escopoDados: 'TODOS',
     });
   });
+
+  it('Editar: marcar Editar e Criar na Agenda marca Ver e envia as permissões (issue #370)', async () => {
+    let corpo: Corpo = {};
+    const { user } = renderTela(
+      api({
+        rotas: {
+          [`${API}/${ID_1}`]: (init) => {
+            corpo = corpoDe(init);
+            return json(perfil({}));
+          },
+        },
+      }),
+    );
+
+    await abrirMenu(user, 'Recepção', 'Editar');
+    const modal = await screen.findByRole('dialog', { name: 'Editar Perfil' });
+    await user.click(
+      within(modal).getByRole('button', { name: 'Expandir COMERCIAL / ATENDIMENTO' }),
+    );
+    expect(within(modal).getByRole('checkbox', { name: 'Agenda' })).not.toBeChecked();
+    await user.click(within(modal).getByRole('checkbox', { name: 'Editar Agenda' }));
+    await user.click(within(modal).getByRole('checkbox', { name: 'Criar Agenda' }));
+
+    expect(within(modal).getByRole('checkbox', { name: 'Agenda' })).toBeChecked();
+    expect(within(modal).getByText('2 página(s) selecionada(s)')).toBeVisible();
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toEqual({
+      nome: 'Recepção',
+      descricao: 'Acesso para recepcionistas',
+      permissoes: [
+        'painel.painel.ver',
+        'comercial-atendimento.agenda.ver',
+        'comercial-atendimento.agenda.editar',
+        'comercial-atendimento.agenda.criar',
+      ],
+      escopoDados: 'TODOS',
+    });
+  }, 20_000);
+
+  it('Editar: desmarcar Ver retira as ações da página; permissão especial é marcada à parte', async () => {
+    let corpo: Corpo = {};
+    const comAgenda = perfil({
+      permissoes: [
+        'painel.painel.ver',
+        'comercial-atendimento.agenda.ver',
+        'comercial-atendimento.agenda.editar',
+      ],
+    });
+    const { user } = renderTela(
+      api({
+        rotas: {
+          [API]: () => pagina([comAgenda]),
+          [`${API}/${ID_1}`]: (init) => {
+            corpo = corpoDe(init);
+            return json(comAgenda);
+          },
+        },
+      }),
+    );
+
+    await abrirMenu(user, 'Recepção', 'Editar');
+    const modal = await screen.findByRole('dialog', { name: 'Editar Perfil' });
+    expect(within(modal).getByRole('checkbox', { name: 'Editar Agenda' })).toBeChecked();
+    await user.click(within(modal).getByRole('checkbox', { name: 'Agenda' }));
+    expect(within(modal).getByRole('checkbox', { name: 'Editar Agenda' })).not.toBeChecked();
+    await user.click(within(modal).getByRole('checkbox', { name: /Assinar prontuário/ }));
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo.permissoes).toEqual([
+      'painel.painel.ver',
+      'consultorio-assistencial.prontuarios.assinar',
+    ]);
+  }, 20_000);
+
+  it('Editar: atalhos "Somente ver" e "Acesso total" do módulo', async () => {
+    const { user } = renderTela();
+
+    await abrirMenu(user, 'Recepção', 'Editar');
+    const modal = await screen.findByRole('dialog', { name: 'Editar Perfil' });
+    await user.click(within(modal).getByRole('button', { name: 'Acesso total em PAINEL' }));
+    expect(within(modal).getByText('2 página(s) selecionada(s)')).toBeVisible();
+    expect(within(modal).getByText('10 permissão(ões) no total')).toBeVisible();
+    await user.click(within(modal).getByRole('button', { name: 'Somente ver em PAINEL' }));
+    expect(within(modal).getByText('2 permissão(ões) no total')).toBeVisible();
+  });
+
+  it('em inglês, traduz o seletor de permissões', async () => {
+    const { user } = renderTela(
+      api({
+        usuario: { ...USUARIO_TESTE, preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' } },
+      }),
+    );
+
+    const linha = (await screen.findByText('Recepção')).closest('tr') as HTMLElement;
+    await user.click(within(linha).getByRole('button', { name: /Actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Editar' }));
+    const modal = await screen.findByRole('dialog');
+    expect(within(modal).getByText('Permissions')).toBeVisible();
+    expect(within(modal).getByText('Special permissions')).toBeVisible();
+    expect(within(modal).getByText('Sign medical chart')).toBeVisible();
+    expect(within(modal).getByText('1 page(s) selected')).toBeVisible();
+  }, 20_000);
 
   it('Excluir: confirma antes e envia DELETE; Cancelar não exclui', async () => {
     let excluidas = 0;

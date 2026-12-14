@@ -2041,7 +2041,70 @@
   "perfisAcesso": {
     "padrao": "Padrão",
     "duplicar": "Duplicar",
-    "duplicado": "Perfil duplicado."
+    "duplicado": "Perfil duplicado.",
+    "permissoes": {
+      "titulo": "Permissões",
+      "selecionarTodas": "Selecionar Todas",
+      "limpar": "Limpar",
+      "paginasSelecionadas": "{{n}} página(s) selecionada(s)",
+      "total": "{{n}} permissão(ões) no total",
+      "ajuda": "Ver libera a página. Criar, Editar, Excluir e Exportar liberam os botões e as ações dela; marcar uma ação marca Ver junto.",
+      "somenteVer": "Somente ver",
+      "acessoTotal": "Acesso total",
+      "moduloSomenteVer": "Somente ver em {{modulo}}",
+      "moduloAcessoTotal": "Acesso total em {{modulo}}",
+      "acaoDaPagina": "{{acao}} {{pagina}}",
+      "acoes": {
+        "criar": "Criar",
+        "editar": "Editar",
+        "excluir": "Excluir",
+        "exportar": "Exportar"
+      },
+      "especiais": "Permissões especiais",
+      "especiaisAjuda": "Ações sensíveis que não pertencem a uma página específica."
+    },
+    "extras": {
+      "validarDocumento": {
+        "nome": "Validar documentos de profissionais",
+        "descricao": "Aprovar ou recusar o documento enviado pelo profissional."
+      },
+      "verAcessosProntuario": {
+        "nome": "Ver acessos ao prontuário",
+        "descricao": "Consultar o registro de quem leu cada prontuário."
+      },
+      "assinarProntuario": {
+        "nome": "Assinar prontuário",
+        "descricao": "Assinar o atendimento e registrar adendo (só o profissional)."
+      },
+      "exportarDadosPessoais": {
+        "nome": "Exportar dados pessoais",
+        "descricao": "Exportar em Excel ou PDF dados pessoais ou clínicos, além de Exportar da página."
+      },
+      "gerirModelosProntuario": {
+        "nome": "Gerir modelos de prontuário",
+        "descricao": "Criar, alterar e excluir os modelos padrão da clínica."
+      },
+      "verBackups": {
+        "nome": "Ver backups",
+        "descricao": "Consultar o histórico de backups e restaurações de teste."
+      },
+      "executarBackups": {
+        "nome": "Executar backups",
+        "descricao": "Disparar backup ou restauração de teste manualmente."
+      },
+      "verExportacaoLote": {
+        "nome": "Ver exportações em lote",
+        "descricao": "Ver as exportações em lote e baixar os arquivos gerados."
+      },
+      "executarExportacaoLote": {
+        "nome": "Pedir exportação em lote",
+        "descricao": "Solicitar a exportação em lote de uma entidade, com os arquivos."
+      },
+      "aprovarContaPagar": {
+        "nome": "Aprovar contas a pagar",
+        "descricao": "Aprovar ou recusar a conta antes da baixa."
+      }
+    }
   },
   "auditoria": {
     "titulo": "Auditoria",
