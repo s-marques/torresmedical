@@ -2153,7 +2153,70 @@
   "perfisAcesso": {
     "padrao": "Default",
     "duplicar": "Duplicate",
-    "duplicado": "Profile duplicated."
+    "duplicado": "Profile duplicated.",
+    "permissoes": {
+      "titulo": "Permissions",
+      "selecionarTodas": "Select All",
+      "limpar": "Clear",
+      "paginasSelecionadas": "{{n}} page(s) selected",
+      "total": "{{n}} permission(s) in total",
+      "ajuda": "View opens the page. Create, Edit, Delete and Export enable its buttons and actions; checking an action also checks View.",
+      "somenteVer": "View only",
+      "acessoTotal": "Full access",
+      "moduloSomenteVer": "View only in {{modulo}}",
+      "moduloAcessoTotal": "Full access in {{modulo}}",
+      "acaoDaPagina": "{{acao}} {{pagina}}",
+      "acoes": {
+        "criar": "Create",
+        "editar": "Edit",
+        "excluir": "Delete",
+        "exportar": "Export"
+      },
+      "especiais": "Special permissions",
+      "especiaisAjuda": "Sensitive actions that do not belong to a specific page."
+    },
+    "extras": {
+      "validarDocumento": {
+        "nome": "Validate professional documents",
+        "descricao": "Approve or reject the document sent by the professional."
+      },
+      "verAcessosProntuario": {
+        "nome": "View chart access log",
+        "descricao": "See the record of who read each chart."
+      },
+      "assinarProntuario": {
+        "nome": "Sign medical chart",
+        "descricao": "Sign the appointment and add an addendum (professionals only)."
+      },
+      "exportarDadosPessoais": {
+        "nome": "Export personal data",
+        "descricao": "Export personal or clinical data to Excel or PDF, in addition to the page Export."
+      },
+      "gerirModelosProntuario": {
+        "nome": "Manage chart templates",
+        "descricao": "Create, change and delete the clinic standard templates."
+      },
+      "verBackups": {
+        "nome": "View backups",
+        "descricao": "See the history of backups and test restores."
+      },
+      "executarBackups": {
+        "nome": "Run backups",
+        "descricao": "Trigger a backup or a test restore manually."
+      },
+      "verExportacaoLote": {
+        "nome": "View bulk exports",
+        "descricao": "See bulk exports and download the generated files."
+      },
+      "executarExportacaoLote": {
+        "nome": "Request bulk export",
+        "descricao": "Request the bulk export of an entity, with its files."
+      },
+      "aprovarContaPagar": {
+        "nome": "Approve accounts payable",
+        "descricao": "Approve or reject the bill before it is paid."
+      }
+    }
   },
   "auditoria": {
     "titulo": "Audit",

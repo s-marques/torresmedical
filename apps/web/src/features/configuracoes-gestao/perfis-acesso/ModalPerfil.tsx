@@ -11,7 +11,7 @@ import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
-import { SeletorPaginas } from './SeletorPaginas';
+import { SeletorPermissoes } from './SeletorPermissoes';
 import { useCriarPerfil, useEditarPerfil } from './use-perfis-acesso';
 
 const ID_FORMULARIO = 'form-perfil';
@@ -26,7 +26,7 @@ function valoresIniciais(perfil?: Perfil): PerfilFormulario {
   return {
     nome: perfil?.nome ?? '',
     descricao: perfil?.descricao ?? '',
-    paginasPermitidas: perfil?.paginasPermitidas ?? [],
+    permissoes: perfil?.permissoes ?? [],
     escopoDados: perfil?.escopoDados ?? 'TODOS',
   };
 }
@@ -85,7 +85,7 @@ export function ModalPerfil({ perfil, onFechar }: Readonly<ModalPerfilProps>) {
           descricao={DESCRICAO_ESCOPO}
           className="sm:col-span-2"
         />
-        <SeletorPaginas className="sm:col-span-2" />
+        <SeletorPermissoes className="sm:col-span-2" />
       </FormLayout>
     </Modal>
   );

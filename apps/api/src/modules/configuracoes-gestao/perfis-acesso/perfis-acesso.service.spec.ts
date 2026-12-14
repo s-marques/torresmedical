@@ -38,6 +38,7 @@ describe('PerfisAcessoService', () => {
     const perfil = await new PerfisAcessoService(txHost, exportServiceFalso()).findById(PERFIL.id);
 
     expect(perfil.paginasPermitidas).toEqual(['painel.painel', 'comercial-atendimento.agenda']);
+    expect(perfil.permissoes).toEqual(['comercial-atendimento.agenda.ver', 'painel.painel.ver']);
   });
 
   it('404 quando não existe', async () => {
@@ -68,13 +69,17 @@ describe('PerfisAcessoService', () => {
     expect(page.data[0]).toMatchObject({ nome: 'Recepção' });
   });
 
-  it('create grava uma permissão .ver por página marcada', async () => {
+  it('create grava as permissões enviadas, com ações por página e extras (issue #370)', async () => {
     const { txHost, delegate } = txHostFalso('perfil', [PERFIL]);
 
     await new PerfisAcessoService(txHost, exportServiceFalso()).create({
       nome: 'Recepção',
       descricao: 'Acesso para recepcionistas',
-      paginasPermitidas: ['painel.painel', 'comercial-atendimento.agenda'],
+      permissoes: [
+        'painel.painel.ver',
+        'comercial-atendimento.agenda.ver',
+        'comercial-atendimento.agenda.editar',
+      ],
       escopoDados: 'PROFISSIONAIS_VINCULADOS',
     });
 
@@ -87,6 +92,7 @@ describe('PerfisAcessoService', () => {
           create: [
             { permissao: 'painel.painel.ver' },
             { permissao: 'comercial-atendimento.agenda.ver' },
+            { permissao: 'comercial-atendimento.agenda.editar' },
           ],
         },
       },
@@ -94,14 +100,14 @@ describe('PerfisAcessoService', () => {
     });
   });
 
-  it('update substitui todas as páginas e 404 se não existe', async () => {
+  it('update substitui todas as permissões e 404 se não existe', async () => {
     const { txHost, delegate } = txHostFalso('perfil', [PERFIL]);
     const service = new PerfisAcessoService(txHost, exportServiceFalso());
 
     await service.update(PERFIL.id, {
       nome: 'Recepção',
       descricao: null,
-      paginasPermitidas: ['painel.painel'],
+      permissoes: ['painel.painel.ver'],
       escopoDados: 'TODOS',
     });
 
@@ -121,7 +127,7 @@ describe('PerfisAcessoService', () => {
       new PerfisAcessoService(vazio.txHost, exportServiceFalso()).update(PERFIL.id, {
         nome: 'Recepção',
         descricao: null,
-        paginasPermitidas: ['painel.painel'],
+        permissoes: ['painel.painel.ver'],
         escopoDados: 'TODOS',
       }),
     ).rejects.toMatchObject({ message: 'Perfil não encontrado' });
@@ -172,21 +178,29 @@ describe('PerfisAcessoService', () => {
       expect(delegate.update).not.toHaveBeenCalled();
     });
 
-    it('update mantém as ações das páginas que continuam e os extras; some as de páginas retiradas', async () => {
+    it('update grava o conjunto exato: concede ações novas e retira as que não vieram', async () => {
       const { txHost, delegate } = txHostFalso('perfil', [PADRAO]);
 
       await new PerfisAcessoService(txHost, exportServiceFalso()).update(ID, {
         nome: 'Recepção',
         descricao: null,
-        paginasPermitidas: ['comercial-atendimento.agenda', 'painel.painel'],
+        permissoes: [
+          'comercial-atendimento.agenda.ver',
+          'comercial-atendimento.agenda.editar',
+          'painel.painel.ver',
+          'consultorio-assistencial.prontuarios.ver',
+          'consultorio-assistencial.prontuarios.assinar',
+        ],
         escopoDados: 'TODOS',
       });
 
       const { permissoes } = delegate.update.mock.calls[0][0].data;
+      expect(permissoes.deleteMany).toEqual({});
       expect(permissoes.create.map((p: { permissao: string }) => p.permissao).sort()).toEqual([
-        'comercial-atendimento.agenda.criar',
+        'comercial-atendimento.agenda.editar',
         'comercial-atendimento.agenda.ver',
-        'gestao-profissionais.profissionais-documentos.validar',
+        'consultorio-assistencial.prontuarios.assinar',
+        'consultorio-assistencial.prontuarios.ver',
         'painel.painel.ver',
       ]);
     });
@@ -198,12 +212,12 @@ describe('PerfisAcessoService', () => {
       const base: UpdatePerfilInput = {
         nome: 'Administrador',
         descricao: 'Novo texto',
-        paginasPermitidas: ['painel.painel', 'comercial-atendimento.agenda'],
+        permissoes: PADRAO.permissoes.map((p) => p.permissao) as UpdatePerfilInput['permissoes'],
         escopoDados: 'TODOS',
       };
 
       await expect(
-        service.update(ID, { ...base, paginasPermitidas: ['painel.painel'] }),
+        service.update(ID, { ...base, permissoes: ['painel.painel.ver'] }),
       ).rejects.toMatchObject({ code: 'PERFIL_ADMINISTRADOR_PROTEGIDO' });
       await expect(service.update(ID, { ...base, nome: 'Outro' })).rejects.toMatchObject({
         code: 'PERFIL_ADMINISTRADOR_PROTEGIDO',

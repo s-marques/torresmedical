@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ACAO_VER, TELAS, type TelaId } from '../../menu/menu';
+import { PERMISSOES_EXTRAS, isPermissao, type Permissao } from '../../auth/permissoes';
 import { ativoStatusSchema, exportQuerySchema, listQuerySchema } from '../common/list-query';
 import { textoObrigatorio } from '../common/obrigatorio';
 import { paginatedResponseSchema } from '../common/pagination';
@@ -9,10 +10,20 @@ export const PERFIL_DESCRICAO_MAX = 255;
 
 const TELAS_IDS: ReadonlySet<string> = new Set(TELAS.map((tela) => tela.id));
 
-/** Permissão de acesso (`.ver`) de uma tela do menu, dada pelo id da tela. */
-const paginaPermitida = z
-  .string({ error: 'Página inválida' })
-  .refine((valor): valor is TelaId => TELAS_IDS.has(valor), { error: 'Página inválida' });
+/** Permissão do catálogo (`<tela>.<ação>` ou extra); valor fora do catálogo é rejeitado. */
+const permissaoDoPerfil = z
+  .string({ error: 'Permissão inválida' })
+  .refine((valor): valor is Permissao => isPermissao(valor), { error: 'Permissão inválida' });
+
+const EXTRAS: ReadonlySet<string> = new Set(PERMISSOES_EXTRAS);
+const SUFIXO_VER = `.${ACAO_VER}`;
+
+/** Id da tela de uma permissão `<tela>.<ação>`; `undefined` para as extras. */
+export function telaDaPermissao(permissao: string): TelaId | undefined {
+  if (EXTRAS.has(permissao)) return undefined;
+  const tela = permissao.slice(0, permissao.lastIndexOf('.'));
+  return TELAS_IDS.has(tela) ? (tela as TelaId) : undefined;
+}
 
 /** Descrição livre; vazia vira `null`. */
 const descricao = z
@@ -41,16 +52,32 @@ export const escopoDadosSchema = z.enum(ESCOPOS_DADOS, { error: 'Escopo de dados
 
 /**
  * `POST` e `PATCH /api/configuracoes-gestao/perfis`. O modal Editar envia o formulário
- * inteiro (print do inventário), por isso create e update usam o mesmo schema. "Páginas
- * Permitidas" vira uma permissão `<tela>.ver` por página marcada.
+ * inteiro (print do inventário), por isso create e update usam o mesmo schema. `permissoes` é o
+ * conjunto exato do perfil: `<tela>.ver` libera a página; criar, editar, excluir e exportar
+ * liberam os botões e endpoints; as extras (assinar prontuário etc.) ficam à parte (issue #370).
+ * Toda ação de uma tela exige o `ver` da mesma tela.
  */
 export const perfilInputSchema = z.strictObject({
   nome: textoObrigatorio('Nome', { max: PERFIL_NOME_MAX }),
   descricao,
-  paginasPermitidas: z
-    .array(paginaPermitida)
-    .min(1, { error: 'Selecione ao menos uma página.' })
-    .transform((valor) => [...new Set(valor)]),
+  permissoes: z
+    .array(permissaoDoPerfil)
+    .transform((valor) => [...new Set(valor)])
+    .superRefine((valor, ctx) => {
+      const comVer = new Set<string>(valor.filter((p) => p.endsWith(SUFIXO_VER)));
+      if (!valor.some((p) => telaDaPermissao(p) && p.endsWith(SUFIXO_VER))) {
+        ctx.addIssue({ code: 'custom', message: 'Selecione ao menos uma página.' });
+      }
+      for (const permissao of valor) {
+        const tela = telaDaPermissao(permissao);
+        if (tela && !comVer.has(permissaoDaPagina(tela))) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `A permissão ${permissao} exige a página ${tela} liberada (ver).`,
+          });
+        }
+      }
+    }),
   escopoDados: escopoDadosSchema.default('TODOS'),
 });
 
@@ -88,6 +115,8 @@ export const perfilSchema = z.object({
   descricao: z.string().nullable(),
   /** Ids de tela (`TelaId`) com permissão `.ver` concedida a este perfil. */
   paginasPermitidas: z.array(z.string()),
+  /** Todas as permissões do perfil: ações por tela e extras (issue #370). */
+  permissoes: z.array(z.string()),
   escopoDados: escopoDadosSchema,
   /** Perfil padrão do sistema (issue #154): pode ser duplicado, mas não excluído. */
   padrao: z.boolean(),

@@ -110,13 +110,20 @@ describe('Perfis de Acesso (e2e)', () => {
   });
 
   describe('POST', () => {
-    it('201 grava uma permissão .ver por página e audita CREATE', async () => {
+    it('201 grava páginas, ações por página e extras, e audita CREATE (issue #370)', async () => {
       const res = await http()
         .post(BASE)
         .send({
           nome: '  Recepção  ',
           descricao: 'Acesso para recepcionistas',
-          paginasPermitidas: ['painel.painel', 'comercial-atendimento.agenda'],
+          permissoes: [
+            'painel.painel.ver',
+            'comercial-atendimento.agenda.ver',
+            'comercial-atendimento.agenda.criar',
+            'comercial-atendimento.agenda.editar',
+            'consultorio-assistencial.prontuarios.ver',
+            'consultorio-assistencial.prontuarios.assinar',
+          ],
         })
         .expect(201);
 
@@ -126,15 +133,24 @@ describe('Perfis de Acesso (e2e)', () => {
         ativo: true,
       });
       expect(res.body.paginasPermitidas.sort()).toEqual(
-        ['comercial-atendimento.agenda', 'painel.painel'].sort(),
+        [
+          'comercial-atendimento.agenda',
+          'consultorio-assistencial.prontuarios',
+          'painel.painel',
+        ].sort(),
       );
       const permissoes = await prisma.perfilPermissao.findMany({
         where: { perfilId: res.body.id },
       });
       expect(permissoes.map((p) => p.permissao).sort()).toEqual([
+        'comercial-atendimento.agenda.criar',
+        'comercial-atendimento.agenda.editar',
         'comercial-atendimento.agenda.ver',
+        'consultorio-assistencial.prontuarios.assinar',
+        'consultorio-assistencial.prontuarios.ver',
         'painel.painel.ver',
       ]);
+      expect(res.body.permissoes).toHaveLength(6);
       await expectAudit(prisma, {
         action: 'CREATE',
         entity: 'Perfil',
@@ -148,7 +164,7 @@ describe('Perfis de Acesso (e2e)', () => {
     it('escopo de dados: padrão TODOS; restrito aos vinculados é gravado e auditado (issue #153)', async () => {
       const padrao = await http()
         .post(BASE)
-        .send({ nome: 'Recepção', paginasPermitidas: ['painel.painel'] })
+        .send({ nome: 'Recepção', permissoes: ['painel.painel.ver'] })
         .expect(201);
       expect(perfilSchema.parse(padrao.body).escopoDados).toBe('TODOS');
 
@@ -156,7 +172,7 @@ describe('Perfis de Acesso (e2e)', () => {
         .post(BASE)
         .send({
           nome: 'Médico',
-          paginasPermitidas: ['comercial-atendimento.agenda'],
+          permissoes: ['comercial-atendimento.agenda.ver'],
           escopoDados: 'PROFISSIONAIS_VINCULADOS',
         })
         .expect(201);
@@ -171,7 +187,7 @@ describe('Perfis de Acesso (e2e)', () => {
 
       await http()
         .patch(`${BASE}/${res.body.id}`)
-        .send({ nome: 'Médico', paginasPermitidas: ['comercial-atendimento.agenda'] })
+        .send({ nome: 'Médico', permissoes: ['comercial-atendimento.agenda.ver'] })
         .expect(200);
       await expectAudit(prisma, {
         action: 'UPDATE',
@@ -184,20 +200,20 @@ describe('Perfis de Acesso (e2e)', () => {
 
       await http()
         .post(BASE)
-        .send({ nome: 'X', paginasPermitidas: ['painel.painel'], escopoDados: 'OUTRO' })
+        .send({ nome: 'X', permissoes: ['painel.painel.ver'], escopoDados: 'OUTRO' })
         .expect(400);
     });
 
-    it('400 "Nome é obrigatório." e página inválida, sem auditar', async () => {
+    it('400 "Nome é obrigatório." e permissão inválida, sem auditar', async () => {
       const res = await http()
         .post(BASE)
-        .send({ nome: '', paginasPermitidas: ['pagina-que-nao-existe'], extra: 1 })
+        .send({ nome: '', permissoes: ['pagina.que.nao-existe'], extra: 1 })
         .expect(400);
 
       expect(res.body.details).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ field: 'nome', message: 'Nome é obrigatório.' }),
-          expect.objectContaining({ field: 'paginasPermitidas.0', message: 'Página inválida' }),
+          expect.objectContaining({ field: 'permissoes.0', message: 'Permissão inválida' }),
           expect.objectContaining({ field: 'extra', message: 'Campo não permitido' }),
         ]),
       );
@@ -205,19 +221,37 @@ describe('Perfis de Acesso (e2e)', () => {
     });
 
     it('400 sem nenhuma página selecionada', async () => {
+      const res = await http().post(BASE).send({ nome: 'Recepção', permissoes: [] }).expect(400);
+
+      expect(res.body.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            field: 'permissoes',
+            message: 'Selecione ao menos uma página.',
+          }),
+        ]),
+      );
+    });
+
+    it('400 quando uma ação vem sem o ver da página, sem auditar', async () => {
       const res = await http()
         .post(BASE)
-        .send({ nome: 'Recepção', paginasPermitidas: [] })
+        .send({
+          nome: 'Recepção',
+          permissoes: ['painel.painel.ver', 'comercial-atendimento.agenda.editar'],
+        })
         .expect(400);
 
       expect(res.body.details).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            field: 'paginasPermitidas',
-            message: 'Selecione ao menos uma página.',
+            field: 'permissoes',
+            message:
+              'A permissão comercial-atendimento.agenda.editar exige a página comercial-atendimento.agenda liberada (ver).',
           }),
         ]),
       );
+      await expectNoAudit(prisma, { entity: 'Perfil' });
     });
 
     it('403 sem permissão de criar', async () => {
@@ -226,7 +260,7 @@ describe('Perfis de Acesso (e2e)', () => {
       });
       await comUsuario(app, leitor)
         .post(BASE)
-        .send({ nome: 'X', paginasPermitidas: ['painel.painel'] })
+        .send({ nome: 'X', permissoes: ['painel.painel.ver'] })
         .expect(403);
     });
   });
@@ -240,7 +274,7 @@ describe('Perfis de Acesso (e2e)', () => {
         .send({
           nome: 'Recepção Geral',
           descricao: null,
-          paginasPermitidas: ['comercial-atendimento.agenda'],
+          permissoes: ['comercial-atendimento.agenda.ver', 'comercial-atendimento.agenda.editar'],
         })
         .expect(200);
 
@@ -251,7 +285,10 @@ describe('Perfis de Acesso (e2e)', () => {
       const permissoes = await prisma.perfilPermissao.findMany({
         where: { perfilId: perfil.id },
       });
-      expect(permissoes.map((p) => p.permissao)).toEqual(['comercial-atendimento.agenda.ver']);
+      expect(permissoes.map((p) => p.permissao).sort()).toEqual([
+        'comercial-atendimento.agenda.editar',
+        'comercial-atendimento.agenda.ver',
+      ]);
       await expectAudit(prisma, {
         action: 'UPDATE',
         entity: 'Perfil',
@@ -266,11 +303,11 @@ describe('Perfis de Acesso (e2e)', () => {
       const perfil = await criarNoBanco('Recepção');
       await http()
         .patch(`${BASE}/${perfil.id}`)
-        .send({ nome: 'Recepção', paginasPermitidas: [] })
+        .send({ nome: 'Recepção', permissoes: [] })
         .expect(400);
       await http()
         .patch(`${BASE}/${INEXISTENTE}`)
-        .send({ nome: 'X', paginasPermitidas: ['painel.painel'] })
+        .send({ nome: 'X', permissoes: ['painel.painel.ver'] })
         .expect(404);
       await expectNoAudit(prisma, { entity: 'Perfil' });
     });
@@ -282,7 +319,7 @@ describe('Perfis de Acesso (e2e)', () => {
       'gestao-profissionais.profissionais-documentos.validar',
     ];
 
-    it('PATCH mantém as ações das páginas que continuam e os extras', async () => {
+    it('PATCH grava o conjunto exato: o que não vem é retirado (issue #370)', async () => {
       const perfil = await criarNoBanco('Recepção', {
         padrao: true,
         paginas: ['painel.painel', 'comercial-atendimento.agenda', 'financeiro.caixas'],
@@ -294,27 +331,32 @@ describe('Perfis de Acesso (e2e)', () => {
         .send({
           nome: 'Recepção',
           descricao: null,
-          paginasPermitidas: ['painel.painel', 'comercial-atendimento.agenda'],
+          permissoes: [
+            'painel.painel.ver',
+            'comercial-atendimento.agenda.ver',
+            'comercial-atendimento.agenda.editar',
+            'gestao-profissionais.profissionais-documentos.validar',
+          ],
         })
         .expect(200);
 
       const permissoes = await prisma.perfilPermissao.findMany({ where: { perfilId: perfil.id } });
       expect(permissoes.map((p) => p.permissao).sort()).toEqual([
-        'comercial-atendimento.agenda.criar',
+        'comercial-atendimento.agenda.editar',
         'comercial-atendimento.agenda.ver',
         'gestao-profissionais.profissionais-documentos.validar',
         'painel.painel.ver',
       ]);
     });
 
-    it('PATCH 422 no Administrador ao mudar páginas, sem auditar', async () => {
+    it('PATCH 422 no Administrador ao mudar permissões, sem auditar', async () => {
       const admin = await criarNoBanco('Administrador', { padrao: true });
 
       const res = await http()
         .patch(`${BASE}/${admin.id}`)
         .send({
           nome: 'Administrador',
-          paginasPermitidas: ['painel.painel', 'painel.busca-inteligente'],
+          permissoes: ['painel.painel.ver', 'painel.busca-inteligente.ver'],
         })
         .expect(422);
 

@@ -2,8 +2,8 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   ACAO_VER,
+  isPermissao,
   PERFIL_ADMINISTRADOR,
-  permissaoDaPagina,
   PERFIL_NOME_MAX,
   TELAS,
   TOTAL_PAGINAS_SISTEMA,
@@ -51,8 +51,8 @@ export const PERFIL_EXPORT_DEFINITIONS: readonly ExportColumn<PerfilDto, PerfilE
 ];
 
 /**
- * Perfis de Acesso (`/perfis`): o conjunto de páginas (permissão `.ver`) que um perfil libera
- * para os seus usuários. Cada página marcada vira uma linha em `PerfilPermissao`.
+ * Perfis de Acesso (`/perfis`): o conjunto de permissões (páginas, ações por página e extras)
+ * que um perfil libera para os seus usuários. Cada permissão vira uma linha em `PerfilPermissao`.
  */
 @Injectable()
 export class PerfisAcessoService {
@@ -88,7 +88,7 @@ export class PerfisAcessoService {
         nome: input.nome,
         descricao: input.descricao,
         escopoDados: input.escopoDados,
-        permissoes: { create: this.permissoes(input.paginasPermitidas) },
+        permissoes: { create: this.permissoes(input.permissoes) },
       },
       include: INCLUDE,
     });
@@ -96,20 +96,12 @@ export class PerfisAcessoService {
   }
 
   /**
-   * A tela edita só as páginas (`.ver`). As demais ações do perfil (criar, editar, excluir,
-   * exportar e permissões extras) são mantidas para as páginas que continuam liberadas.
+   * A tela envia o conjunto exato de permissões do perfil (páginas, ações por página e extras,
+   * issue #370): o que não vem é retirado.
    */
   async update(id: string, input: UpdatePerfilInput): Promise<PerfilDto> {
     const atual = await this.buscar(id);
     this.garantirAdministradorIntacto(atual, input);
-    const paginas = new Set<string>(input.paginasPermitidas);
-    const mantidas = atual.permissoes
-      .map((item) => item.permissao)
-      .filter((permissao) => {
-        if (paginaDaPermissao(permissao)) return false;
-        const pagina = permissao.split('.').slice(0, 2).join('.');
-        return !PAGINAS.has(pagina) || paginas.has(pagina);
-      });
     const alterado = await this.txHost.tx.perfil.update({
       where: { id },
       data: {
@@ -118,10 +110,7 @@ export class PerfisAcessoService {
         escopoDados: input.escopoDados,
         permissoes: {
           deleteMany: {},
-          create: [
-            ...this.permissoes(input.paginasPermitidas),
-            ...mantidas.map((permissao) => ({ permissao })),
-          ],
+          create: this.permissoes(input.permissoes),
         },
       },
       include: INCLUDE,
@@ -181,9 +170,9 @@ export class PerfisAcessoService {
   }
 
   private permissoes(
-    paginas: CreatePerfilInput['paginasPermitidas'],
+    permissoes: CreatePerfilInput['permissoes'],
   ): Prisma.PerfilPermissaoCreateWithoutPerfilInput[] {
-    return paginas.map((pagina) => ({ permissao: permissaoDaPagina(pagina) }));
+    return permissoes.map((permissao) => ({ permissao }));
   }
 
   private toDto(perfil: PerfilComPermissoes): PerfilDto {
@@ -194,6 +183,10 @@ export class PerfisAcessoService {
       paginasPermitidas: perfil.permissoes.flatMap(
         (item) => paginaDaPermissao(item.permissao) ?? [],
       ),
+      permissoes: perfil.permissoes
+        .map((item) => item.permissao)
+        .filter(isPermissao)
+        .sort((x, y) => x.localeCompare(y)),
       escopoDados: perfil.escopoDados,
       padrao: perfil.padrao,
       ativo: perfil.ativo,
@@ -202,19 +195,17 @@ export class PerfisAcessoService {
     };
   }
 
-  /** O Administrador sempre tem todas as páginas e o escopo de todos os dados. */
+  /** O Administrador sempre tem todas as permissões e o escopo de todos os dados. */
   private garantirAdministradorIntacto(atual: PerfilComPermissoes, input: UpdatePerfilInput): void {
     if (!atual.padrao || atual.nome !== PERFIL_ADMINISTRADOR) return;
-    const atuais = new Set(
-      atual.permissoes.flatMap((item) => paginaDaPermissao(item.permissao) ?? []),
-    );
-    const mudouPaginas =
-      atuais.size !== input.paginasPermitidas.length ||
-      input.paginasPermitidas.some((pagina) => !atuais.has(pagina));
-    if (mudouPaginas || input.escopoDados !== atual.escopoDados || input.nome !== atual.nome) {
+    const atuais = new Set(atual.permissoes.map((item) => item.permissao));
+    const mudouPermissoes =
+      atuais.size !== input.permissoes.length ||
+      input.permissoes.some((permissao) => !atuais.has(permissao));
+    if (mudouPermissoes || input.escopoDados !== atual.escopoDados || input.nome !== atual.nome) {
       throw new BusinessException(
         'PERFIL_ADMINISTRADOR_PROTEGIDO',
-        'O perfil Administrador não pode ter nome, páginas ou escopo alterados. Duplique o perfil para ajustar.',
+        'O perfil Administrador não pode ter nome, permissões ou escopo alterados. Duplique o perfil para ajustar.',
       );
     }
   }
