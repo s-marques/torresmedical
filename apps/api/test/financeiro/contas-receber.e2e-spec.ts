@@ -57,7 +57,7 @@ describe('Contas a Receber (e2e)', () => {
       data: {
         descricao,
         valor: '100.00',
-        dataVencimento: new Date('2026-12-10'),
+        dataVencimento: new Date('2099-12-10'),
         ...extra,
       },
     });
@@ -80,7 +80,7 @@ describe('Contas a Receber (e2e)', () => {
 
       const periodo = await http()
         .get(BASE)
-        .query({ vencimentoDe: '2026-12-01', vencimentoAte: '2026-12-31' })
+        .query({ vencimentoDe: '2099-12-01', vencimentoAte: '2099-12-31' })
         .expect(200);
       expect(periodo.body.data.map((c: { descricao: string }) => c.descricao)).toEqual([
         'Mensalidade',
@@ -112,12 +112,12 @@ describe('Contas a Receber (e2e)', () => {
     it('201: cria com status Pendente por padrão; audita CREATE', async () => {
       const res = await http()
         .post(BASE)
-        .send({ descricao: ' Mensalidade ', valor: 150.5, dataVencimento: '2026-12-10' })
+        .send({ descricao: ' Mensalidade ', valor: 150.5, dataVencimento: '2099-12-10' })
         .expect(201);
       expect(contaReceberSchema.parse(res.body)).toMatchObject({
         descricao: 'Mensalidade',
         valor: '150.5',
-        dataVencimento: '2026-12-10',
+        dataVencimento: '2099-12-10',
         status: 'PENDENTE',
         pacienteId: null,
       });
@@ -147,18 +147,18 @@ describe('Contas a Receber (e2e)', () => {
     it('400 com valor zero ou negativo', async () => {
       await http()
         .post(BASE)
-        .send({ descricao: 'X', valor: 0, dataVencimento: '2026-12-10' })
+        .send({ descricao: 'X', valor: 0, dataVencimento: '2099-12-10' })
         .expect(400);
       await http()
         .post(BASE)
-        .send({ descricao: 'X', valor: -10, dataVencimento: '2026-12-10' })
+        .send({ descricao: 'X', valor: -10, dataVencimento: '2099-12-10' })
         .expect(400);
     });
 
     it('400 com status VENCIDO: não é gravado, só filtro calculado do grid', async () => {
       await http()
         .post(BASE)
-        .send({ descricao: 'X', valor: 10, dataVencimento: '2026-12-10', status: 'VENCIDO' })
+        .send({ descricao: 'X', valor: 10, dataVencimento: '2099-12-10', status: 'VENCIDO' })
         .expect(400);
     });
   });
@@ -171,7 +171,7 @@ describe('Contas a Receber (e2e)', () => {
         .send({
           descricao: 'Mensalidade Paga',
           valor: 100,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
           status: 'RECEBIDO',
         })
         .expect(200);
@@ -194,7 +194,7 @@ describe('Contas a Receber (e2e)', () => {
         .send({
           descricao: 'Mensalidade',
           valor: 100,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
           status: 'RECEBIDO',
           contaBancariaId: banco.id,
           dataRecebimento: '2026-12-08',
@@ -220,7 +220,7 @@ describe('Contas a Receber (e2e)', () => {
         .send({
           descricao: 'Mensalidade',
           valor: 100,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
           status: 'PENDENTE',
           contaBancariaId: banco.id,
         })
@@ -235,7 +235,7 @@ describe('Contas a Receber (e2e)', () => {
         .send({
           descricao: 'Mensalidade',
           valor: 100,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
           status: 'RECEBIDO',
           contaBancariaId: INEXISTENTE,
         })
@@ -252,11 +252,11 @@ describe('Contas a Receber (e2e)', () => {
       const conta = await criarNoBanco('Mensalidade');
       await http()
         .patch(`${BASE}/${conta.id}`)
-        .send({ descricao: '', valor: 100, dataVencimento: '2026-12-10' })
+        .send({ descricao: '', valor: 100, dataVencimento: '2099-12-10' })
         .expect(400);
       await http()
         .patch(`${BASE}/${INEXISTENTE}`)
-        .send({ descricao: 'X', valor: 100, dataVencimento: '2026-12-10' })
+        .send({ descricao: 'X', valor: 100, dataVencimento: '2099-12-10' })
         .expect(404);
     });
   });

@@ -113,7 +113,7 @@ describe('Contas a Receber: contrato, baixa parcial e renegociação (e2e, #165)
         .send({
           descricao: 'Aluguel',
           valor: 300,
-          dataVencimento: '2026-12-10',
+          dataVencimento: '2099-12-10',
           profissionalSacadoId: profissional.id,
           competencia: '2026-11',
         })
@@ -134,13 +134,13 @@ describe('Contas a Receber: contrato, baixa parcial e renegociação (e2e, #165)
     it('a competência padrão é o mês do vencimento', async () => {
       const res = await http()
         .post(BASE)
-        .send({ descricao: 'Aluguel', valor: 300, dataVencimento: '2026-12-10' })
+        .send({ descricao: 'Aluguel', valor: 300, dataVencimento: '2099-12-10' })
         .expect(201);
-      expect(res.body.competencia).toBe('2026-12');
+      expect(res.body.competencia).toBe('2099-12');
     });
 
     it('400 com paciente e profissional ao mesmo tempo ou competência inválida', async () => {
-      const base = { descricao: 'Aluguel', valor: 300, dataVencimento: '2026-12-10' };
+      const base = { descricao: 'Aluguel', valor: 300, dataVencimento: '2099-12-10' };
       await http()
         .post(BASE)
         .send({ ...base, pacienteId: INEXISTENTE, profissionalSacadoId: INEXISTENTE })
