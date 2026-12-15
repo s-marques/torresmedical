@@ -5,13 +5,18 @@ import {
   chamarProvedor,
   dadosDe,
   numeroDoJid,
+  objeto,
   qrComoDataUrl,
   type ClienteProvedorWhatsapp,
+  type EnvioTexto,
   type EstadoSessao,
 } from './cliente-provedor';
 
-/** Tipos de evento de conexão (`pkg/internal/event_types/event_types.go`). */
-export const EVENTOS_EVOLUTION = ['CONNECTION', 'QRCODE'] as const;
+/**
+ * Tipos de evento assinados (`pkg/internal/event_types/event_types.go`): conexão (#375),
+ * mensagens e confirmações de entrega/leitura (#376).
+ */
+export const EVENTOS_EVOLUTION = ['CONNECTION', 'QRCODE', 'MESSAGE', 'READ_RECEIPT'] as const;
 
 /**
  * Evolution Go (`pkg/routes/routes.go` e `pkg/middleware/auth_middleware.go`, issue #375).
@@ -81,6 +86,24 @@ export class EvolutionGoCliente implements ClienteProvedorWhatsapp {
       `/instance/delete/${encodeURIComponent(instanciaId)}`,
       { metodo: 'DELETE', cabecalhos: this.admin(), aceitos: [404] },
     );
+  }
+
+  async enviarTexto(token: string, envio: EnvioTexto): Promise<string> {
+    const { corpo } = await chamarProvedor(this.conexao.baseUrl, '/send/text', {
+      metodo: 'POST',
+      cabecalhos: { apikey: token },
+      corpo: { number: envio.telefone, text: envio.texto, id: envio.idExterno },
+    });
+    const id = campo(objeto(campo(dadosDe(corpo), 'Info')), 'ID');
+    return typeof id === 'string' && id !== '' ? id : envio.idExterno;
+  }
+
+  /**
+   * O Evolution Go não tem rota só de webhook: grava URL e eventos a cada `/instance/connect`.
+   * Com o número já conectado, a chamada só regrava a assinatura.
+   */
+  async assinarEventos(token: string, webhookUrl: string): Promise<void> {
+    await this.conectar(token, webhookUrl);
   }
 
   private admin(): Record<string, string> {

@@ -161,7 +161,7 @@ describe('Conexão do canal WhatsApp / Agentes IA (e2e)', () => {
           webhook: expect.stringMatching(
             new RegExp(`^http://api-teste:3000${BASE}/${canal.id}/webhook/[0-9a-f]{64}$`),
           ),
-          events: 'Connected,LoggedOut,PairSuccess,QR',
+          events: 'Connected,LoggedOut,PairSuccess,QR,Message,ReadReceipt',
         }),
       ]);
       const gravado = await prisma.canalWhatsapp.findUniqueOrThrow({ where: { id: canal.id } });

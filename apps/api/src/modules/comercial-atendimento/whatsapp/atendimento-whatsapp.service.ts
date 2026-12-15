@@ -27,7 +27,7 @@ import { UsuariosLookupService } from '../../configuracoes-gestao/usuarios/usuar
 import { PacientesService } from '../pacientes/pacientes.service';
 import { TagsAtendimentoService } from './tags-atendimento.service';
 
-/** Comando consumido pela integração com o provedor (issue própria). Só leva ids. */
+/** Comando consumido pelo envio ao provedor do canal (`EnvioWhatsappService`, #376). Só leva ids. */
 export const COMANDO_ENVIAR_MENSAGEM = 'comercial.whatsapp.enviar-mensagem';
 
 const COM_RELACOES = {
@@ -116,7 +116,7 @@ export interface MensagemWhatsappDto {
 /**
  * Painel da conversa da tela WhatsApp: cabeçalho, mensagens, Assumir / Transferir / Encerrar,
  * tags e envio de texto. O envio grava a mensagem como "Pendente" e publica o comando
- * `comercial.whatsapp.enviar-mensagem`; quem fala com o provedor é a integração (issue própria).
+ * `comercial.whatsapp.enviar-mensagem`; quem fala com o provedor é o `EnvioWhatsappService` (#376).
  */
 @Injectable()
 export class AtendimentoWhatsappService {

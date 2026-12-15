@@ -46,6 +46,14 @@ export class ProcessedEventsService {
     });
   }
 
+  /** Roda `handler` numa transação, com o usuário do envelope no contexto, sem registrar o evento. */
+  runInContext(envelope: MessageEnvelope, handler: () => Promise<void>): Promise<void> {
+    return this.cls.run(() => {
+      this.context.setUserId(envelope.userId);
+      return this.txHost.withTransaction(handler);
+    });
+  }
+
   /** Apaga os registros mais antigos que a janela de idempotência. */
   async purge(retentionDays: number, now = new Date()): Promise<number> {
     const { count } = await this.txHost.tx.processedEvent.deleteMany({

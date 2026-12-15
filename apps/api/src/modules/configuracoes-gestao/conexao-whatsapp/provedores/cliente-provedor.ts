@@ -30,6 +30,20 @@ export interface ClienteProvedorWhatsapp {
   /** Logout: o número sai dos aparelhos conectados e só volta com um QR Code novo. */
   desvincular(token: string): Promise<void>;
   excluirInstancia(instanciaId: string): Promise<void>;
+  /**
+   * Envia um texto (issue #376) com o id escolhido pelo sistema e devolve o id que o provedor
+   * registrou (o mesmo, quando ele aceita o id).
+   */
+  enviarTexto(token: string, envio: EnvioTexto): Promise<string>;
+  /** Atualiza o webhook e os eventos assinados de uma instância já criada. */
+  assinarEventos(token: string, webhookUrl: string): Promise<void>;
+}
+
+export interface EnvioTexto {
+  /** Só dígitos, com DDI. */
+  telefone: string;
+  texto: string;
+  idExterno: string;
 }
 
 export interface RespostaProvedor {

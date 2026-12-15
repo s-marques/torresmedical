@@ -4,6 +4,7 @@ import { SegredosService } from '../../../common/crypto/segredos.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import type { IntegracoesWhatsappService } from '../integracoes-whatsapp/integracoes-whatsapp.service';
 import { ConexaoCanalWhatsappService } from './conexao-canal-whatsapp.service';
+import type { EventosWhatsappRecebidosService } from './eventos-whatsapp-recebidos.service';
 import type { ClienteProvedorWhatsapp } from './provedores/cliente-provedor';
 import { DinastiApiCliente } from './provedores/dinasti-api.cliente';
 import { EvolutionGoCliente } from './provedores/evolution-go.cliente';
@@ -53,6 +54,8 @@ function clienteFalso(): jest.Mocked<ClienteProvedorWhatsapp> {
     estado: jest.fn().mockResolvedValue({ logado: false, numero: null }),
     desvincular: jest.fn().mockResolvedValue(undefined),
     excluirInstancia: jest.fn().mockResolvedValue(undefined),
+    enviarTexto: jest.fn().mockResolvedValue('3EB0ABC'),
+    assinarEventos: jest.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -61,8 +64,8 @@ class ServiceTeste extends ConexaoCanalWhatsappService {
   constructor(
     ...args: [...ConstructorParameters<typeof ConexaoCanalWhatsappService>, ClienteProvedorWhatsapp]
   ) {
-    super(args[0], args[1], args[2], args[3]);
-    this.fake = args[4];
+    super(args[0], args[1], args[2], args[3], args[4]);
+    this.fake = args[5];
   }
   private readonly fake: ClienteProvedorWhatsapp;
   protected override criarCliente(tipo: 'DINASTI_API' | 'EVOLUTION_GO') {
@@ -74,6 +77,7 @@ class ServiceTeste extends ConexaoCanalWhatsappService {
 function setup(registro: ReturnType<typeof canal> | null = canal(), integracao = true) {
   const canalWhatsapp = {
     findFirst: jest.fn().mockResolvedValue(registro),
+    findMany: jest.fn().mockResolvedValue(registro ? [registro] : []),
     update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...registro, ...data })),
   };
   const txHost = { tx: { canalWhatsapp } } as unknown as TransactionHost<PrismaAdapter>;
@@ -83,15 +87,17 @@ function setup(registro: ReturnType<typeof canal> | null = canal(), integracao =
       .mockResolvedValue(integracao ? { baseUrl: 'http://gw', token: 'admin' } : null),
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const recebidos = { registrar: jest.fn().mockResolvedValue('evento-1') };
   const cliente = clienteFalso();
   const service = new ServiceTeste(
     txHost,
     integracoes as unknown as IntegracoesWhatsappService,
     segredos,
     audit as unknown as AuditService,
+    recebidos as unknown as EventosWhatsappRecebidosService,
     cliente,
   );
-  return { service, canalWhatsapp, audit, cliente, integracoes };
+  return { service, canalWhatsapp, audit, cliente, integracoes, recebidos };
 }
 
 describe('ConexaoCanalWhatsappService', () => {
@@ -345,14 +351,129 @@ describe('ConexaoCanalWhatsappService', () => {
       );
     });
 
-    it('outros eventos são ignorados', async () => {
-      const { service, audit, cliente } = setup(conectado());
+    it('mensagem de texto (DinastiAPI): vai para a caixa de entrada, convertida', async () => {
+      const { service, recebidos, audit } = setup(conectado({ status: 'CONECTADO' }));
 
-      await service.webhook(ID, SEGREDO, { eventType: 'Message', data: { texto: 'x' } });
+      await service.webhook(ID, SEGREDO, {
+        eventType: 'Message',
+        data: {
+          type: 'Message',
+          event: {
+            Info: {
+              ID: '3EB0AAA',
+              Chat: '5565988887777@s.whatsapp.net',
+              Sender: '5565988887777@s.whatsapp.net',
+              IsFromMe: false,
+              IsGroup: false,
+              PushName: 'Contato',
+              Timestamp: '2026-12-15T12:00:00Z',
+            },
+            Message: { conversation: 'Oi' },
+          },
+        },
+      });
+
+      expect(recebidos.registrar).toHaveBeenCalledWith(
+        ID,
+        expect.objectContaining({
+          tipo: 'MENSAGEM',
+          idExterno: '3EB0AAA',
+          telefone: '5565988887777',
+          conteudo: 'Oi',
+          deMim: false,
+        }),
+      );
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('confirmação de leitura (Evolution Go): vai para a caixa de entrada', async () => {
+      const { service, recebidos } = setup(
+        conectado({ status: 'CONECTADO', tipo: 'EVOLUTION_GO' }),
+      );
+
+      await service.webhook(ID, SEGREDO, {
+        event: 'Receipt',
+        state: 'Read',
+        data: { MessageIDs: ['3EB0BBB'], Chat: '5565988887777@s.whatsapp.net' },
+      });
+
+      expect(recebidos.registrar).toHaveBeenCalledWith(ID, {
+        tipo: 'RECIBO',
+        idsExternos: ['3EB0BBB'],
+        estado: 'LIDA',
+      });
+    });
+
+    it('grupo, corpo inválido e canal Cloud API: nada é gravado', async () => {
+      const { service, audit, cliente, recebidos } = setup(conectado());
+
+      await service.webhook(ID, SEGREDO, {
+        eventType: 'Message',
+        data: {
+          event: {
+            Info: { ID: 'G1', Chat: '120363@g.us', IsGroup: true },
+            Message: { conversation: 'Oi grupo' },
+          },
+        },
+      });
       await service.webhook(ID, SEGREDO, null);
+      await setup(conectado({ tipo: 'CLOUD_API' })).service.webhook(ID, SEGREDO, {
+        eventType: 'LoggedOut',
+      });
 
+      expect(recebidos.registrar).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();
       expect(cliente.estado).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('enviarTexto', () => {
+    const envio = { telefone: '5565988887777', texto: 'Olá', idExterno: '3EB0CCC' };
+
+    it('canal conectado: envia com o token da instância', async () => {
+      const { service, cliente } = setup(conectado({ status: 'CONECTADO' }));
+
+      await expect(service.enviarTexto(ID, envio)).resolves.toBe('3EB0ABC');
+
+      expect(cliente.enviarTexto).toHaveBeenCalledWith('token-instancia', envio);
+    });
+
+    it('canal desconectado ou sem instância: CANAL_WHATSAPP_DESCONECTADO', async () => {
+      await expect(
+        setup(conectado({ status: 'DESCONECTADO' })).service.enviarTexto(ID, envio),
+      ).rejects.toMatchObject({ code: 'CANAL_WHATSAPP_DESCONECTADO' });
+      await expect(
+        setup(canal({ status: 'CONECTADO' })).service.enviarTexto(ID, envio),
+      ).rejects.toMatchObject({ code: 'CANAL_WHATSAPP_DESCONECTADO' });
+    });
+  });
+
+  describe('assinarEventosDosCanais', () => {
+    it('regrava webhook e eventos das instâncias existentes', async () => {
+      process.env.WHATSAPP_WEBHOOK_BASE_URL = 'http://api:3000';
+      const { service, cliente, canalWhatsapp } = setup(conectado({ status: 'CONECTADO' }));
+
+      await expect(service.assinarEventosDosCanais()).resolves.toBe(1);
+
+      expect(canalWhatsapp.findMany).toHaveBeenCalledWith({
+        where: { deletedAt: null, instanciaId: { not: null }, tipo: { not: 'CLOUD_API' } },
+      });
+      expect(cliente.assinarEventos).toHaveBeenCalledWith(
+        'token-instancia',
+        `http://api:3000/api/configuracoes-gestao/canais-whatsapp/${ID}/webhook/${SEGREDO}`,
+      );
+    });
+
+    it('sem URL base ou com o provedor fora do ar, segue sem contar o canal', async () => {
+      delete process.env.WHATSAPP_WEBHOOK_BASE_URL;
+      const sem = setup(conectado());
+      await expect(sem.service.assinarEventosDosCanais()).resolves.toBe(0);
+      expect(sem.cliente.assinarEventos).not.toHaveBeenCalled();
+
+      process.env.WHATSAPP_WEBHOOK_BASE_URL = 'http://api:3000';
+      const fora = setup(conectado());
+      fora.cliente.assinarEventos.mockRejectedValueOnce(new Error('timeout'));
+      await expect(fora.service.assinarEventosDosCanais()).resolves.toBe(0);
     });
   });
 
@@ -361,6 +482,7 @@ describe('ConexaoCanalWhatsappService', () => {
       {} as never,
       {} as never,
       segredos,
+      {} as never,
       {} as never,
     ) as unknown as { criarCliente: (t: string, c: unknown) => unknown };
     const conexao = { baseUrl: 'http://gw', token: 'admin' };

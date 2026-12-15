@@ -1607,11 +1607,12 @@ model CanalWhatsapp {
   /// Segredo da URL do webhook do canal, cifrado: os provedores não assinam o webhook.
   webhookToken   String?             @map("webhook_token")
 
-  profissional         Profissional?          @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
+  profissional         Profissional?            @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
   conversas            ConversaWhatsapp[]
   usuarios             CanalWhatsappUsuario[]
   campanhas            Campanha[]
   mensagensAutomaticas MensagemAutomatica[]
+  eventosRecebidos     EventoWhatsappRecebido[]
 
   @@index([profissionalId])
   @@map("canais_whatsapp")
@@ -1629,6 +1630,22 @@ model IntegracaoWhatsapp {
   updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("integracoes_whatsapp")
+}
+
+/// Dono: configuracoes-gestao. Caixa de entrada do webhook do canal (#376): a mensagem ou a
+/// confirmação de entrega/leitura, já convertida do formato do provedor, espera aqui até o
+/// consumidor do comercial gravá-la na conversa; a linha é apagada ao processar. Tem telefone e
+/// texto da mensagem (dados pessoais): nunca logar. A fila leva só o id.
+model EventoWhatsappRecebido {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  canalId   String   @map("canal_id") @db.Uuid
+  dados     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  canal CanalWhatsapp @relation(fields: [canalId], references: [id], onDelete: Cascade)
+
+  @@index([canalId])
+  @@map("eventos_whatsapp_recebidos")
 }
 
 /// Dono: configuracoes-gestao. Usuários com acesso ao canal (modal "Usuários"). Canal sem

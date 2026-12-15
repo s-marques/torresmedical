@@ -54,7 +54,8 @@ const segredoSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 /**
  * Webhook dos provedores (DinastiAPI e Evolution Go), sem login: eles não assinam as chamadas,
- * então a URL de cada canal leva um segredo de 256 bits. Só eventos de conexão nesta versão.
+ * então a URL de cada canal leva um segredo de 256 bits. Recebe o status da conexão (#375), as
+ * mensagens e as confirmações de entrega/leitura (#376); estas vão para a fila.
  */
 @ApiTags('Configurações / Gestão: Agentes IA (conexão do canal WhatsApp)')
 @Controller('configuracoes-gestao/canais-whatsapp')
@@ -64,7 +65,7 @@ export class WebhookCanalWhatsappController {
   @Public()
   @Post(':id/webhook/:segredo')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Eventos do provedor (status da conexão)' })
+  @ApiOperation({ summary: 'Eventos do provedor (conexão, mensagens e confirmações de leitura)' })
   @ApiParam({ name: 'segredo', description: 'Segredo do webhook do canal' })
   @ApiErrorResponses(400, 404, 422)
   async receber(

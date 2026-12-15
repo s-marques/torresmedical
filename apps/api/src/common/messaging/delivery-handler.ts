@@ -77,6 +77,7 @@ export class DeliveryHandler {
       );
     } catch (err) {
       if (attempt >= this.config.maxAttempts) {
+        await this.notifyDeadLetter(instance, envelope, log);
         return this.deadLetter(channel, message, log, errorType(err));
       }
       return this.retry(channel, message, log, errorType(err));
@@ -85,6 +86,21 @@ export class DeliveryHandler {
     if (result === 'duplicate') this.logger.debug(log, 'Mensagem já processada; ignorada');
     safeAck(channel, message);
     return result;
+  }
+
+  /** `onDeadLetter` do consumidor, se houver. Falha nele não impede a ida para a DLQ. */
+  private async notifyDeadLetter(
+    instance: BaseConsumer,
+    envelope: MessageEnvelope,
+    log: LogContext,
+  ): Promise<void> {
+    const hook = instance.onDeadLetter?.bind(instance);
+    if (!hook) return;
+    try {
+      await this.processedEvents.runInContext(envelope, () => hook(envelope));
+    } catch (err) {
+      this.logger.error({ ...log, error: errorType(err) }, 'Falha no onDeadLetter do consumidor');
+    }
   }
 
   private async retry(

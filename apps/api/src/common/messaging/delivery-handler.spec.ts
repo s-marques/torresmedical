@@ -36,6 +36,7 @@ function setup({ duplicado = false, publicacaoFalha = false } = {}) {
       await fn();
       return 'processed';
     }),
+    runInContext: jest.fn(async (_env: MessageEnvelope, fn: () => Promise<void>) => fn()),
   };
   const handler = new DeliveryHandler(
     connection as unknown as MessagingConnection,
@@ -123,6 +124,45 @@ describe('DeliveryHandler', () => {
     expect(logado).toContain(envelope.eventId);
     expect(logado).not.toContain('dado pessoal aqui');
     expect(logado).not.toContain('v-1');
+  });
+
+  it('na última tentativa, chama o onDeadLetter do consumidor antes da DLQ', async () => {
+    const { handler, channel, consumidor, entry, connection, processed } = setup();
+    consumidor.handle.mockRejectedValue(new Error('fora do ar'));
+    const onDeadLetter = jest.fn().mockResolvedValue(undefined);
+    Object.assign(consumidor, { onDeadLetter });
+
+    await expect(
+      handler.handle(channel, mensagem(envelope, { [ATTEMPTS_HEADER]: 2 }), entry),
+    ).resolves.toBe('dead-letter');
+
+    expect(processed.runInContext).toHaveBeenCalledWith(envelope, expect.any(Function));
+    expect(onDeadLetter).toHaveBeenCalledWith(envelope);
+    expect(connection.publish.mock.calls[0][1]).toBe(`${QUEUE}.dlq`);
+  });
+
+  it('erro no onDeadLetter só vai para o log; a mensagem vai para a DLQ mesmo assim', async () => {
+    const { handler, channel, consumidor, entry, connection } = setup();
+    consumidor.handle.mockRejectedValue(new Error('fora do ar'));
+    Object.assign(consumidor, { onDeadLetter: jest.fn().mockRejectedValue(new RangeError('x')) });
+
+    await expect(
+      handler.handle(channel, mensagem(envelope, { [ATTEMPTS_HEADER]: 2 }), entry),
+    ).resolves.toBe('dead-letter');
+
+    expect(connection.publish).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(logError.mock.calls)).toContain('RangeError');
+  });
+
+  it('nas tentativas anteriores à última, não chama o onDeadLetter', async () => {
+    const { handler, channel, consumidor, entry } = setup();
+    consumidor.handle.mockRejectedValue(new Error('fora do ar'));
+    const onDeadLetter = jest.fn();
+    Object.assign(consumidor, { onDeadLetter });
+
+    await expect(handler.handle(channel, mensagem(envelope), entry)).resolves.toBe('retry');
+
+    expect(onDeadLetter).not.toHaveBeenCalled();
   });
 
   it('envelope inválido vai direto para a DLQ, sem processar', async () => {

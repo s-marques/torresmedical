@@ -49,7 +49,7 @@ export interface ConversaWhatsappDto {
 /**
  * Tela WhatsApp (`/atendimento`): lista de conversas por canal e status, contadores dos chips,
  * busca do modal "Buscar Conversas" e "Nova conversa" com um paciente. O envio e o recebimento
- * de mensagens dependem da integração com o provedor (issue própria).
+ * de mensagens pelo provedor ficam no `EnvioWhatsappService` e no `RecebimentoWhatsappService` (#376).
  */
 @Injectable()
 export class ConversasWhatsappService {
