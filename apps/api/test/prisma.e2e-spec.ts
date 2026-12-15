@@ -88,6 +88,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'configuracoes_fiscais',
       'contas_bancarias',
       'contas_pagar',
+      'contas_pagar_anexos',
       'contas_pagar_baixas',
       'contas_receber',
       'contas_receber_baixas',
