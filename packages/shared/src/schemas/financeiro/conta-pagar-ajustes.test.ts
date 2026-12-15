@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   baixarContaPagarSchema,
+  CONTA_PAGAR_ANEXOS_MAX,
   CONTA_PAGAR_JUSTIFICATIVA_MAX,
   createContaPagarSchema,
   listDivergenciasContaPagarQuerySchema,
@@ -14,7 +15,7 @@ describe('createContaPagarSchema: competência, centro de custo e anexo (#163)',
     expect(createContaPagarSchema.parse(base)).toMatchObject({
       competencia: null,
       centroCustoId: null,
-      documentoArquivoId: null,
+      anexosArquivoIds: [],
     });
     expect(createContaPagarSchema.parse({ ...base, competencia: '' }).competencia).toBeNull();
   });
@@ -37,13 +38,24 @@ describe('createContaPagarSchema: competência, centro de custo e anexo (#163)',
     },
   );
 
-  it('valida os ids do centro de custo e do anexo', () => {
+  it('valida os ids do centro de custo e dos anexos (vários, sem repetir, até o limite)', () => {
     const id = '00000000-0000-4000-8000-0000000000d1';
+    const id2 = '00000000-0000-4000-8000-0000000000d2';
     expect(
-      createContaPagarSchema.parse({ ...base, centroCustoId: id, documentoArquivoId: id }),
-    ).toMatchObject({ centroCustoId: id, documentoArquivoId: id });
+      createContaPagarSchema.parse({ ...base, centroCustoId: id, anexosArquivoIds: [id, id2] }),
+    ).toMatchObject({ centroCustoId: id, anexosArquivoIds: [id, id2] });
     expect(createContaPagarSchema.safeParse({ ...base, centroCustoId: 'x' }).success).toBe(false);
-    expect(createContaPagarSchema.safeParse({ ...base, documentoArquivoId: 'x' }).success).toBe(
+    expect(createContaPagarSchema.safeParse({ ...base, anexosArquivoIds: ['x'] }).success).toBe(
+      false,
+    );
+    expect(createContaPagarSchema.safeParse({ ...base, anexosArquivoIds: [id, id] }).success).toBe(
+      false,
+    );
+    const onze = Array.from(
+      { length: CONTA_PAGAR_ANEXOS_MAX + 1 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    expect(createContaPagarSchema.safeParse({ ...base, anexosArquivoIds: onze }).success).toBe(
       false,
     );
   });

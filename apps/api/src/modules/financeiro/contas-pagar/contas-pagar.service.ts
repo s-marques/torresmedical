@@ -10,6 +10,7 @@ import {
   type ContaPagarBaixa,
   type ContaPagarExportColumn,
   type ContaPagarStatus,
+  CONTA_PAGAR_ANEXOS_BLOQUEADOS,
   CONTA_PAGAR_APROVACAO_INVALIDA,
   CONTA_PAGAR_APROVADOR_IGUAL_LANCADOR,
   CONTA_PAGAR_BAIXA_DIVERGENTE,
@@ -34,6 +35,11 @@ import { ExportService, selectColumns } from '../../../common/export/export.serv
 import type { ExportColumn, ExportFile } from '../../../common/export/export.types';
 import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import {
+  ContasPagarAnexosService,
+  INCLUDE_ANEXOS,
+  mesmosArquivos,
+} from './contas-pagar-anexos.service';
 import { ContasPagarDuplicidadeService } from './contas-pagar-duplicidade.service';
 import { nomeBeneficiario } from './nome-beneficiario';
 import {
@@ -50,6 +56,7 @@ const INCLUDE = {
   ...INCLUDE_CONTA_FINANCEIRA,
   centroCusto: { select: { nome: true } },
   baixas: { where: { deletedAt: null }, select: { valorPago: true } },
+  anexos: INCLUDE_ANEXOS,
 } as const;
 
 type ContaPagarComRelacoes = Prisma.ContaPagarGetPayload<{ include: typeof INCLUDE }>;
@@ -122,6 +129,7 @@ export class ContasPagarService {
     private readonly funcionarios: FuncionariosService,
     private readonly centrosCusto: CentrosCustoService,
     private readonly duplicidade: ContasPagarDuplicidadeService,
+    private readonly anexos: ContasPagarAnexosService,
     private readonly usuarios: UsuariosService,
     private readonly contexto: RequestContextService,
     private readonly cancelamentos: CancelamentosService,
@@ -138,7 +146,10 @@ export class ContasPagarService {
     });
     const nomes = await this.nomesDecisores(page.data);
     const numeros = await this.numerosCompras(page.data);
-    const data = await Promise.all(page.data.map((c) => this.toContaPagar(c, nomes, numeros)));
+    const anexos = await this.anexos.porConta(page.data);
+    const data = await Promise.all(
+      page.data.map((c) => this.toContaPagar(c, nomes, numeros, anexos)),
+    );
     return { ...page, data };
   }
 
@@ -151,10 +162,11 @@ export class ContasPagarService {
     await this.validarBeneficiario(input.beneficiarioTipo, input.beneficiarioId);
     await this.validarCentroCusto(input.centroCustoId);
     await this.validarCompra(input.compraId);
+    await this.anexos.validar(input.anexosArquivoIds);
     // Conta nova nasce aguardando aprovação: não pode ser criada já paga (issue #164).
     this.exigirAprovadaParaPago(input.status, 'LANCADA');
     const candidatos = await this.duplicidade.exigirConfirmacao(input, input.duplicidadeConfirmada);
-    const conta = await this.txHost.tx.contaPagar.create({
+    const criada = await this.txHost.tx.contaPagar.create({
       data: {
         ...this.dados(input),
         dataEmissao: new Date(input.dataEmissao ?? hoje()),
@@ -162,8 +174,9 @@ export class ContasPagarService {
       },
       include: INCLUDE,
     });
-    await this.duplicidade.registrarConfirmacao(conta.id, candidatos);
-    return this.toContaPagar(conta);
+    await this.duplicidade.registrarConfirmacao(criada.id, candidatos);
+    await this.anexos.sincronizar(criada.id, [], input.anexosArquivoIds);
+    return this.toContaPagar(await this.carregar(criada.id));
   }
 
   async update(id: string, input: UpdateContaPagarInput): Promise<ContaPagar> {
@@ -171,7 +184,15 @@ export class ContasPagarService {
     await this.validarBeneficiario(input.beneficiarioTipo, input.beneficiarioId);
     await this.validarCentroCusto(input.centroCustoId);
     await this.validarCompra(input.compraId, atual.compraId);
-    const reenviar = this.exigeNovaAprovacao(atual, input);
+    const anexosMudaram = !mesmosArquivos(
+      atual.anexos.map((a) => a.arquivoId),
+      input.anexosArquivoIds,
+    );
+    if (anexosMudaram) {
+      this.exigirAnexosEditaveis(atual.status);
+      await this.anexos.validar(input.anexosArquivoIds);
+    }
+    const reenviar = this.exigeNovaAprovacao(atual, input, anexosMudaram);
     this.exigirAprovadaParaPago(input.status, reenviar ? 'LANCADA' : atual.aprovacao, atual.status);
     const candidatos = await this.duplicidade.exigirConfirmacao(
       input,
@@ -196,7 +217,9 @@ export class ContasPagarService {
       include: INCLUDE,
     });
     await this.duplicidade.registrarConfirmacao(id, candidatos);
-    return this.toContaPagar(conta, await this.nomesDecisores([conta]));
+    if (anexosMudaram) await this.anexos.sincronizar(id, atual.anexos, input.anexosArquivoIds);
+    const atualizada = anexosMudaram ? await this.carregar(id) : conta;
+    return this.toContaPagar(atualizada, await this.nomesDecisores([atualizada]));
   }
 
   /** Exclusão lógica: histórico financeiro. */
@@ -365,7 +388,8 @@ export class ContasPagarService {
     });
     const nomes = await this.nomesDecisores(rows);
     const numeros = await this.numerosCompras(rows);
-    const data = await Promise.all(rows.map((c) => this.toContaPagar(c, nomes, numeros)));
+    const anexos = await this.anexos.porConta(rows);
+    const data = await Promise.all(rows.map((c) => this.toContaPagar(c, nomes, numeros, anexos)));
     return this.exportService.export({
       format: query.format,
       title: 'Contas a Pagar',
@@ -398,11 +422,16 @@ export class ContasPagarService {
    * conta aprovada ainda não paga a devolve para aprovação. Conta recusada, ao ser editada, é
    * reenviada.
    */
-  private exigeNovaAprovacao(atual: ContaPagarComRelacoes, input: UpdateContaPagarInput): boolean {
+  private exigeNovaAprovacao(
+    atual: ContaPagarComRelacoes,
+    input: UpdateContaPagarInput,
+    anexosMudaram: boolean,
+  ): boolean {
     if (atual.aprovacao === 'RECUSADA') return true;
     if (atual.aprovacao !== 'APROVADA' || atual.status !== 'PENDENTE') return false;
     const beneficiarioAtual = atual.fornecedorId ?? atual.funcionarioId;
     return (
+      anexosMudaram ||
       !atual.valor.equals(new Prisma.Decimal(input.valor)) ||
       atual.dataVencimento.toISOString().slice(0, 10) !== input.dataVencimento ||
       atual.beneficiarioTipo !== input.beneficiarioTipo ||
@@ -448,6 +477,20 @@ export class ContasPagarService {
       include: INCLUDE,
     });
     return this.toContaPagar(atualizada);
+  }
+
+  private async carregar(id: string): Promise<ContaPagarComRelacoes> {
+    return this.txHost.tx.contaPagar.findFirstOrThrow({ where: { id }, include: INCLUDE });
+  }
+
+  /** Pago ou cancelado: o que foi anexado fica como está (issue #379). */
+  private exigirAnexosEditaveis(status: ContaPagarStatus): void {
+    if (status === 'PAGO' || status === 'CANCELADO') {
+      throw new BusinessException(
+        CONTA_PAGAR_ANEXOS_BLOQUEADOS,
+        'Os anexos de uma conta paga ou cancelada não podem ser alterados.',
+      );
+    }
   }
 
   private async buscarAtiva(id: string): Promise<ContaPagarComRelacoes> {
@@ -549,8 +592,10 @@ export class ContasPagarService {
     conta: ContaPagarComRelacoes,
     nomes: ReadonlyMap<string, string> = new Map(),
     numerosCompra?: ReadonlyMap<string, number>,
+    anexosPorConta?: ReadonlyMap<string, ContaPagar['anexos']>,
   ): Promise<ContaPagar> {
     const numeros = numerosCompra ?? (await this.numerosCompras([conta]));
+    const anexos = (anexosPorConta ?? (await this.anexos.porConta([conta]))).get(conta.id) ?? [];
     const beneficiarioId = conta.fornecedorId ?? conta.funcionarioId;
     return {
       ...camposContaFinanceira(conta),
@@ -573,14 +618,22 @@ export class ContasPagarService {
       compraNumero: (conta.compraId && numeros.get(conta.compraId)) || null,
       centroCustoId: conta.centroCustoId,
       centroCustoNome: conta.centroCusto?.nome ?? null,
-      documentoArquivoId: conta.documentoArquivoId,
+      anexos,
     };
   }
 
   private dados(input: CreateContaPagarInput): Prisma.ContaPagarUncheckedCreateInput {
     // A confirmação do alerta de duplicidade (#163) vai para a auditoria, não para a tabela.
-    const { beneficiarioTipo, beneficiarioId, dataVencimento, dataEmissao, ...resto } = input;
+    const {
+      beneficiarioTipo,
+      beneficiarioId,
+      dataVencimento,
+      dataEmissao,
+      anexosArquivoIds,
+      ...resto
+    } = input;
     delete resto.duplicidadeConfirmada;
+    void anexosArquivoIds; // os anexos têm tabela própria: ContasPagarAnexosService.
     void dataEmissao; // a emissão é tratada por quem chama: criação usa hoje, edição mantém a gravada.
     return {
       ...resto,

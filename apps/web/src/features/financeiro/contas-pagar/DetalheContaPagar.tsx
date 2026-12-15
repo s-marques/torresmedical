@@ -8,11 +8,11 @@ import { BanIcon, BanknoteIcon, CheckCircle2Icon, XCircleIcon } from 'lucide-rea
 import { useTranslation } from 'react-i18next';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
-import { useLinkArquivo } from '@/hooks/use-link-arquivo';
 import { formatarData, formatarDataHora } from '@/lib/formatar';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import { DetalheContaFinanceira, ItemDetalhe } from '../contas-financeiras/DetalheContaFinanceira';
 import { ParcelasDoGrupo } from '../contas-financeiras/ParcelasDoGrupo';
+import { ListaAnexosContaPagar } from './ListaAnexosContaPagar';
 import { formatarCompetencia } from './regras-conta-pagar';
 import { SituacaoAprovacao } from './SituacaoAprovacao';
 import { useBaixasContaPagar, useParcelasDoGrupoContaPagar } from './use-contas-pagar';
@@ -38,7 +38,6 @@ export function DetalheContaPagar({
   onCancelarBaixa,
 }: Readonly<DetalheContaPagarProps>) {
   const { t } = useTranslation();
-  const documento = useLinkArquivo(conta.documentoArquivoId);
   const baixas = useBaixasContaPagar(conta.id);
   const temBaixa = (baixas.data?.length ?? 0) > 0;
 
@@ -91,16 +90,7 @@ export function DetalheContaPagar({
             {conta.centroCustoNome}
           </ItemDetalhe>
           <ItemDetalhe rotulo={t('contasPagar.detalhe.documento')}>
-            {documento.data && (
-              <a
-                href={documento.data.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary underline"
-              >
-                {t('contasPagar.detalhe.verDocumento')}
-              </a>
-            )}
+            <ListaAnexosContaPagar anexos={conta.anexos} />
           </ItemDetalhe>
         </>
       }

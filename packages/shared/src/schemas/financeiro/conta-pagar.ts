@@ -85,6 +85,12 @@ export const CONTA_PAGAR_ROTULO_APROVACAO: Readonly<Record<ContaPagarAprovacao, 
 
 /** Código do 422 da baixa de conta que ainda não foi aprovada. */
 export const CONTA_PAGAR_NAO_APROVADA = 'CONTA_PAGAR_NAO_APROVADA';
+
+/** Máximo de anexos por conta (issue #379). */
+export const CONTA_PAGAR_ANEXOS_MAX = 10;
+
+/** Código de erro: os anexos não mudam em conta paga ou cancelada (issue #379). */
+export const CONTA_PAGAR_ANEXOS_BLOQUEADOS = 'CONTA_PAGAR_ANEXOS_BLOQUEADOS';
 /** Código do 422 quando quem lançou a conta tenta aprová-la (ou recusá-la). */
 export const CONTA_PAGAR_APROVADOR_IGUAL_LANCADOR = 'CONTA_PAGAR_APROVADOR_IGUAL_LANCADOR';
 /** Código do 422 de aprovar ou recusar conta que não está aguardando aprovação. */
@@ -149,8 +155,17 @@ export const contaPagarInputSchema = z
     status: contaPagarStatusSchema.default('PENDENTE'),
     competencia: competenciaOpcional,
     centroCustoId: idOpcional('Centro de custo'),
-    /** Arquivo do boleto, fatura ou NF enviado em `/api/arquivos` (uso `documento-conta-pagar`). */
-    documentoArquivoId: idOpcional('Anexo do documento'),
+    /**
+     * Arquivos (boleto, fatura, NF, comprovantes) enviados em `/api/arquivos` (uso
+     * `documento-conta-pagar`). É a lista completa: o que sair dela é removido da conta.
+     */
+    anexosArquivoIds: z
+      .array(z.uuid({ error: 'Anexo inválido' }), { error: 'Anexos inválidos' })
+      .max(CONTA_PAGAR_ANEXOS_MAX, {
+        error: `No máximo ${CONTA_PAGAR_ANEXOS_MAX} anexos por conta`,
+      })
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'Anexo repetido' })
+      .default([]),
     /**
      * O usuário viu o alerta de possível duplicidade (issue #163) e escolheu continuar. Não é
      * gravado na conta: vira um registro de auditoria.
@@ -210,6 +225,16 @@ export const exportContasPagarQuerySchema = exportQuerySchema(
 );
 export type ExportContasPagarQuery = z.infer<typeof exportContasPagarQuerySchema>;
 
+export const contaPagarAnexoSchema = z.object({
+  id: z.uuid(),
+  arquivoId: z.uuid(),
+  /** Nome original do arquivo; nulo se o arquivo foi removido do storage. */
+  nome: z.string().nullable(),
+  tamanho: z.number().int().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type ContaPagarAnexo = z.infer<typeof contaPagarAnexoSchema>;
+
 export const contaPagarSchema = z.object({
   ...camposSaidaContaFinanceira,
   beneficiarioTipo: contaPagarBeneficiarioTipoSchema,
@@ -237,8 +262,8 @@ export const contaPagarSchema = z.object({
   compraNumero: z.number().int().nullable(),
   centroCustoId: z.uuid().nullable(),
   centroCustoNome: z.string().nullable(),
-  /** Arquivo do boleto, fatura ou NF (link em `/api/arquivos/:id/link`). */
-  documentoArquivoId: z.uuid().nullable(),
+  /** Anexos da conta, do mais antigo ao mais novo (link em `/api/arquivos/:arquivoId/link`). */
+  anexos: z.array(contaPagarAnexoSchema),
 });
 export type ContaPagar = z.infer<typeof contaPagarSchema>;
 

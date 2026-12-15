@@ -48,7 +48,7 @@ function conta(parcial: Partial<ContaPagar> = {}): ContaPagar {
     compraNumero: 77,
     centroCustoId: null,
     centroCustoNome: null,
-    documentoArquivoId: null,
+    anexos: [],
     createdAt: '2026-10-14T12:00:00.000Z',
     updatedAt: '2026-10-14T12:00:00.000Z',
     ...parcial,

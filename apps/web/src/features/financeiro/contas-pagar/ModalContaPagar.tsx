@@ -2,6 +2,7 @@ import {
   CONTA_PAGAR_POSSIVEL_DUPLICADA,
   contaPagarInputSchema,
   type ContaPagar,
+  type ContaPagarAnexo,
   type ContaPagarFormulario,
   type ContaPagarPossivelDuplicada,
   type CreateContaPagarInput,
@@ -38,7 +39,7 @@ function valoresIniciais(conta?: ContaPagar): ContaPagarFormulario {
     // Sem seletor no modal: o vínculo com a compra é preservado ao editar.
     compraId: conta?.compraId ?? null,
     centroCustoId: conta?.centroCustoId ?? null,
-    documentoArquivoId: conta?.documentoArquivoId ?? null,
+    anexosArquivoIds: conta?.anexos.map((anexo) => anexo.arquivoId) ?? [],
   };
 }
 
@@ -118,8 +119,11 @@ export function ModalContaPagar({ conta, onFechar }: Readonly<ModalContaPagarPro
   const criar = useCriarContaPagar();
   const editar = useEditarContaPagar(conta?.id ?? '');
   const form = useFormulario(contaPagarInputSchema, { defaultValues: valoresIniciais(conta) });
-  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [novos, setNovos] = useState<File[]>([]);
+  const [existentes, setExistentes] = useState<readonly ContaPagarAnexo[]>(conta?.anexos ?? []);
   const [alerta, setAlerta] = useState<ContaPagarPossivelDuplicada[] | null>(null);
+  /** Arquivos já enviados: uma nova tentativa de salvar não envia o mesmo arquivo de novo. */
+  const enviados = useRef(new Map<File, string>());
   /** Assinatura do título que o usuário já confirmou ("Lançar mesmo assim"). */
   const confirmada = useRef<string | null>(null);
 
@@ -146,19 +150,25 @@ export function ModalContaPagar({ conta, onFechar }: Readonly<ModalContaPagarPro
         return false;
       }
     }
-    let documentoArquivoId = valores.documentoArquivoId;
-    if (arquivo) {
+    // Os já anexados que sobraram, mais os enviados agora (na ordem em que foram escolhidos).
+    const anexosArquivoIds = existentes.map((anexo) => anexo.arquivoId);
+    for (const arquivo of novos) {
       try {
-        documentoArquivoId = (await uploadArquivo({ uso: USO_DOCUMENTO_CONTA_PAGAR, arquivo })).id;
+        let id = enviados.current.get(arquivo);
+        if (!id) {
+          id = (await uploadArquivo({ uso: USO_DOCUMENTO_CONTA_PAGAR, arquivo })).id;
+          enviados.current.set(arquivo, id);
+        }
+        anexosArquivoIds.push(id);
       } catch (erro) {
-        toast.error(mensagemDoErroDeUpload(erro));
+        toast.error(`${arquivo.name}: ${mensagemDoErroDeUpload(erro)}`);
         return false;
       }
     }
     try {
       await (conta ? editar : criar).mutateAsync({
         ...valores,
-        documentoArquivoId,
+        anexosArquivoIds,
         duplicidadeConfirmada: confirmado || undefined,
       });
     } catch (erro) {
@@ -195,9 +205,13 @@ export function ModalContaPagar({ conta, onFechar }: Readonly<ModalContaPagarPro
         pessoa={<CampoBeneficiario />}
         aposStatus={
           <CamposAjusteContaPagar
-            arquivo={arquivo}
-            onArquivo={setArquivo}
-            documentoAtualId={conta?.documentoArquivoId ?? null}
+            novos={novos}
+            onNovos={setNovos}
+            existentes={existentes}
+            onRemoverExistente={(id) =>
+              setExistentes((atuais) => atuais.filter((a) => a.id !== id))
+            }
+            avisarReenvio={conta?.aprovacao === 'APROVADA'}
           />
         }
       />

@@ -14,6 +14,12 @@ import { divergenciaEmCentavos, formatarCompetencia } from './regras-conta-pagar
 
 vi.setConfig({ testTimeout: 20_000 });
 
+const upload = vi.hoisted(() => ({ uploadArquivo: vi.fn() }));
+vi.mock('@/lib/api/upload-arquivo', async (original) => ({
+  ...(await original<typeof import('@/lib/api/upload-arquivo')>()),
+  uploadArquivo: upload.uploadArquivo,
+}));
+
 const API = '/api/financeiro/contas-pagar';
 const CENTROS = '/api/financeiro/centros-custo';
 const LOOKUP_CENTROS = '/api/lookups/centros-custo';
@@ -57,7 +63,7 @@ function conta(parcial: Partial<ContaPagar> = {}): ContaPagar {
     compraNumero: null,
     centroCustoId: null,
     centroCustoNome: null,
-    documentoArquivoId: null,
+    anexos: [],
     createdAt: '2026-10-14T12:00:00.000Z',
     updatedAt: '2026-10-14T12:00:00.000Z',
     ...parcial,
@@ -151,14 +157,16 @@ async function abrirMenu(user: ReturnType<typeof userEvent.setup>, linha: string
   await user.click(await screen.findByRole('menuitem', { name: item }));
 }
 
-describe('Contas a Pagar: competência, centro de custo e anexo (#163)', () => {
-  it('o modal tem Competência, Centro de Custo e o anexo do documento', async () => {
+describe('Contas a Pagar: competência, centro de custo e anexos (#163, #379)', () => {
+  it('o modal tem Competência, Centro de Custo e os anexos', async () => {
     const { user } = renderTela();
     const modal = await abrirNovaConta(user);
 
     expect(within(modal).getByLabelText('Competência')).toBeVisible();
     expect(within(modal).getByText('Centro de Custo')).toBeVisible();
-    expect(within(modal).getByLabelText('Documento anexo (boleto, fatura ou NF)')).toBeVisible();
+    expect(
+      within(modal).getByLabelText('Documentos anexos (boleto, fatura, NF, comprovantes)'),
+    ).toBeVisible();
   });
 
   it('envia a competência escolhida no POST', async () => {
@@ -201,7 +209,15 @@ describe('Contas a Pagar: competência, centro de custo e anexo (#163)', () => {
               competencia: '2026-10',
               centroCustoId: CENTRO_1,
               centroCustoNome: 'Administrativo',
-              documentoArquivoId: ID_2,
+              anexos: [
+                {
+                  id: '00000000-0000-4000-8000-0000000000a9',
+                  arquivoId: ID_2,
+                  nome: 'boleto.pdf',
+                  tamanho: 2048,
+                  createdAt: '2026-10-14T12:00:00.000Z',
+                },
+              ],
             }),
           ]),
         [`${API}/${ID_1}/baixas`]: () =>
@@ -237,12 +253,136 @@ describe('Contas a Pagar: competência, centro de custo e anexo (#163)', () => {
 
     expect(within(modal).getByText('10/2026')).toBeVisible();
     expect(within(modal).getByText('Administrativo')).toBeVisible();
-    expect(await within(modal).findByRole('link', { name: 'Abrir' })).toHaveAttribute(
+    expect(await within(modal).findByRole('link', { name: 'Abrir boleto.pdf' })).toHaveAttribute(
       'href',
       'https://arquivos.example.com/boleto.pdf',
     );
     expect(await within(modal).findByText('Multa por atraso')).toBeVisible();
     expect(within(modal).getByText('R$ 20,00')).toBeVisible();
+  });
+});
+
+describe('Contas a Pagar: vários anexos no lançamento (#379)', () => {
+  const pdf = (nome: string) => new File(['%PDF-1.4'], nome, { type: 'application/pdf' });
+
+  it('envia cada arquivo escolhido e manda a lista de ids no POST', async () => {
+    upload.uploadArquivo.mockResolvedValueOnce({ id: ID_1 }).mockResolvedValueOnce({ id: ID_2 });
+    let corpo: Corpo = {};
+    const { user } = renderTela(
+      api({
+        [API]: (init) => {
+          if (init?.method !== 'POST') return pagina([conta()]);
+          corpo = corpoDe(init);
+          return json(conta(), 201);
+        },
+      }),
+    );
+    const modal = await abrirNovaConta(user);
+    await preencherConta(user, modal);
+    await user.upload(within(modal).getByLabelText(/Documentos anexos/), [
+      pdf('boleto.pdf'),
+      pdf('nf.pdf'),
+    ]);
+    expect(within(modal).getByText('boleto.pdf')).toBeVisible();
+    expect(within(modal).getByText('nf.pdf')).toBeVisible();
+    await user.click(within(modal).getByRole('button', { name: 'Cadastrar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(upload.uploadArquivo).toHaveBeenCalledTimes(2);
+    expect(upload.uploadArquivo.mock.calls[0]?.[0]).toMatchObject({ uso: 'documento-conta-pagar' });
+    expect(corpo).toMatchObject({ anexosArquivoIds: [ID_1, ID_2] });
+  });
+
+  it('remover um arquivo escolhido o tira da lista enviada', async () => {
+    upload.uploadArquivo.mockReset().mockResolvedValue({ id: ID_2 });
+    let corpo: Corpo = {};
+    const { user } = renderTela(
+      api({
+        [API]: (init) => {
+          if (init?.method !== 'POST') return pagina([conta()]);
+          corpo = corpoDe(init);
+          return json(conta(), 201);
+        },
+      }),
+    );
+    const modal = await abrirNovaConta(user);
+    await preencherConta(user, modal);
+    await user.upload(within(modal).getByLabelText(/Documentos anexos/), [
+      pdf('boleto.pdf'),
+      pdf('errado.pdf'),
+    ]);
+    await user.click(within(modal).getByRole('button', { name: 'Remover errado.pdf' }));
+    expect(within(modal).queryByText('errado.pdf')).toBeNull();
+    await user.click(within(modal).getByRole('button', { name: 'Cadastrar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(upload.uploadArquivo).toHaveBeenCalledTimes(1);
+    expect(corpo).toMatchObject({ anexosArquivoIds: [ID_2] });
+  });
+
+  it('rejeita formato inválido e não passa de 10 anexos', async () => {
+    upload.uploadArquivo.mockReset();
+    const { user } = renderTela();
+    const modal = await abrirNovaConta(user);
+    const campo = within(modal).getByLabelText(/Documentos anexos/);
+    await user.upload(campo, new File(['x'], 'planilha.exe', { type: 'application/x-msdownload' }));
+    expect(within(modal).queryByText('planilha.exe')).toBeNull();
+
+    await user.upload(
+      campo,
+      Array.from({ length: 12 }, (_, i) => pdf(`doc-${i}.pdf`)),
+    );
+    expect(within(modal).getAllByRole('button', { name: /^Remover doc-/ })).toHaveLength(10);
+  });
+
+  it('editar mostra os anexos da conta, permite remover e envia só os que ficaram', async () => {
+    let corpo: Corpo = {};
+    const anexo = (id: string, arquivoId: string, nome: string) => ({
+      id,
+      arquivoId,
+      nome,
+      tamanho: 10,
+      createdAt: '2026-10-14T12:00:00.000Z',
+    });
+    const { user } = renderTela(
+      api({
+        [API]: () =>
+          pagina([
+            conta({
+              anexos: [
+                anexo('00000000-0000-4000-8000-0000000000a1', ID_1, 'boleto.pdf'),
+                anexo('00000000-0000-4000-8000-0000000000a2', ID_2, 'nf.pdf'),
+              ],
+            }),
+          ]),
+        [`${API}/${ID_1}`]: (init) => {
+          corpo = corpoDe(init);
+          return json(conta(), 200);
+        },
+      }),
+    );
+    await abrirMenu(user, 'Água Cuiaba', 'Editar');
+    const modal = await screen.findByRole('dialog', { name: 'Editar Conta a Pagar' });
+    expect(within(modal).getByText('boleto.pdf')).toBeVisible();
+    expect(
+      within(modal).getByText('Alterar os anexos de uma conta aprovada a devolve para aprovação.'),
+    ).toBeVisible();
+    await user.click(within(modal).getByRole('button', { name: 'Remover boleto.pdf' }));
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({ anexosArquivoIds: [ID_2] });
+  });
+
+  it('em inglês, os textos dos anexos aparecem traduzidos', async () => {
+    const { user } = renderTela(api({}, 'en'));
+    await screen.findByText('Água Cuiaba');
+    await user.click(screen.getByRole('button', { name: 'Nova Conta' }));
+    const modal = await screen.findByRole('dialog');
+    expect(
+      within(modal).getByLabelText('Attached documents (bill, invoice, receipts)'),
+    ).toBeVisible();
+    expect(within(modal).getByText('No documents attached.')).toBeVisible();
   });
 });
 
@@ -707,7 +847,7 @@ describe('Contas a Pagar: textos em inglês (#163)', () => {
     expect(within(modal).getByLabelText('Accounting period')).toBeVisible();
     expect(within(modal).getByText('Cost Center')).toBeVisible();
     expect(
-      within(modal).getByLabelText('Attached document (invoice, bill or receipt)'),
+      within(modal).getByLabelText('Attached documents (bill, invoice, receipts)'),
     ).toBeVisible();
 
     await user.type(within(modal).getByLabelText('Descrição'), 'Nova');
