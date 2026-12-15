@@ -53,3 +53,12 @@ export function partesNaClinica(instante: Date | string | number): PartesNaClini
     minuto: Number(partes.minute),
   };
 }
+
+/** Primeiro e último dia do mês atual no relógio da clínica (`AAAA-MM-DD`). */
+export function mesAtualDaClinica(agora: Date = new Date()): { de: string; ate: string } {
+  const { dia } = partesNaClinica(agora);
+  const [ano = 0, mes = 0] = dia.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+  const prefixo = dia.slice(0, 8);
+  return { de: `${prefixo}01`, ate: `${prefixo}${String(ultimo).padStart(2, '0')}` };
+}
