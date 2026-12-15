@@ -54,6 +54,10 @@ import { AgendamentoIaService } from './whatsapp/ia/agendamento-ia.service';
 import { LeadsWhatsappService } from './whatsapp/ia/leads-whatsapp.service';
 import { PrimeiroAtendimentoIaService } from './whatsapp/ia/primeiro-atendimento-ia.service';
 import { ResponderPrimeiroAtendimentoConsumer } from './whatsapp/ia/responder-primeiro-atendimento.consumer';
+import { EnviarMensagemWhatsappConsumer } from './whatsapp/enviar-mensagem-whatsapp.consumer';
+import { EnvioWhatsappService } from './whatsapp/envio-whatsapp.service';
+import { ReceberEventoWhatsappConsumer } from './whatsapp/receber-evento-whatsapp.consumer';
+import { RecebimentoWhatsappService } from './whatsapp/recebimento-whatsapp.service';
 import { PrepararEnviosConsumer } from './campanhas/preparar-envios.consumer';
 import { AgendaService } from './agenda/agenda.service';
 import { AgendamentosAtendimentoService } from './agenda/agendamentos-atendimento.service';
@@ -199,6 +203,10 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     LeadsWhatsappService,
     AgendamentoIaService,
     ResponderPrimeiroAtendimentoConsumer,
+    ReceberEventoWhatsappConsumer,
+    EnviarMensagemWhatsappConsumer,
+    RecebimentoWhatsappService,
+    EnvioWhatsappService,
     {
       provide: PROVEDOR_IA,
       useFactory: () => new ProvedorOpenAi(carregarConfigOpenAi(process.env)),

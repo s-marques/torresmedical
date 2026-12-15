@@ -109,6 +109,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'envios_confirmacao',
       'especialidades',
       'estagios_pipeline',
+      'eventos_whatsapp_recebidos',
       'exportacoes_lote',
       'formas_pagamento',
       'fornecedores',

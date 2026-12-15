@@ -75,7 +75,7 @@ describe('DinastiApiCliente', () => {
         name: 'torres-1',
         token: TOKEN,
         webhook: 'http://api/w',
-        events: 'Connected,LoggedOut,PairSuccess,QR',
+        events: 'Connected,LoggedOut,PairSuccess,QR,Message,ReadReceipt',
       },
     });
   });
@@ -104,7 +104,10 @@ describe('DinastiApiCliente', () => {
       url: `${BASE}/session/connect`,
       metodo: 'POST',
       cabecalhos: { token: TOKEN },
-      corpo: { Subscribe: ['Connected', 'LoggedOut', 'PairSuccess', 'QR'], Immediate: true },
+      corpo: {
+        Subscribe: ['Connected', 'LoggedOut', 'PairSuccess', 'QR', 'Message', 'ReadReceipt'],
+        Immediate: true,
+      },
     });
     expect(chamada(fetch, 1)).toMatchObject({
       url: `${BASE}/session/qr`,
@@ -138,6 +141,42 @@ describe('DinastiApiCliente', () => {
       url: `${BASE}/admin/users/abc/full`,
       metodo: 'DELETE',
       cabecalhos: { Authorization: ADMIN },
+    });
+  });
+
+  it('enviarTexto: POST /chat/send/text com o id do sistema; devolve o id do provedor', async () => {
+    const fetch = espiarFetch(
+      resposta(200, { code: 200, data: { Details: 'Sent', Id: '3EB0AAA' }, success: true }),
+      resposta(200, { code: 200, data: { Details: 'Sent' }, success: true }),
+    );
+    const envio = { telefone: '5565988887777', texto: 'Olá', idExterno: '3EB0AAA' };
+
+    await expect(cliente.enviarTexto(TOKEN, envio)).resolves.toBe('3EB0AAA');
+    await expect(cliente.enviarTexto(TOKEN, { ...envio, idExterno: '3EB0BBB' })).resolves.toBe(
+      '3EB0BBB',
+    );
+
+    expect(chamada(fetch)).toEqual({
+      url: `${BASE}/chat/send/text`,
+      metodo: 'POST',
+      cabecalhos: { token: TOKEN, 'Content-Type': 'application/json' },
+      corpo: { Phone: '5565988887777', Body: 'Olá', Id: '3EB0AAA' },
+    });
+  });
+
+  it('assinarEventos: POST /webhook com a URL e todos os eventos', async () => {
+    const fetch = espiarFetch(resposta(200, { data: { webhook: 'http://api/w' } }));
+
+    await cliente.assinarEventos(TOKEN, 'http://api/w');
+
+    expect(chamada(fetch)).toMatchObject({
+      url: `${BASE}/webhook`,
+      metodo: 'POST',
+      cabecalhos: { token: TOKEN },
+      corpo: {
+        webhookurl: 'http://api/w',
+        events: ['Connected', 'LoggedOut', 'PairSuccess', 'QR', 'Message', 'ReadReceipt'],
+      },
     });
   });
 
@@ -189,7 +228,10 @@ describe('EvolutionGoCliente', () => {
     expect(chamada(fetch, 0)).toMatchObject({
       url: `${BASE}/instance/connect`,
       cabecalhos: { apikey: TOKEN },
-      corpo: { webhookUrl: 'http://api/w', subscribe: ['CONNECTION', 'QRCODE'] },
+      corpo: {
+        webhookUrl: 'http://api/w',
+        subscribe: ['CONNECTION', 'QRCODE', 'MESSAGE', 'READ_RECEIPT'],
+      },
     });
   });
 
@@ -222,6 +264,41 @@ describe('EvolutionGoCliente', () => {
       url: `${BASE}/instance/delete/uuid-1`,
       metodo: 'DELETE',
       cabecalhos: { apikey: ADMIN },
+    });
+  });
+
+  it('enviarTexto: POST /send/text com a apikey da instância; id em data.Info.ID', async () => {
+    const fetch = espiarFetch(
+      resposta(200, { message: 'success', data: { Info: { ID: '3EB0CCC' }, Message: {} } }),
+    );
+
+    const id = await cliente.enviarTexto(TOKEN, {
+      telefone: '5565988887777',
+      texto: 'Olá',
+      idExterno: '3EB0CCC',
+    });
+
+    expect(id).toBe('3EB0CCC');
+    expect(chamada(fetch)).toEqual({
+      url: `${BASE}/send/text`,
+      metodo: 'POST',
+      cabecalhos: { apikey: TOKEN, 'Content-Type': 'application/json' },
+      corpo: { number: '5565988887777', text: 'Olá', id: '3EB0CCC' },
+    });
+  });
+
+  it('assinarEventos regrava webhook e eventos pelo /instance/connect', async () => {
+    const fetch = espiarFetch(resposta(200, { message: 'success', data: {} }));
+
+    await cliente.assinarEventos(TOKEN, 'http://api/w');
+
+    expect(chamada(fetch)).toMatchObject({
+      url: `${BASE}/instance/connect`,
+      cabecalhos: { apikey: TOKEN },
+      corpo: {
+        webhookUrl: 'http://api/w',
+        subscribe: ['CONNECTION', 'QRCODE', 'MESSAGE', 'READ_RECEIPT'],
+      },
     });
   });
 });

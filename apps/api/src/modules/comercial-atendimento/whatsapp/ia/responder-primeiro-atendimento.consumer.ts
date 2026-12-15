@@ -11,7 +11,7 @@ const payloadSchema = z.object({ conversaId: z.uuid(), mensagemId: z.uuid() });
 type Payload = z.infer<typeof payloadSchema>;
 
 /**
- * A integração com o provedor (#173) publica `comercial.whatsapp.mensagem-recebida` ao gravar uma
+ * O recebimento pelo webhook do canal (#376) publica `comercial.whatsapp.mensagem-recebida` ao gravar uma
  * mensagem do cliente; este consumidor deixa a IA responder. Idempotente por mensagem. A transação
  * do `handle` inclui a chamada ao modelo (até 2 tentativas de 30 s), por isso o prazo maior.
  */

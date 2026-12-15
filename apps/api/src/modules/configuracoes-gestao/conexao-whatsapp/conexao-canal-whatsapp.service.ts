@@ -18,9 +18,11 @@ import {
   IntegracoesWhatsappService,
   type ConexaoWhatsapp,
 } from '../integracoes-whatsapp/integracoes-whatsapp.service';
+import { EventosWhatsappRecebidosService } from './eventos-whatsapp-recebidos.service';
 import { mesmoNumeroWhatsapp } from './numero-whatsapp';
-import { campo, objeto, type ClienteProvedorWhatsapp } from './provedores/cliente-provedor';
+import type { ClienteProvedorWhatsapp, EnvioTexto } from './provedores/cliente-provedor';
 import { DinastiApiCliente } from './provedores/dinasti-api.cliente';
+import { converterEvento } from './provedores/eventos-provedor';
 import { EvolutionGoCliente } from './provedores/evolution-go.cliente';
 
 const ENTITY = 'CanalWhatsapp';
@@ -54,6 +56,7 @@ export class ConexaoCanalWhatsappService {
     private readonly integracoes: IntegracoesWhatsappService,
     private readonly segredos: SegredosService,
     private readonly audit: AuditService,
+    private readonly recebidos: EventosWhatsappRecebidosService,
   ) {}
 
   async conectar(canalId: string): Promise<ConexaoCanalWhatsapp> {
@@ -100,8 +103,52 @@ export class ConexaoCanalWhatsappService {
   }
 
   /**
+   * Envia um texto pelo provedor do canal (consumidor do comercial, #376). Canal desconectado,
+   * sem integração ou Cloud API: 422 (a mensagem fica com falha); sem resposta do provedor:
+   * `WHATSAPP_PROVEDOR_INDISPONIVEL` (o consumidor tenta de novo).
+   */
+  async enviarTexto(canalId: string, envio: EnvioTexto): Promise<string> {
+    const canal = await this.carregar(canalId);
+    const credenciais = canal.status === 'CONECTADO' ? this.credenciais(canal) : null;
+    if (!credenciais) {
+      throw new BusinessException(
+        'CANAL_WHATSAPP_DESCONECTADO',
+        'O canal do WhatsApp não está conectado.',
+      );
+    }
+    const cliente = await this.cliente(canal.tipo);
+    return cliente.enviarTexto(credenciais.token, envio);
+  }
+
+  /**
+   * Regrava o webhook e os eventos assinados das instâncias que já existem, para os canais
+   * conectados antes da #376 passarem a receber mensagens sem ler outro QR Code. Melhor
+   * esforço, canal a canal: devolve quantos foram atualizados.
+   */
+  async assinarEventosDosCanais(): Promise<number> {
+    const canais = await this.txHost.tx.canalWhatsapp.findMany({
+      where: { deletedAt: null, instanciaId: { not: null }, tipo: { not: 'CLOUD_API' } },
+    });
+    let total = 0;
+    for (const canal of canais) {
+      const credenciais = this.credenciais(canal);
+      if (!credenciais?.webhookUrl) continue;
+      try {
+        const cliente = await this.cliente(canal.tipo);
+        await cliente.assinarEventos(credenciais.token, credenciais.webhookUrl);
+        total += 1;
+      } catch {
+        this.logger.warn(`Canal ${canal.id}: não foi possível atualizar os eventos do webhook`);
+      }
+    }
+    return total;
+  }
+
+  /**
    * Webhook do provedor (rota pública). O segredo da URL é a credencial: sem canal ou com
-   * segredo diferente, 404. O corpo nunca vai para o log (pode trazer token e mensagens).
+   * segredo diferente, 404. Eventos de conexão mudam o status; mensagens e recibos vão para a
+   * caixa de entrada e a fila (#376). O corpo nunca vai para o log (pode trazer token e
+   * mensagens).
    */
   async webhook(canalId: string, segredo: string, corpo: unknown): Promise<void> {
     const canal = await this.txHost.tx.canalWhatsapp.findFirst({
@@ -111,9 +158,19 @@ export class ConexaoCanalWhatsappService {
     if (!canal || !esperado || !iguais(segredo, esperado)) {
       throw new BusinessException(ErrorCode.NOT_FOUND, NAO_ENCONTRADO, { status: 404 });
     }
-    const evento = campo(objeto(corpo), 'eventType', 'event', 'type');
-    if (typeof evento !== 'string') return;
+    if (canal.tipo === 'CLOUD_API') return;
+    const evento = converterEvento(canal.tipo, corpo);
+    if (evento.tipo === 'MENSAGEM' || evento.tipo === 'RECIBO') {
+      await this.recebidos.registrar(canal.id, evento);
+    } else if (evento.tipo === 'CONEXAO') {
+      await this.eventoDeConexao(canal, evento.nome);
+    } else {
+      // Só o motivo: nada da mensagem.
+      this.logger.debug(`Canal ${canal.id}: evento do WhatsApp descartado (${evento.motivo})`);
+    }
+  }
 
+  private async eventoDeConexao(canal: CanalWhatsapp, evento: string): Promise<void> {
     if (EVENTOS_DESVINCULADO.has(evento)) {
       await this.gravarStatus(canal, 'DESCONECTADO', USUARIO_SISTEMA);
     } else if (EVENTOS_QR.has(evento) && canal.status !== 'CONECTADO') {

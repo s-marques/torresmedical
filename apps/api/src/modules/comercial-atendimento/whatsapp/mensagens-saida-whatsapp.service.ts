@@ -17,7 +17,7 @@ export interface MensagemSaida {
 /**
  * Mensagens que o sistema manda sozinho (campanhas e mensagens automáticas). Grava a mensagem
  * "Pendente" na conversa do paciente no canal e publica `comercial.whatsapp.enviar-mensagem`,
- * como o envio do atendente; quem fala com o provedor é a integração (issue própria).
+ * como o envio do atendente; quem fala com o provedor é o `EnvioWhatsappService` (#376).
  */
 @Injectable()
 export class MensagensSaidaWhatsappService {
@@ -48,7 +48,7 @@ export class MensagensSaidaWhatsappService {
       update: {},
     });
     // Usa a conversa aberta do contato no canal; sem ela, abre uma já finalizada, para não
-    // entrar na fila de atendimento. A resposta do cliente reabre a conversa (integração).
+    // entrar na fila de atendimento. A resposta do cliente reabre a conversa (#376).
     const conversa =
       (await tx.conversaWhatsapp.findFirst({
         where: { contatoId: contato.id, canalId: saida.canalId, status: { not: 'FINALIZADA' } },

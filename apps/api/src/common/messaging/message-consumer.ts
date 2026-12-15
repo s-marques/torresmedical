@@ -39,6 +39,13 @@ export const MessageConsumer = DiscoveryService.createDecorator<MessageConsumerO
  */
 export abstract class BaseConsumer<P = unknown> {
   abstract handle(envelope: MessageEnvelope<P>): Promise<void>;
+
+  /**
+   * Opcional: chamado quando `handle` esgota as tentativas, antes da ida para a DLQ (ex.: marcar
+   * o registro como falha). Roda na sua própria transação, com o usuário do envelope; um erro
+   * aqui só vai para o log.
+   */
+  onDeadLetter?(envelope: MessageEnvelope<P>): Promise<void>;
 }
 
 export function assertConsumerOptions(options: MessageConsumerOptions): void {

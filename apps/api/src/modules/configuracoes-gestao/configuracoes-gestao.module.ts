@@ -21,6 +21,8 @@ import {
   WebhookCanalWhatsappController,
 } from './conexao-whatsapp/conexao-canal-whatsapp.controller';
 import { ConexaoCanalWhatsappService } from './conexao-whatsapp/conexao-canal-whatsapp.service';
+import { AssinaturaEventosWhatsapp } from './conexao-whatsapp/assinatura-eventos-whatsapp';
+import { EventosWhatsappRecebidosService } from './conexao-whatsapp/eventos-whatsapp-recebidos.service';
 import { ConfiguracoesController } from './configuracoes/configuracoes.controller';
 import { ConfiguracoesService } from './configuracoes/configuracoes.service';
 import { EmpresasService } from './empresas/empresas.service';
@@ -79,6 +81,7 @@ const SERVICES = [
   CanaisWhatsappService,
   IntegracoesWhatsappService,
   ConexaoCanalWhatsappService,
+  EventosWhatsappRecebidosService,
   UsuariosLookupService,
 ];
 
@@ -128,6 +131,7 @@ const SERVICES = [
     RelatoriosGestao,
     AnalisarAiGrowthConsumer,
     GerarExportacaoLoteConsumer,
+    AssinaturaEventosWhatsapp,
   ],
   exports: SERVICES,
 })

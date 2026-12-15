@@ -74,6 +74,18 @@ describe('ProcessedEventsService', () => {
     ).rejects.toThrow('x');
   });
 
+  it('runInContext: transação com o usuário do envelope, sem registrar o evento', async () => {
+    const { service, processedEvent, txHost, context } = setup();
+    const handler = jest.fn().mockResolvedValue(undefined);
+
+    await service.runInContext(envelope, handler);
+
+    expect(context.setUserId).toHaveBeenCalledWith('u-1');
+    expect(txHost.withTransaction).toHaveBeenCalled();
+    expect(handler).toHaveBeenCalled();
+    expect(processedEvent.createMany).not.toHaveBeenCalled();
+  });
+
   it('apaga os registros fora da janela de retenção', async () => {
     const { service, processedEvent } = setup();
 
