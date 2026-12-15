@@ -13,11 +13,20 @@ describe('canal WhatsApp', () => {
     expect(
       createCanalWhatsappSchema.parse({ nome: '  Recepção ', numero: '(65) 99999-0000' }),
     ).toEqual({
+      tipo: 'DINASTI_API',
       nome: 'Recepção',
       numero: '5565999990000',
       profissionalId: null,
       usuarioIds: [],
     });
+  });
+
+  it('cria: provedor DinastiAPI ou Evolution Go; Cloud API não é aceito', () => {
+    const base = { nome: 'Recepção', numero: '65999990000' };
+    expect(createCanalWhatsappSchema.parse({ ...base, tipo: 'EVOLUTION_GO' }).tipo).toBe(
+      'EVOLUTION_GO',
+    );
+    expect(createCanalWhatsappSchema.safeParse({ ...base, tipo: 'CLOUD_API' }).success).toBe(false);
   });
 
   it('cria: mensagens dos obrigatórios vazios', () => {

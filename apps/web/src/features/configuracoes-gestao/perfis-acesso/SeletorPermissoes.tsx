@@ -29,6 +29,7 @@ const CHAVE_EXTRA: Readonly<Record<(typeof PERMISSOES_EXTRAS)[number], string>> 
   'configuracoes-gestao.exportacao-lote.ver': 'verExportacaoLote',
   'configuracoes-gestao.exportacao-lote.executar': 'executarExportacaoLote',
   'financeiro.contas-pagar.aprovar': 'aprovarContaPagar',
+  'configuracoes-gestao.integracoes-whatsapp.gerir': 'gerirIntegracoesWhatsapp',
 };
 
 export interface SeletorPermissoesProps {

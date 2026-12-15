@@ -1573,6 +1573,7 @@ model DocumentoConhecimento {
 enum CanalWhatsappTipo {
   DINASTI_API
   CLOUD_API
+  EVOLUTION_GO
 
   @@map("canal_whatsapp_tipo")
 }
@@ -1608,6 +1609,20 @@ model CanalWhatsapp {
 
   @@index([profissionalId])
   @@map("canais_whatsapp")
+}
+
+/// Dono: configuracoes-gestao. Conexão com o gateway de WhatsApp instalado na VPS (Minha Empresa ›
+/// Integrações, #374): um registro por provedor. O token é cifrado (`SegredosService`) e nunca
+/// volta na API; o nome termina em "token" para o audit_log também o descartar.
+model IntegracaoWhatsapp {
+  id        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provedor  CanalWhatsappTipo @unique
+  baseUrl   String            @map("base_url")
+  token     String
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("integracoes_whatsapp")
 }
 
 /// Dono: configuracoes-gestao. Usuários com acesso ao canal (modal "Usuários"). Canal sem

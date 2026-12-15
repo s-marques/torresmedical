@@ -36,7 +36,18 @@ interface Contexto {
 const CORHEX = /^#[0-9a-fA-F]{6}$/;
 const COR_NEUTRA = '#000000';
 
-const TIPO_INPUT = { texto: 'text', email: 'email', senha: 'password' } as const;
+const TIPO_INPUT = {
+  texto: 'text',
+  email: 'email',
+  senha: 'password',
+  segredo: 'password',
+} as const;
+
+/** `segredo` (token de integração) não pode receber a senha de login salva no navegador. */
+const AUTOCOMPLETE: Partial<Record<keyof typeof TIPO_INPUT, string>> = {
+  senha: 'current-password',
+  segredo: 'new-password',
+};
 
 function texto({ campo, aria, props }: Contexto, tipo: keyof typeof TIPO_INPUT) {
   return (
@@ -47,7 +58,7 @@ function texto({ campo, aria, props }: Contexto, tipo: keyof typeof TIPO_INPUT) 
       value={campo.value ?? ''}
       placeholder={props.placeholder}
       disabled={props.disabled}
-      autoComplete={tipo === 'senha' ? 'current-password' : undefined}
+      autoComplete={AUTOCOMPLETE[tipo]}
     />
   );
 }

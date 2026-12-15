@@ -113,6 +113,7 @@ describe('CanaisWhatsappService', () => {
 
   describe('create', () => {
     const ENTRADA = {
+      tipo: 'DINASTI_API' as const,
       nome: 'Recepção',
       numero: '5565999990000',
       profissionalId: null,
@@ -128,6 +129,7 @@ describe('CanaisWhatsappService', () => {
       expect(canalWhatsapp.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: {
+            tipo: 'DINASTI_API',
             nome: 'Recepção',
             numero: '5565999990000',
             profissionalId: null,

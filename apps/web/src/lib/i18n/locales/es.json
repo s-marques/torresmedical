@@ -2215,6 +2215,10 @@
       "aprovarContaPagar": {
         "nome": "Aprobar cuentas por pagar",
         "descricao": "Aprobar o rechazar la cuenta antes del pago."
+      },
+      "gerirIntegracoesWhatsapp": {
+        "nome": "Configurar integraciones de WhatsApp",
+        "descricao": "Ver y cambiar la conexión con DinastiAPI y Evolution Go."
       }
     }
   },
@@ -3188,6 +3192,44 @@
       "logo": "Logo de la Empresa",
       "trocarLogo": "Cambiar logo",
       "logoAlt": "Logo de la empresa"
+    },
+    "integracoes": {
+      "google": {
+        "descricao": "Conecte su agenda de Google para sincronizar las consultas.",
+        "nenhuma": "Ninguna cuenta de Google conectada.",
+        "conectar": "Conectar Google Calendar"
+      },
+      "whatsapp": {
+        "titulo": "WhatsApp",
+        "descricao": "Servidores de WhatsApp instalados en la VPS. Cada canal elige su proveedor en Agentes IA.",
+        "erroCarregar": "No se pudieron cargar las integraciones de WhatsApp.",
+        "configurado": "Configurado",
+        "naoConfigurado": "No configurado",
+        "baseUrl": "URL del servidor",
+        "baseUrlDica": "Dirección que usa la API del sistema para comunicarse con el proveedor.",
+        "tokenManter": "En blanco, mantiene el token ya guardado.",
+        "DINASTI_API": {
+          "token": "Token de administrador",
+          "tokenDica": "Valor de DINASTIAPI_ADMIN_TOKEN en el servidor."
+        },
+        "EVOLUTION_GO": {
+          "token": "Clave global",
+          "tokenDica": "Valor de GLOBAL_API_KEY en el servidor."
+        },
+        "salvo": "Configuración de WhatsApp guardada.",
+        "removido": "Configuración de WhatsApp eliminada.",
+        "testar": "Probar conexión",
+        "remover": "Eliminar configuración",
+        "removerTitulo": "¿Eliminar la configuración de {{provedor}}?",
+        "removerDescricao": "Los canales de este proveedor quedan sin conexión hasta que se configure de nuevo.",
+        "resultado": {
+          "OK": "Conexión OK: servidor activo y token aceptado.",
+          "SEM_RESPOSTA": "El servidor no respondió. Verifique la URL y si está en funcionamiento.",
+          "INDISPONIVEL": "El servidor respondió, pero no está disponible (HTTP {{status}}). Verifique si la licencia está activada.",
+          "NAO_AUTORIZADO": "El servidor rechazó el token (HTTP {{status}}).",
+          "ERRO_HTTP": "Respuesta inesperada del servidor (HTTP {{status}})."
+        }
+      }
     }
   },
   "entradaCompras": {

@@ -27,6 +27,8 @@ import { AgenteInstrucoesExtrasService } from './instrucoes-agente/agente-instru
 import { AgenteInstrucoesService } from './instrucoes-agente/agente-instrucoes.service';
 import { AgenteRegrasController } from './instrucoes-agente/agente-regras.controller';
 import { AgenteRegrasService } from './instrucoes-agente/agente-regras.service';
+import { IntegracoesWhatsappController } from './integracoes-whatsapp/integracoes-whatsapp.controller';
+import { IntegracoesWhatsappService } from './integracoes-whatsapp/integracoes-whatsapp.service';
 import { ConsultaCepService } from './minha-empresa/consulta-cep.service';
 import { MinhaEmpresaController } from './minha-empresa/minha-empresa.controller';
 import { MinhaEmpresaService } from './minha-empresa/minha-empresa.service';
@@ -70,12 +72,13 @@ const SERVICES = [
   UsuariosService,
   PerfisLookupService,
   CanaisWhatsappService,
+  IntegracoesWhatsappService,
   UsuariosLookupService,
 ];
 
 /**
  * Módulo CONFIGURAÇÕES / GESTÃO do inventário. Dono das entidades Empresa, Unidade,
- * Tipo de Agendamento, Resposta Rápida, Documento de Conhecimento, Perfil de Acesso, Usuário e Canal WhatsApp.
+ * Tipo de Agendamento, Resposta Rápida, Documento de Conhecimento, Perfil de Acesso, Usuário, Canal WhatsApp e Integração WhatsApp.
  */
 @Module({
   // Os relatórios GES-02 a GES-04 usam services exportados destes módulos (que usam os daqui).
@@ -99,6 +102,7 @@ const SERVICES = [
     AiGrowthController,
     ExportacaoLoteController,
     CanaisWhatsappController,
+    IntegracoesWhatsappController,
     PerfisAcessoController,
     UsuariosController,
     PoliticaSegurancaController,

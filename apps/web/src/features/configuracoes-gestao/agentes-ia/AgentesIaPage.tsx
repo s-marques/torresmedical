@@ -1,5 +1,6 @@
 import {
   CANAL_WHATSAPP_STATUS_ROTULO,
+  CANAL_WHATSAPP_TIPO_ROTULO,
   formatarTelefoneWhatsapp,
   type CanalWhatsapp,
   type CanalWhatsappStatus,
@@ -35,8 +36,6 @@ const TOM_STATUS: Record<CanalWhatsappStatus, TomStatus> = {
   DESCONECTADO: 'perigo',
   AGUARDANDO_QR: 'alerta',
 };
-
-const ROTULO_TIPO = { DINASTI_API: 'DinastiAPI', CLOUD_API: 'Cloud API' } as const;
 
 function BotaoIcone({
   rotulo,
@@ -100,7 +99,7 @@ function CardCanal({ canal, onEditar, onUsuarios, onExcluir }: Readonly<CardCana
         <dd className="text-right font-mono">{formatarTelefoneWhatsapp(canal.numero)}</dd>
         <dt className="text-muted-foreground">Tipo</dt>
         <dd className="justify-self-end">
-          <Badge variant="secondary">{ROTULO_TIPO[canal.tipo]}</Badge>
+          <Badge variant="secondary">{CANAL_WHATSAPP_TIPO_ROTULO[canal.tipo]}</Badge>
         </dd>
         <dt className="text-muted-foreground">Status</dt>
         <dd className="justify-self-end">

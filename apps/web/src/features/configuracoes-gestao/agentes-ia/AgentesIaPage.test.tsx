@@ -226,7 +226,11 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
     await user.click(screen.getByRole('button', { name: 'Novo Canal' }));
     const modal = within(await screen.findByRole('dialog', { name: 'Novo Canal WhatsApp' }));
 
-    expect(modal.getByText('DinastiAPI')).toBeVisible();
+    expect(modal.getByRole('tab', { name: 'DinastiAPI' })).toHaveAttribute('aria-selected', 'true');
+    expect(modal.getByRole('tab', { name: 'Evolution Go' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
     expect(modal.getByPlaceholderText('Ex: Recepcao Principal')).toHaveValue('');
     expect(modal.getByPlaceholderText('+55 (11) 99999-9999')).toHaveValue('');
     expect(modal.getByText('Usuarios com acesso')).toBeVisible();
@@ -273,6 +277,7 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(corpo).toEqual({
+      tipo: 'DINASTI_API',
       nome: 'Financeiro',
       numero: '5565999990000',
       profissionalId: null,
@@ -281,6 +286,35 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
     expect(
       chamadasPara(fetchMock, API).filter(([, i]) => !i?.method || i.method === 'GET'),
     ).toHaveLength(2);
+  });
+
+  it('Novo Canal: a aba Evolution Go grava o provedor do canal (#374)', async () => {
+    let corpo: Record<string, unknown> = {};
+    const fetchMock = api({
+      rotas: {
+        [API]: (init) => {
+          if (init?.method !== 'POST') return pagina(CANAIS);
+          corpo = corpoDe(init);
+          return json(canal({ id: '00000000-0000-4000-8000-0000000000c4' }), 201);
+        },
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await screen.findByText('Recepção');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Canal' }));
+    const modal = within(await screen.findByRole('dialog', { name: 'Novo Canal WhatsApp' }));
+    await user.click(modal.getByRole('tab', { name: 'Evolution Go' }));
+    expect(modal.getByRole('tab', { name: 'Evolution Go' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.type(modal.getByPlaceholderText('Ex: Recepcao Principal'), 'Comercial');
+    await user.type(modal.getByPlaceholderText('+55 (11) 99999-9999'), '(65) 98888-0000');
+    await user.click(modal.getByRole('button', { name: 'Criar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({ tipo: 'EVOLUTION_GO', nome: 'Comercial' });
   });
 
   it('número já usado (400 da API) aparece no campo', async () => {
