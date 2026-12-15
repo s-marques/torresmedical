@@ -16,6 +16,11 @@ import { BypassAgenteController } from './bypass-agente/bypass-agente.controller
 import { BypassAgenteService } from './bypass-agente/bypass-agente.service';
 import { CanaisWhatsappController } from './canais-whatsapp/canais-whatsapp.controller';
 import { CanaisWhatsappService } from './canais-whatsapp/canais-whatsapp.service';
+import {
+  ConexaoCanalWhatsappController,
+  WebhookCanalWhatsappController,
+} from './conexao-whatsapp/conexao-canal-whatsapp.controller';
+import { ConexaoCanalWhatsappService } from './conexao-whatsapp/conexao-canal-whatsapp.service';
 import { ConfiguracoesController } from './configuracoes/configuracoes.controller';
 import { ConfiguracoesService } from './configuracoes/configuracoes.service';
 import { EmpresasService } from './empresas/empresas.service';
@@ -73,6 +78,7 @@ const SERVICES = [
   PerfisLookupService,
   CanaisWhatsappService,
   IntegracoesWhatsappService,
+  ConexaoCanalWhatsappService,
   UsuariosLookupService,
 ];
 
@@ -102,6 +108,8 @@ const SERVICES = [
     AiGrowthController,
     ExportacaoLoteController,
     CanaisWhatsappController,
+    ConexaoCanalWhatsappController,
+    WebhookCanalWhatsappController,
     IntegracoesWhatsappController,
     PerfisAcessoController,
     UsuariosController,

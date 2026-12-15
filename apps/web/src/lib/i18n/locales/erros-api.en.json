@@ -87,5 +87,9 @@
   "CEP_SERVICO_INDISPONIVEL": "ZIP code lookup unavailable",
   "INTEGRACAO_WHATSAPP_TOKEN_OBRIGATORIO": "Enter the token",
   "INTEGRACAO_WHATSAPP_NAO_CONFIGURADA": "WhatsApp provider not configured",
-  "INTEGRACAO_WHATSAPP_TOKEN_ILEGIVEL": "The saved token cannot be read. Save the token again."
+  "INTEGRACAO_WHATSAPP_TOKEN_ILEGIVEL": "The saved token cannot be read. Save the token again.",
+  "CANAL_WHATSAPP_SEM_INTEGRACAO": "Set up this provider connection in My Company › Integrations.",
+  "CANAL_WHATSAPP_SEM_QR_CODE": "Cloud API channels are not connected by QR code.",
+  "WHATSAPP_PROVEDOR_INDISPONIVEL": "The WhatsApp server did not respond. Try again in a moment.",
+  "WHATSAPP_PROVEDOR_RECUSOU": "The WhatsApp server rejected the operation."
 }

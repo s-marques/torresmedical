@@ -3289,6 +3289,27 @@
       "OUTRO": "Other subject"
     }
   },
+  "agentesIa": {
+    "conexao": {
+      "conectar": "Connect",
+      "desconectar": "Disconnect",
+      "titulo": "Connect {{nome}}",
+      "gerandoQr": "Generating the QR code…",
+      "aguardandoQr": "Waiting for the provider's QR code…",
+      "qrAlt": "QR code to connect the channel's WhatsApp",
+      "passo1": "On the phone with number {{numero}}, open WhatsApp.",
+      "passo2": "Tap More options (⋮) or Settings, then Linked devices.",
+      "passo3": "Tap Link a device and point the camera at this QR code.",
+      "aguardandoLeitura": "Waiting for the QR code to be scanned…",
+      "conectado": "Channel connected. The number {{numero}} is ready to use.",
+      "numeroDiferente": "The QR code was scanned by another number and the device was disconnected. Scan a new QR code on the phone with number {{numero}}.",
+      "gerarNovoQr": "Generate new QR code",
+      "erroConectar": "Could not start the connection with the provider.",
+      "erroConsultar": "Could not check the connection status.",
+      "confirmarTitulo": "Disconnect the \"{{nome}}\" channel?",
+      "confirmarDescricao": "The number is removed from linked devices; to reconnect, a new QR code must be scanned."
+    }
+  },
   "monitoramentoIa": {
     "titulo": "AI Monitoring",
     "descricao": "Track the quality of the AI first response and the LGPD controls.",

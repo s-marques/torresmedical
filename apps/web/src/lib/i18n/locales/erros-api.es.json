@@ -87,5 +87,9 @@
   "CEP_SERVICO_INDISPONIVEL": "Consulta de código postal no disponible",
   "INTEGRACAO_WHATSAPP_TOKEN_OBRIGATORIO": "Ingrese el token",
   "INTEGRACAO_WHATSAPP_NAO_CONFIGURADA": "Proveedor de WhatsApp no configurado",
-  "INTEGRACAO_WHATSAPP_TOKEN_ILEGIVEL": "El token guardado no se puede leer. Guarde el token de nuevo."
+  "INTEGRACAO_WHATSAPP_TOKEN_ILEGIVEL": "El token guardado no se puede leer. Guarde el token de nuevo.",
+  "CANAL_WHATSAPP_SEM_INTEGRACAO": "Configure la conexión de este proveedor en Mi Empresa › Integraciones.",
+  "CANAL_WHATSAPP_SEM_QR_CODE": "Los canales Cloud API no se conectan por código QR.",
+  "WHATSAPP_PROVEDOR_INDISPONIVEL": "El servidor de WhatsApp no respondió. Inténtelo de nuevo en unos instantes.",
+  "WHATSAPP_PROVEDOR_RECUSOU": "El servidor de WhatsApp rechazó la operación."
 }

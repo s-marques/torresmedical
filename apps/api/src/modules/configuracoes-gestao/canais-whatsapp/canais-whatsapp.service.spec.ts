@@ -1,6 +1,7 @@
 import type { TransactionHost } from '@nestjs-cls/transactional';
 import type { RequestContextService } from '../../../common/context/request-context.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { ConexaoCanalWhatsappService } from '../conexao-whatsapp/conexao-canal-whatsapp.service';
 import { CanaisWhatsappService } from './canais-whatsapp.service';
 
 const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
@@ -40,8 +41,13 @@ function setup(userId: string | null = USUARIO) {
     tx: { canalWhatsapp, canalWhatsappUsuario, usuario },
   } as unknown as TransactionHost<PrismaAdapter>;
   const contexto = { getUserId: jest.fn().mockReturnValue(userId ?? undefined) };
-  const service = new CanaisWhatsappService(txHost, contexto as unknown as RequestContextService);
-  return { service, canalWhatsapp, canalWhatsappUsuario, usuario };
+  const conexao = { removerInstancia: jest.fn().mockResolvedValue(undefined) };
+  const service = new CanaisWhatsappService(
+    txHost,
+    contexto as unknown as RequestContextService,
+    conexao as unknown as ConexaoCanalWhatsappService,
+  );
+  return { service, canalWhatsapp, canalWhatsappUsuario, usuario, conexao };
 }
 
 describe('CanaisWhatsappService', () => {
@@ -198,11 +204,12 @@ describe('CanaisWhatsappService', () => {
     expect(usuario.count).not.toHaveBeenCalled();
   });
 
-  it('remove: exclusão lógica', async () => {
-    const { service, canalWhatsapp } = setup();
+  it('remove: remove a instância no provedor e faz a exclusão lógica', async () => {
+    const { service, canalWhatsapp, conexao } = setup();
 
     await service.remove(ID);
 
+    expect(conexao.removerInstancia).toHaveBeenCalledWith(expect.objectContaining({ id: ID }));
     expect(canalWhatsapp.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: ID }, data: { deletedAt: expect.any(Date) } }),
     );

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CANAL_WHATSAPP_NUMERO_INVALIDO,
+  conexaoCanalWhatsappSchema,
   createCanalWhatsappSchema,
   definirUsuariosCanalWhatsappSchema,
   updateCanalWhatsappSchema,
@@ -66,5 +67,17 @@ describe('canal WhatsApp', () => {
       usuarioIds: [],
     });
     expect(definirUsuariosCanalWhatsappSchema.safeParse({ usuarioIds: ['x'] }).success).toBe(false);
+  });
+
+  it('conexão: só aceita o QR Code como imagem PNG em base64', () => {
+    const base = { status: 'AGUARDANDO_QR', numeroDiferente: false };
+    expect(
+      conexaoCanalWhatsappSchema.safeParse({ ...base, qrCode: 'data:image/png;base64,iVBORw0K' })
+        .success,
+    ).toBe(true);
+    expect(conexaoCanalWhatsappSchema.safeParse({ ...base, qrCode: null }).success).toBe(true);
+    expect(
+      conexaoCanalWhatsappSchema.safeParse({ ...base, qrCode: 'javascript:alert(1)' }).success,
+    ).toBe(false);
   });
 });
