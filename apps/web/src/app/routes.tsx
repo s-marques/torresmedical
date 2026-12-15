@@ -8,7 +8,9 @@ import { RedefinirSenhaPage } from './pages/auth/RedefinirSenhaPage';
 import { TrocarSenhaPage } from './pages/auth/TrocarSenhaPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PageErrorPage } from './pages/PageErrorPage';
+import { PaginaAprovacaoContasPagar } from './pages/PaginaAprovacaoContasPagar';
 import { PaginaDaTela } from './pages/PaginaDaTela';
+import { ROTA_APROVACAO_CONTAS_PAGAR } from './rotas-extras';
 
 /** Página pública da pesquisa do profissional (link com token recebido pelo WhatsApp, sem login). */
 export const ROTA_RESPONDER_PESQUISA_PROFISSIONAL = '/pesquisa-profissional/responder';
@@ -60,6 +62,10 @@ export const ROTAS: RouteObject[] = [
             errorElement: <PageErrorPage />,
             children: [
               ...TELAS.map((tela) => ({ path: tela.rota, element: <PaginaDaTela tela={tela} /> })),
+              {
+                path: ROTA_APROVACAO_CONTAS_PAGAR,
+                element: <PaginaAprovacaoContasPagar />,
+              },
               ...ROTAS_DE_DESENVOLVIMENTO,
               { path: '*', element: <NotFoundPage /> },
             ],

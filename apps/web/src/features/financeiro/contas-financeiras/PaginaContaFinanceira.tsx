@@ -25,6 +25,8 @@ export interface PaginaContaFinanceiraProps<C extends { id: string; descricao: s
   onExcluir: (conta: C) => Promise<unknown>;
   /** Abas da tela, logo abaixo do cabeçalho (ex.: Contas a Pagar tem Divergências e Centros de Custo). */
   abas?: ReactNode;
+  /** Botões ao lado de "Nova Conta" (ex.: "Aprovações" em Contas a Pagar). */
+  acoesExtras?: ReactNode;
   /** Modais da tela (cadastro, edição, detalhe...). */
   children: ReactNode;
 }
@@ -42,6 +44,7 @@ export function PaginaContaFinanceira<C extends { id: string; descricao: string 
   onCancelarExclusao,
   onExcluir,
   abas,
+  acoesExtras,
   children,
 }: Readonly<PaginaContaFinanceiraProps<C>>) {
   return (
@@ -50,12 +53,15 @@ export function PaginaContaFinanceira<C extends { id: string; descricao: string 
         titulo={titulo}
         descricao={descricao}
         acoes={
-          <SePermitido permissao={permissaoCriar}>
-            <Button type="button" onClick={onCriar}>
-              <PlusIcon aria-hidden />
-              Nova Conta
-            </Button>
-          </SePermitido>
+          <>
+            {acoesExtras}
+            <SePermitido permissao={permissaoCriar}>
+              <Button type="button" onClick={onCriar}>
+                <PlusIcon aria-hidden />
+                Nova Conta
+              </Button>
+            </SePermitido>
+          </>
         }
       />
       {abas}

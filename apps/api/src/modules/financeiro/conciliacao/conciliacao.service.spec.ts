@@ -31,7 +31,6 @@ const PAGAR = {
   status: 'PAGO' as 'PAGO' | 'PENDENTE' | 'CANCELADO',
   competencia: null,
   centroCustoId: null,
-  documentoArquivoId: null,
   numeroParcela: null,
   grupoParcelaId: null,
   dataEmissao: new Date('2026-10-01T00:00:00.000Z'),

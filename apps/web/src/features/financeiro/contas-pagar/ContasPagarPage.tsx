@@ -14,6 +14,10 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { mesAtualDaClinica } from '@/lib/fuso-clinica';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { SePermitido } from '@/components/shared/SePermitido';
+import { Button } from '@/components/ui/button';
+import { ROTA_APROVACAO_CONTAS_PAGAR } from '@/app/rotas-extras';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import type {
   AcaoLinha,
@@ -218,6 +222,16 @@ function AbaContas({ abas }: Readonly<{ abas: ReactNode }>) {
       permissaoCriar="financeiro.contas-pagar.criar"
       onCriar={() => setCriando(true)}
       abas={abas}
+      acoesExtras={
+        <SePermitido permissao="financeiro.contas-pagar.aprovar">
+          <Button asChild variant="outline">
+            <Link to={ROTA_APROVACAO_CONTAS_PAGAR}>
+              <CheckCircle2Icon aria-hidden />
+              {t('contasPagar.aprovacaoTela.abrir')}
+            </Link>
+          </Button>
+        </SePermitido>
+      }
       grid={{
         url: URL_CONTAS_PAGAR,
         schema: contaPagarPageSchema,

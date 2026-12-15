@@ -22,7 +22,6 @@ const PERMISSOES = [
   'financeiro.contas-pagar.exportar',
 ] as const;
 const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
-const ARQUIVO_ID = '00000000-0000-4000-8000-0000000000a1';
 
 describe('Contas a Pagar (e2e)', () => {
   let app: INestApplication;
@@ -255,9 +254,18 @@ describe('Contas a Pagar (e2e)', () => {
     });
   });
 
-  describe('competência, centro de custo e anexo do documento (#163)', () => {
+  describe('competência, centro de custo e anexos (#163, #379)', () => {
     it('201: grava competência, centro de custo e anexo; audita CREATE com os campos', async () => {
       const centro = await prisma.centroCusto.create({ data: { nome: 'Administrativo' } });
+      const arquivo = await prisma.arquivo.create({
+        data: {
+          uso: 'documento-conta-pagar',
+          nomeOriginal: 'boleto.pdf',
+          contentType: 'application/pdf',
+          tamanho: 10,
+          chave: 'e2e/boleto-163.pdf',
+        },
+      });
       const res = await http()
         .post(BASE)
         .send({
@@ -266,21 +274,21 @@ describe('Contas a Pagar (e2e)', () => {
           dataVencimento: '2099-12-10',
           competencia: '2026-11',
           centroCustoId: centro.id,
-          documentoArquivoId: ARQUIVO_ID,
+          anexosArquivoIds: [arquivo.id],
         })
         .expect(201);
       expect(contaPagarSchema.parse(res.body)).toMatchObject({
         competencia: '2026-11',
         centroCustoId: centro.id,
         centroCustoNome: 'Administrativo',
-        documentoArquivoId: ARQUIVO_ID,
+        anexos: [expect.objectContaining({ arquivoId: arquivo.id, nome: 'boleto.pdf' })],
       });
       await expectAudit(prisma, {
         action: 'CREATE',
         entity: ENTITY,
         entityId: res.body.id,
         before: null,
-        after: { competencia: '2026-11', centroCustoId: centro.id, documentoArquivoId: ARQUIVO_ID },
+        after: { competencia: '2026-11', centroCustoId: centro.id },
         userId: usuario.id,
       });
     });

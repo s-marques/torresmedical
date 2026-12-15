@@ -21,6 +21,7 @@ import { ContasBancariasController } from './contas-bancarias/contas-bancarias.c
 import { ContasBancariasService } from './contas-bancarias/contas-bancarias.service';
 import { ContasPagarController } from './contas-pagar/contas-pagar.controller';
 import { ContasPagarDivergenciasService } from './contas-pagar/contas-pagar-divergencias.service';
+import { ContasPagarAnexosService } from './contas-pagar/contas-pagar-anexos.service';
 import { ContasPagarDuplicidadeService } from './contas-pagar/contas-pagar-duplicidade.service';
 import { ContasPagarService } from './contas-pagar/contas-pagar.service';
 import { ContasReceberController } from './contas-receber/contas-receber.controller';
@@ -73,6 +74,7 @@ import { RelatoriosFinanceiro } from './relatorios/relatorios-financeiro';
     ContasBancariasService,
     ContasPagarService,
     ContasPagarDuplicidadeService,
+    ContasPagarAnexosService,
     ContasPagarDivergenciasService,
     ContasReceberService,
     ConciliacaoService,

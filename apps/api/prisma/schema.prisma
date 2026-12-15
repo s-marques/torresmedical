@@ -3176,8 +3176,6 @@ model ContaPagar {
   /// Competência contábil (`AAAA-MM`).
   competencia        String?                    @db.VarChar(7)
   centroCustoId      String?                    @map("centro_custo_id") @db.Uuid
-  /// Boleto, fatura ou NF enviado em `/api/arquivos` (uso `documento-conta-pagar`), sem FK.
-  documentoArquivoId String?                    @map("documento_arquivo_id") @db.Uuid
   createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime?                  @map("deleted_at") @db.Timestamptz(3)
@@ -3186,6 +3184,7 @@ model ContaPagar {
   planoConta     PlanoConta?       @relation(fields: [planoContaId], references: [id], onDelete: Restrict)
   centroCusto    CentroCusto?      @relation(fields: [centroCustoId], references: [id], onDelete: Restrict)
   baixas         ContaPagarBaixa[]
+  anexos         ContaPagarAnexo[]
 
   @@index([fornecedorId])
   @@index([funcionarioId])
@@ -3198,6 +3197,23 @@ model ContaPagar {
   @@index([aprovacao])
   @@index([dataVencimento])
   @@map("contas_pagar")
+}
+
+/// Dono: financeiro. Anexos da conta a pagar (issue #379): boleto, fatura, NF e comprovantes enviados em
+/// `/api/arquivos` (uso `documento-conta-pagar`, sem FK). Exclusão lógica: histórico financeiro.
+model ContaPagarAnexo {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contaPagarId String    @map("conta_pagar_id") @db.Uuid
+  arquivoId    String    @map("arquivo_id") @db.Uuid
+  /// Usuário que anexou (sem FK).
+  criadoPorId  String?   @map("criado_por_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  contaPagar ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+
+  @@index([contaPagarId])
+  @@map("contas_pagar_anexos")
 }
 
 /// Dono: financeiro. Baixa (pagamento total ou parcial) de uma conta a pagar. "Cancelar Baixa"

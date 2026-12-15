@@ -9,6 +9,7 @@ import type { ComprasService } from '../../compras-estoque/compras/compras.servi
 import type { FornecedoresService } from '../../compras-estoque/fornecedores/fornecedores.service';
 import type { FuncionariosService } from '../../regulatorio-qualidade/funcionarios/funcionarios.service';
 import type { CentrosCustoService } from '../centros-custo/centros-custo.service';
+import type { ContasPagarAnexosService } from './contas-pagar-anexos.service';
 import type { ContasPagarDuplicidadeService } from './contas-pagar-duplicidade.service';
 import { CONTA_PAGAR_EXPORT_DEFINITIONS, ContasPagarService } from './contas-pagar.service';
 
@@ -34,7 +35,7 @@ const CONTA = {
   centroCusto: null,
   competencia: null,
   centroCustoId: null,
-  documentoArquivoId: null,
+  anexos: [] as { id: string; arquivoId: string; createdAt: Date }[],
   numeroParcela: null,
   grupoParcelaId: null,
   dataEmissao: new Date('2026-10-01T00:00:00.000Z'),
@@ -60,6 +61,7 @@ function setup() {
   const contaPagar = {
     findMany: jest.fn().mockResolvedValue([CONTA]),
     findFirst: jest.fn().mockResolvedValue(CONTA),
+    findFirstOrThrow: jest.fn().mockResolvedValue(CONTA),
     count: jest.fn().mockResolvedValue(1),
     create: jest.fn().mockResolvedValue(CONTA),
     update: jest.fn().mockResolvedValue(CONTA),
@@ -91,6 +93,11 @@ function setup() {
     exigirConfirmacao: jest.fn().mockResolvedValue([]),
     registrarConfirmacao: jest.fn().mockResolvedValue(undefined),
   };
+  const anexos = {
+    validar: jest.fn().mockResolvedValue(undefined),
+    sincronizar: jest.fn().mockResolvedValue(undefined),
+    porConta: jest.fn().mockResolvedValue(new Map()),
+  };
   const usuarios = {
     nomesPorIds: jest.fn().mockResolvedValue(new Map([[APROVADOR_ID, 'Gerente Teste']])),
   };
@@ -111,12 +118,14 @@ function setup() {
     funcionarios as unknown as FuncionariosService,
     centrosCusto as unknown as CentrosCustoService,
     duplicidade as unknown as ContasPagarDuplicidadeService,
+    anexos as unknown as ContasPagarAnexosService,
     usuarios as unknown as UsuariosService,
     contexto as unknown as RequestContextService,
     cancelamentos as unknown as CancelamentosService,
     compras as unknown as ComprasService,
   );
   return {
+    anexos,
     usuarios,
     contexto,
     service,
@@ -168,7 +177,7 @@ describe('ContasPagarService', () => {
       observacoes: null,
       competencia: null,
       centroCustoId: null,
-      documentoArquivoId: null,
+      anexosArquivoIds: [],
       numeroParcela: null,
       dataEmissao: null,
       compraId: null,
@@ -198,7 +207,7 @@ describe('ContasPagarService', () => {
       observacoes: null,
       competencia: null,
       centroCustoId: null,
-      documentoArquivoId: null,
+      anexosArquivoIds: [],
       numeroParcela: null,
       dataEmissao: null,
       compraId: null,
@@ -383,7 +392,7 @@ const NOVA_CONTA = {
   observacoes: null,
   competencia: null,
   centroCustoId: null,
-  documentoArquivoId: null,
+  anexosArquivoIds: [],
   numeroParcela: null,
   dataEmissao: null,
   compraId: null,
@@ -449,31 +458,38 @@ describe('ContasPagarService: divergência na baixa (#163)', () => {
 
 describe('ContasPagarService: centro de custo, anexo e duplicidade (#163)', () => {
   it('create grava competência, centro de custo e anexo, e resolve o nome do centro', async () => {
-    const { service, contaPagar, centrosCusto } = setup();
+    const { service, contaPagar, centrosCusto, anexos } = setup();
     contaPagar.create.mockResolvedValue({
       ...CONTA,
       competencia: '2026-11',
       centroCustoId: CENTRO_ID,
       centroCusto: { nome: 'Administrativo' },
-      documentoArquivoId: ID,
+    });
+    contaPagar.findFirstOrThrow.mockResolvedValue({
+      ...CONTA,
+      competencia: '2026-11',
+      centroCustoId: CENTRO_ID,
+      centroCusto: { nome: 'Administrativo' },
     });
     const res = await service.create({
       ...NOVA_CONTA,
       competencia: '2026-11',
       centroCustoId: CENTRO_ID,
-      documentoArquivoId: ID,
+      anexosArquivoIds: [ID],
     });
     expect(centrosCusto.findById).toHaveBeenCalledWith(CENTRO_ID);
     expect(contaPagar.create.mock.calls[0][0].data).toMatchObject({
       competencia: '2026-11',
       centroCustoId: CENTRO_ID,
-      documentoArquivoId: ID,
     });
+    expect(contaPagar.create.mock.calls[0][0].data).not.toHaveProperty('anexosArquivoIds');
+    expect(anexos.validar).toHaveBeenCalledWith([ID]);
+    expect(anexos.sincronizar).toHaveBeenCalledWith(CONTA.id, [], [ID]);
     expect(res).toMatchObject({
       competencia: '2026-11',
       centroCustoId: CENTRO_ID,
       centroCustoNome: 'Administrativo',
-      documentoArquivoId: ID,
+      anexos: [],
     });
   });
 
@@ -732,12 +748,9 @@ describe('ContasPagarService: parcela, emissão e compra vinculada (#308)', () =
 
   it('create grava emissão, parcela e valida a compra pelo service de compras', async () => {
     const { service, contaPagar, compras } = setup();
-    contaPagar.create.mockResolvedValue({
-      ...CONTA,
-      numeroParcela: 2,
-      totalParcelas: 3,
-      compraId: COMPRA_ID,
-    });
+    const criada = { ...CONTA, numeroParcela: 2, totalParcelas: 3, compraId: COMPRA_ID };
+    contaPagar.create.mockResolvedValue(criada);
+    contaPagar.findFirstOrThrow.mockResolvedValue(criada);
     const res = await service.create({
       ...NOVA_CONTA,
       totalParcelas: 3,
@@ -800,5 +813,53 @@ describe('ContasPagarService: parcela, emissão e compra vinculada (#308)', () =
     const parcela = CONTA_PAGAR_EXPORT_DEFINITIONS.find((c) => c.key === 'parcela');
     const conta = { numeroParcela: 3, totalParcelas: 12 } as never;
     expect(parcela?.value(conta)).toBe('3/12');
+  });
+});
+
+describe('ContasPagarService: anexos da conta (#379)', () => {
+  const ANEXO = { id: 'a1', arquivoId: ID, createdAt: new Date('2026-12-01T10:00:00.000Z') };
+  const ARQUIVO_2 = '00000000-0000-4000-8000-0000000000b2';
+
+  it('update com os mesmos anexos não mexe na lista nem devolve a conta para aprovação', async () => {
+    const { service, contaPagar, anexos } = setup();
+    contaPagar.findFirst.mockResolvedValue({ ...CONTA, anexos: [ANEXO] });
+    await service.update(ID, { ...NOVA_CONTA, anexosArquivoIds: [ID] });
+    expect(anexos.sincronizar).not.toHaveBeenCalled();
+    expect(anexos.validar).not.toHaveBeenCalled();
+    expect(contaPagar.update.mock.calls[0][0].data).not.toHaveProperty('aprovacao');
+  });
+
+  it('adicionar anexo em conta aprovada e não paga devolve a conta para aprovação', async () => {
+    const { service, contaPagar, anexos } = setup();
+    contaPagar.findFirst.mockResolvedValue({ ...CONTA, anexos: [ANEXO] });
+    await service.update(ID, { ...NOVA_CONTA, anexosArquivoIds: [ID, ARQUIVO_2] });
+    expect(anexos.validar).toHaveBeenCalledWith([ID, ARQUIVO_2]);
+    expect(anexos.sincronizar).toHaveBeenCalledWith(ID, [ANEXO], [ID, ARQUIVO_2]);
+    expect(contaPagar.update.mock.calls[0][0].data).toMatchObject({ aprovacao: 'LANCADA' });
+  });
+
+  it('remover anexo de conta aprovada também devolve a conta para aprovação', async () => {
+    const { service, contaPagar, anexos } = setup();
+    contaPagar.findFirst.mockResolvedValue({ ...CONTA, anexos: [ANEXO] });
+    await service.update(ID, { ...NOVA_CONTA, anexosArquivoIds: [] });
+    expect(anexos.sincronizar).toHaveBeenCalledWith(ID, [ANEXO], []);
+    expect(contaPagar.update.mock.calls[0][0].data).toMatchObject({ aprovacao: 'LANCADA' });
+  });
+
+  it.each(['PAGO', 'CANCELADO'] as const)('conta %s: os anexos não mudam', async (status) => {
+    const { service, contaPagar, anexos } = setup();
+    contaPagar.findFirst.mockResolvedValue({ ...CONTA, status, anexos: [ANEXO] });
+    await expect(
+      service.update(ID, { ...NOVA_CONTA, status, anexosArquivoIds: [] }),
+    ).rejects.toMatchObject({ code: 'CONTA_PAGAR_ANEXOS_BLOQUEADOS' });
+    expect(anexos.sincronizar).not.toHaveBeenCalled();
+    expect(contaPagar.update).not.toHaveBeenCalled();
+  });
+
+  it('conta recusada com anexo novo volta para aprovação (como qualquer edição)', async () => {
+    const { service, contaPagar } = setup();
+    contaPagar.findFirst.mockResolvedValue({ ...CONTA, aprovacao: 'RECUSADA', anexos: [] });
+    await service.update(ID, { ...NOVA_CONTA, anexosArquivoIds: [ID] });
+    expect(contaPagar.update.mock.calls[0][0].data).toMatchObject({ aprovacao: 'LANCADA' });
   });
 });

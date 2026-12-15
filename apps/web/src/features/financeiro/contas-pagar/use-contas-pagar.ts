@@ -135,3 +135,19 @@ export function verificarDuplicidadeContaPagar(
     schema: verificacaoDuplicidadeContaPagarSchema,
   }).then((r) => r.candidatos);
 }
+
+/**
+ * Fila da tela de aprovação (`/pagar/aprovacao`, issue #379): contas pendentes aguardando
+ * aprovação, as de vencimento mais próximo primeiro. A chave começa com `data-grid` para as
+ * mutations da tela (aprovar, recusar, editar) atualizarem a fila.
+ */
+export function useContasAguardandoAprovacao() {
+  return useQuery({
+    queryKey: ['data-grid', URL_CONTAS_PAGAR, 'aprovacao'],
+    queryFn: ({ signal }) =>
+      apiFetch(
+        `${URL_CONTAS_PAGAR}?aprovacao=LANCADA&status=PENDENTE&pageSize=100&sort=dataVencimento:asc`,
+        { schema: contaPagarPageSchema, signal },
+      ),
+  });
+}
