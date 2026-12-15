@@ -7,7 +7,7 @@ import {
   type Permissao,
   type Unidade,
 } from '@torres/shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -17,6 +17,7 @@ import { matchMediaStub } from '../../../test/match-media';
 import { servidorMsw, usarMsw } from '../../../test/msw';
 import { StatusAtivo } from '../StatusBadge';
 import { DataGrid } from './DataGrid';
+import { BUSCA_DEBOUNCE_MS } from './estado-grid';
 import type { ColunaGrid, DataGridProps } from './tipos';
 
 const sessao = vi.hoisted(() => ({ permissoes: [] as readonly string[] }));
@@ -396,6 +397,28 @@ describe('DataGrid', () => {
     await user.click(screen.getByRole('combobox', { name: 'Empresa' }));
     await user.click(await screen.findByRole('option', { name: 'Todos' }));
     await waitFor(() => expect(ultimo()).toEqual({ page: '1', pageSize: '10' }));
+  });
+
+  it('período: digitação parcial não apaga o campo nem consulta; só a data completa filtra', async () => {
+    renderizar({
+      filtros: [{ tipo: 'periodo', rotulo: 'Criação', parametroDe: 'de', parametroAte: 'ate' }],
+      querySchema: undefined,
+    });
+    await screen.findByText('Unidade 1');
+    const campo = within(screen.getByRole('group', { name: 'Criação' })).getByLabelText(
+      'Criação de:',
+    );
+    const consultasAntes = pedidos[URL_LISTA]?.length ?? 0;
+
+    // Ano ainda incompleto (como ao digitar "2", "20"...): continua no campo, sem consulta.
+    fireEvent.change(campo, { target: { value: '0002-10-01' } });
+    await new Promise((resolve) => setTimeout(resolve, BUSCA_DEBOUNCE_MS + 100));
+    expect(campo).toHaveValue('0002-10-01');
+    expect(pedidos[URL_LISTA]).toHaveLength(consultasAntes);
+
+    fireEvent.change(campo, { target: { value: '2026-10-01' } });
+    await waitFor(() => expect(ultimo().de).toBe('2026-10-01'));
+    expect(campo).toHaveValue('2026-10-01');
   });
 
   it('filtra por entidade (combobox com busca), checkbox e select com rótulo próprio', async () => {

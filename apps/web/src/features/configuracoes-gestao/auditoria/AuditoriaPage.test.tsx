@@ -183,8 +183,14 @@ describe('Auditoria (/gestao/auditoria)', () => {
 
     fireEvent.change(screen.getByLabelText('Período de:'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('até:'), { target: { value: '2026-11-30' } });
-    await waitFor(() => expect(chamou(fetchMock, API, 'ate=2026-11-30')).toBe(true));
-    expect(chamou(fetchMock, API, 'de=2026-11-01')).toBe(true);
+    // O filtro de período espera a data completa e aplica após o atraso de digitação.
+    await waitFor(
+      () => {
+        expect(chamou(fetchMock, API, 'ate=2026-11-30')).toBe(true);
+        expect(chamou(fetchMock, API, 'de=2026-11-01')).toBe(true);
+      },
+      { timeout: 4000 },
+    );
 
     for (const [coluna, campo] of [
       ['Data/hora', 'occurredAt'],

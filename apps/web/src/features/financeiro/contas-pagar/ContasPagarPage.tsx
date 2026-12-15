@@ -10,7 +10,9 @@ import {
   type ContaPagar,
 } from '@torres/shared';
 import { BanknoteIcon, CheckCircle2Icon, XCircleIcon, BanIcon } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+import { mesAtualDaClinica } from '@/lib/fuso-clinica';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import type {
@@ -125,7 +127,26 @@ export default function ContasPagarPage() {
   );
 }
 
+/**
+ * Ao abrir a tela sem nenhum filtro na URL, mostra o mês atual (vencimento). Links com filtros
+ * (alertas do painel) ficam como vieram, e "Limpar" volta a mostrar tudo. Devolve `true`
+ * enquanto o filtro inicial ainda está sendo aplicado.
+ */
+function useFiltroMesAtual(): boolean {
+  const [params, setParams] = useSearchParams();
+  const [pendente, setPendente] = useState(() => params.size === 0);
+  // A URL já recebeu os filtros: a tela pode abrir (ajuste de estado durante a renderização).
+  if (pendente && params.size > 0) setPendente(false);
+  useEffect(() => {
+    if (!pendente || params.size > 0) return;
+    const { de, ate } = mesAtualDaClinica();
+    setParams({ vencimentoDe: de, vencimentoAte: ate }, { replace: true });
+  }, [pendente, params, setParams]);
+  return pendente;
+}
+
 function AbaContas({ abas }: Readonly<{ abas: ReactNode }>) {
+  const aplicandoMes = useFiltroMesAtual();
   const [criando, setCriando] = useState(false);
   const [detalhando, setDetalhando] = useState<ContaPagar | null>(null);
   const [editando, setEditando] = useState<ContaPagar | null>(null);
@@ -187,6 +208,8 @@ function AbaContas({ abas }: Readonly<{ abas: ReactNode }>) {
         },
       ],
     });
+
+  if (aplicandoMes) return null;
 
   return (
     <PaginaContaFinanceira

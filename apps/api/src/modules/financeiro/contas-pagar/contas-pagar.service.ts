@@ -387,7 +387,7 @@ export class ContasPagarService {
     if (!usuarioId || usuarioId === conta.lancadoPorId) {
       throw new BusinessException(
         CONTA_PAGAR_APROVADOR_IGUAL_LANCADOR,
-        'Quem lançou a conta não pode aprová-la nem recusá-la.',
+        'Quem lançou a conta não pode aprová-la nem recusá-la. Peça a outro usuário com permissão de aprovação para conferir os documentos e aprovar.',
       );
     }
     return usuarioId;

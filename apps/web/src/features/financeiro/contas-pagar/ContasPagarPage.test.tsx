@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { MOTIVO_ID, MOTIVO_OUTRO_ID, rotaMotivosCancelamento } from '@/test/motivos-cancelamento';
+import { mesAtualDaClinica } from '@/lib/fuso-clinica';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 const API = '/api/financeiro/contas-pagar';
@@ -105,7 +106,38 @@ async function abrirMenu(user: ReturnType<typeof userEvent.setup>, linha: string
   await user.click(await screen.findByRole('menuitem', { name: item }));
 }
 
+describe('mesAtualDaClinica', () => {
+  it('devolve o primeiro e o último dia do mês no relógio da clínica', () => {
+    expect(mesAtualDaClinica(new Date('2026-12-15T15:00:00Z'))).toEqual({
+      de: '2026-12-01',
+      ate: '2026-12-31',
+    });
+    expect(mesAtualDaClinica(new Date('2028-02-10T15:00:00Z'))).toEqual({
+      de: '2028-02-01',
+      ate: '2028-02-29',
+    });
+  });
+});
+
 describe('Contas a Pagar (/pagar)', () => {
+  it('abre filtrada no mês atual e Limpar mostra tudo; links com filtro ficam como vieram', async () => {
+    const fetchMock = api();
+    const { user } = renderTela(fetchMock);
+    const { de, ate } = mesAtualDaClinica();
+    await screen.findByText('Água Cuiaba');
+    await waitFor(() =>
+      expect(parametros(fetchMock)).toMatchObject({ vencimentoDe: de, vencimentoAte: ate }),
+    );
+
+    await user.click(screen.getByRole('button', { name: /Limpar/ }));
+    await waitFor(() => expect(parametros(fetchMock).vencimentoDe).toBeUndefined());
+
+    const comLink = api();
+    renderApp('/pagar?status=PENDENTE', comLink);
+    await waitFor(() => expect(parametros(comLink).status).toBe('PENDENTE'));
+    expect(parametros(comLink).vencimentoDe).toBeUndefined();
+  });
+
   it('mostra título, chips, ações e a grid com as colunas do inventário', async () => {
     const fetchMock = api();
     renderTela(fetchMock);

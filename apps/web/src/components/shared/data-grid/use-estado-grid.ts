@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { aplicarMudancas, lerEstadoGrid, type EstadoGrid } from './estado-grid';
 import type { ValidadorConsulta } from './tipos';
@@ -30,9 +30,18 @@ export function useEstadoGrid({ parametros, tamanhos, querySchema }: OpcoesEstad
   );
 
   const tamanhoPadrao = tamanhos[0] ?? 10;
+  // Duas mudanças no mesmo instante (ex.: "de" e "até" do período) precisam se somar; por isso
+  // parte-se da última URL pedida, não da que o React ainda vai renderizar.
+  const ultimos = useRef(params);
+  useEffect(() => {
+    ultimos.current = params;
+  }, [params]);
   const alterar = useCallback(
-    (mudancas: Readonly<Record<string, string | number | undefined>>) =>
-      setParams((atuais) => aplicarMudancas(atuais, mudancas, tamanhoPadrao), { replace: true }),
+    (mudancas: Readonly<Record<string, string | number | undefined>>) => {
+      const proximo = aplicarMudancas(ultimos.current, mudancas, tamanhoPadrao);
+      ultimos.current = proximo;
+      setParams(proximo, { replace: true });
+    },
     [setParams, tamanhoPadrao],
   );
 

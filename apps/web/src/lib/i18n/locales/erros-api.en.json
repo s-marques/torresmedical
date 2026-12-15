@@ -59,7 +59,7 @@
   "EXPORTACAO_EXPIRADA": "This export link has expired. Request a new export",
   "EXPORT_LIMIT_EXCEEDED": "The export exceeds the allowed limit. Refine the filters",
   "CONTA_PAGAR_NAO_APROVADA": "The payable must be approved before it is paid",
-  "CONTA_PAGAR_APROVADOR_IGUAL_LANCADOR": "Whoever entered the payable cannot approve or reject it",
+  "CONTA_PAGAR_APROVADOR_IGUAL_LANCADOR": "Whoever entered the payable cannot approve or reject it. Ask another user with approval permission to check the documents and approve",
   "CONTA_PAGAR_APROVACAO_INVALIDA": "Only a pending payable awaiting approval can be approved or rejected",
   "FORMA_PAGAMENTO_SISTEMA_PROTEGIDA": "This payment method is used by the system: it can only be activated or deactivated, and cannot be deleted",
   "MOTIVO_CANCELAMENTO_SISTEMA": "This reason is used by the system and cannot be changed, deactivated or deleted",

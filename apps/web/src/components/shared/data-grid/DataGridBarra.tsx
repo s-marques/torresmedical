@@ -224,6 +224,60 @@ function FiltroSelect({
   );
 }
 
+const ANO_MINIMO_FILTRO = 1900;
+
+/** Data completa (AAAA-MM-DD) com ano plausível; digitação parcial não vale como filtro. */
+function dataCompleta(texto: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(texto) && Number(texto.slice(0, 4)) >= ANO_MINIMO_FILTRO;
+}
+
+/**
+ * Campo de data do filtro de período. Guarda o que está sendo digitado e só altera a URL (e
+ * consulta a API) com a data completa. Digitar por partes (dia, depois mês, depois ano) não
+ * apaga o campo nem dispara consultas com datas incompletas.
+ */
+function CampoData({
+  id,
+  valor,
+  onChange,
+}: Readonly<{ id: string; valor?: string; onChange: (valor?: string) => void }>) {
+  const [texto, setTexto] = useState(valor ?? '');
+  const emitido = useRef(valor);
+  // O atraso não reinicia a cada render do pai (o `onChange` costuma ser recriado).
+  const aoMudar = useRef(onChange);
+  useEffect(() => {
+    aoMudar.current = onChange;
+  });
+
+  // Muda de fora (botão Limpar, link): o campo acompanha. Mudança que veio daqui não recarrega.
+  useEffect(() => {
+    if (valor !== emitido.current) {
+      emitido.current = valor;
+      setTexto(valor ?? '');
+    }
+  }, [valor]);
+
+  useEffect(() => {
+    const alvo = texto === '' ? undefined : dataCompleta(texto) ? texto : null;
+    if (alvo === null || alvo === emitido.current) return;
+    const espera = setTimeout(() => {
+      emitido.current = alvo;
+      aoMudar.current(alvo);
+    }, BUSCA_DEBOUNCE_MS);
+    return () => clearTimeout(espera);
+  }, [texto]);
+
+  return (
+    <Input
+      id={id}
+      type="date"
+      className="h-8 w-auto"
+      value={texto}
+      onChange={(evento) => setTexto(evento.target.value)}
+    />
+  );
+}
+
 function FiltroPeriodo({
   filtro,
   valores,
@@ -245,12 +299,10 @@ function FiltroPeriodo({
       {extremos.map(({ parametro, rotulo }) => (
         <div key={parametro} className="flex items-center gap-2">
           <Label htmlFor={`${id}-${parametro}`}>{rotulo}</Label>
-          <Input
+          <CampoData
             id={`${id}-${parametro}`}
-            type="date"
-            className="h-8 w-auto"
-            value={valores[parametro] ?? ''}
-            onChange={(evento) => onChange({ [parametro]: evento.target.value || undefined })}
+            valor={valores[parametro]}
+            onChange={(data) => onChange({ [parametro]: data })}
           />
         </div>
       ))}
