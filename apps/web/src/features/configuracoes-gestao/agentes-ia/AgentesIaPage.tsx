@@ -8,6 +8,7 @@ import {
 import {
   PencilIcon,
   PlusIcon,
+  QrCodeIcon,
   SmartphoneIcon,
   Trash2Icon,
   UsersIcon,
@@ -15,6 +16,7 @@ import {
   WifiOffIcon,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -26,8 +28,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PainelMonitoramentoIa } from '../monitoramento-ia/MonitoramentoIaPage';
 import { CardAlertaSemResposta } from './CardAlertaSemResposta';
 import { ModalEditarCanal, ModalNovoCanal } from './ModalCanalWhatsapp';
+import { ModalConexaoCanal } from './ModalConexaoCanal';
 import { ModalUsuariosCanal } from './ModalUsuariosCanal';
 import { useCanaisWhatsapp, useExcluirCanal } from './use-canais-whatsapp';
+import { useDesconectarCanal } from './use-conexao-canal';
 
 const BREADCRUMB = [{ rotulo: 'Painel', para: '/' }, { rotulo: 'Canais WhatsApp' }];
 
@@ -67,9 +71,65 @@ interface CardCanalProps {
   onEditar: () => void;
   onUsuarios: () => void;
   onExcluir: () => void;
+  onConectar: () => void;
+  onDesconectar: () => void;
 }
 
-function CardCanal({ canal, onEditar, onUsuarios, onExcluir }: Readonly<CardCanalProps>) {
+function RodapeCard({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <div className="grid border-t pt-3">{children}</div>;
+}
+
+/**
+ * Conectar (QR Code) e Desconectar (#375), no rodapé do card como no inventário. Canais Cloud API
+ * não pareiam por QR Code.
+ */
+function AcaoConexao({
+  canal,
+  onConectar,
+  onDesconectar,
+}: Readonly<Pick<CardCanalProps, 'canal' | 'onConectar' | 'onDesconectar'>>) {
+  const { t } = useTranslation();
+  if (canal.status === 'CONECTADO') {
+    return (
+      <RodapeCard>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="justify-self-start text-destructive hover:text-destructive"
+          onClick={onDesconectar}
+        >
+          <WifiOffIcon aria-hidden />
+          {t('agentesIa.conexao.desconectar')}
+        </Button>
+      </RodapeCard>
+    );
+  }
+  if (canal.tipo === 'CLOUD_API') return null;
+  return (
+    <RodapeCard>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="justify-self-start"
+        onClick={onConectar}
+      >
+        <QrCodeIcon aria-hidden />
+        {t('agentesIa.conexao.conectar')}
+      </Button>
+    </RodapeCard>
+  );
+}
+
+function CardCanal({
+  canal,
+  onEditar,
+  onUsuarios,
+  onExcluir,
+  onConectar,
+  onDesconectar,
+}: Readonly<CardCanalProps>) {
   const StatusIcone = canal.status === 'CONECTADO' ? WifiIcon : WifiOffIcon;
   return (
     <li className="grid content-start gap-3 rounded-xl border bg-card p-4 text-card-foreground shadow-xs">
@@ -115,6 +175,9 @@ function CardCanal({ canal, onEditar, onUsuarios, onExcluir }: Readonly<CardCana
           </>
         )}
       </dl>
+      <SePermitido permissao="configuracoes-gestao.agentes-ia.editar">
+        <AcaoConexao canal={canal} onConectar={onConectar} onDesconectar={onDesconectar} />
+      </SePermitido>
     </li>
   );
 }
@@ -122,15 +185,19 @@ function CardCanal({ canal, onEditar, onUsuarios, onExcluir }: Readonly<CardCana
 /**
  * Agentes IA (`/agentes-ia`, docs/inventario/telas/configuracoes-gestao-agentes-ia.md): "Canais
  * WhatsApp", um card por número com telefone, tipo e status. Cadastro, edição, usuários com
- * acesso e exclusão; a conexão com o provedor (sessão e QR Code) é uma integração à parte (#173).
+ * acesso e exclusão. Conectar pelo QR Code e desconectar no rodapé do card (#375).
  */
 export default function AgentesIaPage() {
+  const { t } = useTranslation();
   const [criando, setCriando] = useState(false);
   const [editando, setEditando] = useState<CanalWhatsapp | null>(null);
   const [gerenciando, setGerenciando] = useState<CanalWhatsapp | null>(null);
   const [excluindo, setExcluindo] = useState<CanalWhatsapp | null>(null);
+  const [conectando, setConectando] = useState<CanalWhatsapp | null>(null);
+  const [desconectando, setDesconectando] = useState<CanalWhatsapp | null>(null);
   const canais = useCanaisWhatsapp();
   const excluir = useExcluirCanal();
+  const desconectar = useDesconectarCanal();
 
   const lista = canais.data?.data;
 
@@ -188,6 +255,8 @@ export default function AgentesIaPage() {
               onEditar={() => setEditando(canal)}
               onUsuarios={() => setGerenciando(canal)}
               onExcluir={() => setExcluindo(canal)}
+              onConectar={() => setConectando(canal)}
+              onDesconectar={() => setDesconectando(canal)}
             />
           ))}
         </ul>
@@ -208,6 +277,15 @@ export default function AgentesIaPage() {
         descricao={`Tem certeza que deseja excluir o canal "${excluindo?.nome ?? ''}"? Esta ação não pode ser desfeita.`}
         rotuloConfirmar="Excluir"
         onConfirmar={() => (excluindo ? excluir.mutateAsync(excluindo.id) : undefined)}
+      />
+      {conectando && <ModalConexaoCanal canal={conectando} onFechar={() => setConectando(null)} />}
+      <ConfirmDialog
+        aberto={desconectando !== null}
+        onAbertoChange={(aberto) => aberto || setDesconectando(null)}
+        titulo={t('agentesIa.conexao.confirmarTitulo', { nome: desconectando?.nome ?? '' })}
+        descricao={t('agentesIa.conexao.confirmarDescricao')}
+        rotuloConfirmar={t('agentesIa.conexao.desconectar')}
+        onConfirmar={() => (desconectando ? desconectar.mutateAsync(desconectando.id) : undefined)}
       />
     </div>
   );

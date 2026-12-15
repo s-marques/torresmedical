@@ -13,7 +13,8 @@ import { META_FORMULARIO } from '@/lib/api/query-client';
 
 export const URL_CANAIS_WHATSAPP = '/api/configuracoes-gestao/canais-whatsapp';
 
-const CHAVE = ['canais-whatsapp'] as const;
+export const CHAVE_CANAIS_WHATSAPP = ['canais-whatsapp'] as const;
+const CHAVE = CHAVE_CANAIS_WHATSAPP;
 const CHAVE_USUARIOS = ['canais-whatsapp', 'usuarios-disponiveis'] as const;
 
 /** A tela mostra os canais em cards, sem paginação (como no sistema atual): primeira página no tamanho máximo. */

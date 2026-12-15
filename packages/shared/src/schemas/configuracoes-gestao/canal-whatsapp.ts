@@ -120,3 +120,19 @@ export const usuarioCanalWhatsappSchema = z.object({
 });
 export type UsuarioCanalWhatsapp = z.infer<typeof usuarioCanalWhatsappSchema>;
 export const usuariosCanalWhatsappSchema = z.array(usuarioCanalWhatsappSchema);
+
+/**
+ * Conexão do canal com o provedor (issue #375): o modal "Conectar" mostra o QR Code e consulta o
+ * status até o celular ler. `numeroDiferente`: o QR foi lido por outro número, e o sistema
+ * desvinculou (validação por número, requisito do cliente).
+ */
+export const conexaoCanalWhatsappSchema = z.object({
+  status: z.enum(CANAL_WHATSAPP_STATUS),
+  /** Imagem PNG do QR Code (`data:image/png;base64,…`); `null` quando não há QR a ler. */
+  qrCode: z
+    .string()
+    .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/)
+    .nullable(),
+  numeroDiferente: z.boolean(),
+});
+export type ConexaoCanalWhatsapp = z.infer<typeof conexaoCanalWhatsappSchema>;

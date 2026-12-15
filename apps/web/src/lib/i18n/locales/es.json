@@ -3289,6 +3289,27 @@
       "OUTRO": "Otro asunto"
     }
   },
+  "agentesIa": {
+    "conexao": {
+      "conectar": "Conectar",
+      "desconectar": "Desconectar",
+      "titulo": "Conectar {{nome}}",
+      "gerandoQr": "Generando el código QR…",
+      "aguardandoQr": "Esperando el código QR del proveedor…",
+      "qrAlt": "Código QR para conectar el WhatsApp del canal",
+      "passo1": "En el celular del número {{numero}}, abre WhatsApp.",
+      "passo2": "Toca Más opciones (⋮) o Ajustes y luego Dispositivos vinculados.",
+      "passo3": "Toca Vincular un dispositivo y apunta la cámara a este código QR.",
+      "aguardandoLeitura": "Esperando la lectura del código QR…",
+      "conectado": "Canal conectado. El número {{numero}} está listo para usar.",
+      "numeroDiferente": "Otro número leyó el código QR y el dispositivo fue desconectado. Lee un código QR nuevo en el celular del número {{numero}}.",
+      "gerarNovoQr": "Generar nuevo código QR",
+      "erroConectar": "No fue posible iniciar la conexión con el proveedor.",
+      "erroConsultar": "No fue posible consultar el estado de la conexión.",
+      "confirmarTitulo": "¿Desconectar el canal \"{{nome}}\"?",
+      "confirmarDescricao": "El número sale de los dispositivos vinculados; para volver, es necesario leer un código QR nuevo."
+    }
+  },
   "monitoramentoIa": {
     "titulo": "Monitoreo de la IA",
     "descricao": "Siga la calidad de la IA en la primera atención y los controles de LGPD.",
