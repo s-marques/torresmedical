@@ -118,6 +118,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'horarios_intervalos',
       'imoveis',
       'insights_ai_growth',
+      'integracoes_whatsapp',
       'licencas',
       'lotes',
       'mensagens_assistente',

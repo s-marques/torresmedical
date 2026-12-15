@@ -1573,6 +1573,7 @@ model DocumentoConhecimento {
 enum CanalWhatsappTipo {
   DINASTI_API
   CLOUD_API
+  EVOLUTION_GO
 
   @@map("canal_whatsapp_tipo")
 }
@@ -1599,6 +1600,12 @@ model CanalWhatsapp {
   deletedAt      DateTime?           @map("deleted_at") @db.Timestamptz(3)
   /// Profissional dono da linha; vazio = linha da clínica (requisito do cliente, #26).
   profissionalId String?             @map("profissional_id") @db.Uuid
+  /// Instância do número no provedor (#375): id no DinastiAPI/Evolution Go.
+  instanciaId    String?             @map("instancia_id")
+  /// Token da instância no provedor, cifrado (SegredosService). Nunca volta na API.
+  instanciaToken String?             @map("instancia_token")
+  /// Segredo da URL do webhook do canal, cifrado: os provedores não assinam o webhook.
+  webhookToken   String?             @map("webhook_token")
 
   profissional         Profissional?          @relation(fields: [profissionalId], references: [id], onDelete: Restrict)
   conversas            ConversaWhatsapp[]
@@ -1608,6 +1615,20 @@ model CanalWhatsapp {
 
   @@index([profissionalId])
   @@map("canais_whatsapp")
+}
+
+/// Dono: configuracoes-gestao. Conexão com o gateway de WhatsApp instalado na VPS (Minha Empresa ›
+/// Integrações, #374): um registro por provedor. O token é cifrado (`SegredosService`) e nunca
+/// volta na API; o nome termina em "token" para o audit_log também o descartar.
+model IntegracaoWhatsapp {
+  id        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provedor  CanalWhatsappTipo @unique
+  baseUrl   String            @map("base_url")
+  token     String
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("integracoes_whatsapp")
 }
 
 /// Dono: configuracoes-gestao. Usuários com acesso ao canal (modal "Usuários"). Canal sem

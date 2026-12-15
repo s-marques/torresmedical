@@ -17,6 +17,7 @@ import { ErrorCode } from '../../../common/errors/error-codes';
 import { EntidadeLookupService, type FonteLookup } from '../../../common/lookups/lookup-query';
 import { paginate, searchWhere, toOrderBy, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import { ConexaoCanalWhatsappService } from '../conexao-whatsapp/conexao-canal-whatsapp.service';
 
 const COM_RELACOES = {
   profissional: { select: { nome: true } },
@@ -32,7 +33,7 @@ const PROFISSIONAL_INVALIDO = 'Profissional não encontrado';
  * Canais WhatsApp (números conectados ao provedor), tela Agentes IA (#26): cadastro, edição,
  * usuários com acesso e exclusão. O lookup e `filtroAcesso` aplicam a regra de segurança do
  * cliente: o usuário só vê os canais a que tem acesso (canal sem vínculo é visível a todos).
- * A conexão com o provedor (sessão, QR Code) é uma integração à parte (#173).
+ * A conexão com o provedor (QR Code, status) fica em `ConexaoCanalWhatsappService` (#375).
  */
 @Injectable()
 export class CanaisWhatsappService extends EntidadeLookupService<
@@ -53,6 +54,7 @@ export class CanaisWhatsappService extends EntidadeLookupService<
   constructor(
     private readonly txHost: TransactionHost<PrismaAdapter>,
     private readonly contexto: RequestContextService,
+    private readonly conexao: ConexaoCanalWhatsappService,
   ) {
     super();
   }
@@ -139,7 +141,7 @@ export class CanaisWhatsappService extends EntidadeLookupService<
     }));
   }
 
-  /** O canal nasce desconectado: a conexão com o provedor é feita à parte (#173). */
+  /** O canal nasce desconectado: "Conectar" no card faz o pareamento (#375). */
   async create(input: CreateCanalWhatsappInput): Promise<CanalWhatsappDto> {
     await this.garantirNumeroDisponivel(input.numero);
     await this.garantirUsuarios(input.usuarioIds);
@@ -179,9 +181,12 @@ export class CanaisWhatsappService extends EntidadeLookupService<
     return toDto(await this.carregar(id));
   }
 
-  /** Exclusão lógica: libera o número para outro canal. As conversas continuam no histórico. */
+  /**
+   * Exclusão lógica: libera o número para outro canal. As conversas continuam no histórico. A
+   * instância no provedor é removida (o número sai dos aparelhos conectados).
+   */
   async remove(id: string): Promise<CanalWhatsappDto> {
-    await this.carregar(id);
+    await this.conexao.removerInstancia(await this.carregar(id));
     const canal = await this.txHost.tx.canalWhatsapp.update({
       where: { id },
       data: { deletedAt: new Date() },

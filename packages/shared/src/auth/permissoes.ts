@@ -28,6 +28,8 @@ export const PERMISSOES_EXTRAS = [
   'configuracoes-gestao.exportacao-lote.executar',
   /** Aprovar ou recusar conta a pagar antes da baixa (issue #164, R §16): gerência, não quem lança. */
   'financeiro.contas-pagar.aprovar',
+  /** Ver e alterar a conexão com os provedores de WhatsApp (issue #374): só a administração. */
+  'configuracoes-gestao.integracoes-whatsapp.gerir',
 ] as const;
 
 /** Permissão no formato `<modulo>.<recurso>.<acao>` (CLAUDE.md, seção 3). */

@@ -1,11 +1,15 @@
 import {
+  CANAL_WHATSAPP_TIPO_ROTULO,
   createCanalWhatsappSchema,
+  PROVEDORES_WHATSAPP,
+  ROTULO_PROVEDOR_WHATSAPP,
   updateCanalWhatsappSchema,
   type CanalWhatsapp,
   type CanalWhatsappEdicaoFormulario,
   formatarTelefoneWhatsapp,
 } from '@torres/shared';
 import { Controller } from 'react-hook-form';
+import { cn } from '@/lib/utils';
 import { FormAcoes } from '@/components/shared/form/FormAcoes';
 import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
@@ -21,11 +25,20 @@ interface ModalProps {
   onFechar: () => void;
 }
 
-/** Modal "Novo Canal WhatsApp" (aba DinastiAPI): Nome do Canal *, Número WhatsApp * e usuários com acesso. */
+/**
+ * Modal "Novo Canal WhatsApp": a aba escolhe o provedor (DinastiAPI ou Evolution Go, #374), mais
+ * Nome do Canal *, Número WhatsApp * e usuários com acesso. A aba Cloud API do legado não entra.
+ */
 export function ModalNovoCanal({ onFechar }: Readonly<ModalProps>) {
   const criar = useCriarCanal();
   const form = useFormulario(createCanalWhatsappSchema, {
-    defaultValues: { nome: '', numero: '', profissionalId: null, usuarioIds: [] },
+    defaultValues: {
+      tipo: 'DINASTI_API',
+      nome: '',
+      numero: '',
+      profissionalId: null,
+      usuarioIds: [],
+    },
   });
 
   return (
@@ -46,19 +59,35 @@ export function ModalNovoCanal({ onFechar }: Readonly<ModalProps>) {
           onFechar();
         }}
       >
-        <div
-          role="tablist"
-          aria-label="Provedor"
-          className="grid rounded-lg bg-muted p-1 text-sm font-medium"
-        >
-          <span
-            role="tab"
-            aria-selected
-            className="rounded-md bg-background px-3 py-1.5 text-center shadow-xs"
-          >
-            DinastiAPI
-          </span>
-        </div>
+        <Controller
+          control={form.control}
+          name="tipo"
+          render={({ field }) => (
+            <div
+              role="tablist"
+              aria-label="Provedor"
+              className="grid grid-cols-2 rounded-lg bg-muted p-1 text-sm font-medium"
+            >
+              {PROVEDORES_WHATSAPP.map((provedor) => (
+                <button
+                  key={provedor}
+                  type="button"
+                  role="tab"
+                  aria-selected={field.value === provedor}
+                  className={cn(
+                    'rounded-md px-3 py-1.5 text-center',
+                    field.value === provedor
+                      ? 'bg-background shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                  onClick={() => field.onChange(provedor)}
+                >
+                  {ROTULO_PROVEDOR_WHATSAPP[provedor]}
+                </button>
+              ))}
+            </div>
+          )}
+        />
         <FormField
           name="nome"
           label="Nome do Canal"
@@ -105,7 +134,10 @@ function valoresEdicao(canal: CanalWhatsapp): CanalWhatsappEdicaoFormulario {
   };
 }
 
-/** Modal "Editar Canal DinastiAPI": Nome do Canal e Telefone (mais o vínculo com o profissional). */
+/**
+ * Modal "Editar Canal <provedor>": Nome do Canal e Telefone (mais o vínculo com o profissional).
+ * O provedor não muda: trocar exige parear o número de novo, num canal novo.
+ */
 export function ModalEditarCanal({
   canal,
   onFechar,
@@ -119,7 +151,7 @@ export function ModalEditarCanal({
     <Modal
       aberto
       onAbertoChange={(aberto) => aberto || onFechar()}
-      titulo="Editar Canal DinastiAPI"
+      titulo={`Editar Canal ${CANAL_WHATSAPP_TIPO_ROTULO[canal.tipo]}`}
       rodape={
         <FormAcoes form={form} formId={ID_FORMULARIO} rotuloEnviar="Salvar" onCancelar={onFechar} />
       }

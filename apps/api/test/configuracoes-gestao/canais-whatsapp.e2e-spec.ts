@@ -128,6 +128,28 @@ describe('Canais WhatsApp / Agentes IA (e2e)', () => {
       });
     });
 
+    it('grava o provedor escolhido (Evolution Go); 400 para Cloud API ou tipo inválido', async () => {
+      const res = await http()
+        .post(BASE)
+        .send({ tipo: 'EVOLUTION_GO', nome: 'Evolution', numero: '65999990009' })
+        .expect(201);
+      expect(res.body).toMatchObject({ tipo: 'EVOLUTION_GO', status: 'DESCONECTADO' });
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: ENTITY,
+        entityId: res.body.id,
+        after: { tipo: 'EVOLUTION_GO' },
+      });
+
+      for (const tipo of ['CLOUD_API', 'OUTRO']) {
+        const invalido = await http()
+          .post(BASE)
+          .send({ tipo, nome: 'X', numero: '65999990010' })
+          .expect(400);
+        expect(invalido.body.details).toEqual([expect.objectContaining({ field: 'tipo' })]);
+      }
+    });
+
     it('vincula o canal a um profissional (linha do profissional); 400 se não existir', async () => {
       const profissional = await prisma.profissional.create({
         data: { nome: 'Profissional Teste' },
@@ -160,13 +182,17 @@ describe('Canais WhatsApp / Agentes IA (e2e)', () => {
     });
 
     it('400 "Nome do Canal é obrigatório." e "Número WhatsApp é obrigatório.", sem auditar', async () => {
-      const res = await http().post(BASE).send({ nome: '', numero: '', tipo: 'X' }).expect(400);
+      const res = await http()
+        .post(BASE)
+        .send({ nome: '', numero: '', tipo: 'X', status: 'CONECTADO' })
+        .expect(400);
 
       expect(res.body.details).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ field: 'nome', message: 'Nome do Canal é obrigatório.' }),
           expect.objectContaining({ field: 'numero', message: 'Número WhatsApp é obrigatório.' }),
-          expect.objectContaining({ field: 'tipo', message: 'Campo não permitido' }),
+          expect.objectContaining({ field: 'tipo', message: 'Opção inválida' }),
+          expect.objectContaining({ field: 'status', message: 'Campo não permitido' }),
         ]),
       );
       await expectNoAudit(prisma, { entity: ENTITY });

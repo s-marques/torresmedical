@@ -74,5 +74,7 @@
   "Complemento": "Complemento",
   "Bairro": "Barrio",
   "Cidade": "Ciudad",
-  "Site": "Sitio web"
+  "Site": "Sitio web",
+  "URL do servidor": "URL del servidor",
+  "Token": "Token"
 }

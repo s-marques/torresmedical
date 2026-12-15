@@ -1,7 +1,12 @@
-import { PREFERENCIAS_PADRAO, type CanalWhatsapp, type UsuarioCanalWhatsapp } from '@torres/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  PREFERENCIAS_PADRAO,
+  type CanalWhatsapp,
+  type ConexaoCanalWhatsapp,
+  type UsuarioCanalWhatsapp,
+} from '@torres/shared';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 // A primeira renderização do arquivo carrega a página por import dinâmico.
@@ -226,7 +231,11 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
     await user.click(screen.getByRole('button', { name: 'Novo Canal' }));
     const modal = within(await screen.findByRole('dialog', { name: 'Novo Canal WhatsApp' }));
 
-    expect(modal.getByText('DinastiAPI')).toBeVisible();
+    expect(modal.getByRole('tab', { name: 'DinastiAPI' })).toHaveAttribute('aria-selected', 'true');
+    expect(modal.getByRole('tab', { name: 'Evolution Go' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
     expect(modal.getByPlaceholderText('Ex: Recepcao Principal')).toHaveValue('');
     expect(modal.getByPlaceholderText('+55 (11) 99999-9999')).toHaveValue('');
     expect(modal.getByText('Usuarios com acesso')).toBeVisible();
@@ -273,6 +282,7 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(corpo).toEqual({
+      tipo: 'DINASTI_API',
       nome: 'Financeiro',
       numero: '5565999990000',
       profissionalId: null,
@@ -281,6 +291,35 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
     expect(
       chamadasPara(fetchMock, API).filter(([, i]) => !i?.method || i.method === 'GET'),
     ).toHaveLength(2);
+  });
+
+  it('Novo Canal: a aba Evolution Go grava o provedor do canal (#374)', async () => {
+    let corpo: Record<string, unknown> = {};
+    const fetchMock = api({
+      rotas: {
+        [API]: (init) => {
+          if (init?.method !== 'POST') return pagina(CANAIS);
+          corpo = corpoDe(init);
+          return json(canal({ id: '00000000-0000-4000-8000-0000000000c4' }), 201);
+        },
+      },
+    });
+    const { user } = renderTela(fetchMock);
+    await screen.findByText('Recepção');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Canal' }));
+    const modal = within(await screen.findByRole('dialog', { name: 'Novo Canal WhatsApp' }));
+    await user.click(modal.getByRole('tab', { name: 'Evolution Go' }));
+    expect(modal.getByRole('tab', { name: 'Evolution Go' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.type(modal.getByPlaceholderText('Ex: Recepcao Principal'), 'Comercial');
+    await user.type(modal.getByPlaceholderText('+55 (11) 99999-9999'), '(65) 98888-0000');
+    await user.click(modal.getByRole('button', { name: 'Criar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({ tipo: 'EVOLUTION_GO', nome: 'Comercial' });
   });
 
   it('número já usado (400 da API) aparece no campo', async () => {
@@ -398,5 +437,202 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
     expect(
       chamadasPara(fetchMock, `${API}/${ID_2}`).every(([, init]) => init?.method === 'DELETE'),
     ).toBe(true);
+  });
+
+  describe('conexão pelo QR Code (#375)', () => {
+    const API_CONECTAR = `${API}/${ID_2}/conectar`;
+    const API_CONEXAO = `${API}/${ID_2}/conexao`;
+    const QR = `data:image/png;base64,${'Q'.repeat(40)}`;
+
+    function conexao(parcial: Partial<ConexaoCanalWhatsapp> = {}): ConexaoCanalWhatsapp {
+      return { status: 'AGUARDANDO_QR', qrCode: QR, numeroDiferente: false, ...parcial };
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function abrirConexao(fetchMock: ReturnType<typeof api>) {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTimeAsync });
+      renderApp('/agentes-ia', fetchMock);
+      await screen.findByRole('heading', { name: 'Teste' });
+      expect(cardDe('Recepção').queryByRole('button', { name: 'Conectar' })).toBeNull();
+      await user.click(cardDe('Teste').getByRole('button', { name: 'Conectar' }));
+      return { user, modal: within(await screen.findByRole('dialog', { name: 'Conectar Teste' })) };
+    }
+
+    it('Conectar: mostra o QR Code e as instruções e consulta o status até conectar', async () => {
+      let status = conexao();
+      const fetchMock = api({
+        rotas: {
+          [API_CONECTAR]: () => json(conexao()),
+          [API_CONEXAO]: () => json(status),
+        },
+      });
+      const { user, modal } = await abrirConexao(fetchMock);
+
+      expect(await modal.findByRole('img', { name: /QR Code/ })).toHaveAttribute('src', QR);
+      expect(modal.getByText(/No celular do número \(47\) 99696-4635/)).toBeVisible();
+      expect(modal.getByText(/Aparelhos conectados/)).toBeVisible();
+      expect(modal.getByText(/Conectar um aparelho/)).toBeVisible();
+      expect(chamadasPara(fetchMock, API_CONECTAR)).toHaveLength(1);
+      expect(chamadasPara(fetchMock, API_CONECTAR)[0]?.[1]?.method).toBe('POST');
+
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(chamadasPara(fetchMock, API_CONEXAO).length).toBeGreaterThanOrEqual(1);
+      expect(modal.getByRole('img', { name: /QR Code/ })).toBeVisible();
+
+      status = conexao({ status: 'CONECTADO', qrCode: null });
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(await modal.findByText(/Canal conectado/)).toBeVisible();
+      expect(modal.queryByRole('img')).toBeNull();
+
+      const consultas = chamadasPara(fetchMock, API_CONEXAO).length;
+      await act(() => vi.advanceTimersByTimeAsync(9000));
+      expect(chamadasPara(fetchMock, API_CONEXAO)).toHaveLength(consultas);
+
+      const listagens = chamadasPara(fetchMock, API).length;
+      await user.click(modal.getAllByRole('button', { name: 'Fechar' })[0] as HTMLElement);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(chamadasPara(fetchMock, API).length).toBeGreaterThan(listagens));
+    });
+
+    it('QR Code lido por outro número: avisa e gera um QR Code novo', async () => {
+      let conectar = 0;
+      const fetchMock = api({
+        rotas: {
+          [API_CONECTAR]: () => {
+            conectar += 1;
+            return json(conexao());
+          },
+          [API_CONEXAO]: () =>
+            json(conexao({ status: 'DESCONECTADO', qrCode: null, numeroDiferente: true })),
+        },
+      });
+      const { user, modal } = await abrirConexao(fetchMock);
+      await modal.findByRole('img', { name: /QR Code/ });
+
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(await modal.findByRole('alert')).toHaveTextContent(
+        'O QR Code foi lido por outro número',
+      );
+      expect(modal.queryByRole('img')).toBeNull();
+
+      await user.click(modal.getByRole('button', { name: 'Gerar novo QR Code' }));
+      expect(await modal.findByRole('img', { name: /QR Code/ })).toBeVisible();
+      expect(conectar).toBe(2);
+    });
+
+    it('erro ao conectar: oferece tentar novamente', async () => {
+      let conectar = 0;
+      const fetchMock = api({
+        rotas: {
+          [API_CONECTAR]: () => {
+            conectar += 1;
+            return conectar === 1
+              ? json(
+                  {
+                    statusCode: 422,
+                    code: 'CANAL_WHATSAPP_SEM_INTEGRACAO',
+                    message: 'Configure a conexão do DinastiAPI em Minha Empresa › Integrações.',
+                  },
+                  422,
+                )
+              : json(conexao());
+          },
+          [API_CONEXAO]: () => json(conexao()),
+        },
+      });
+      const { user, modal } = await abrirConexao(fetchMock);
+
+      expect(
+        await modal.findByText('Não foi possível iniciar a conexão com o provedor.'),
+      ).toBeVisible();
+      await user.click(modal.getByRole('button', { name: 'Tentar novamente' }));
+
+      expect(await modal.findByRole('img', { name: /QR Code/ })).toBeVisible();
+      expect(conectar).toBe(2);
+    });
+
+    it('Desconectar: pede confirmação e envia o logout', async () => {
+      const API_DESCONECTAR = `${API}/${ID_1}/desconectar`;
+      const fetchMock = api({
+        rotas: {
+          [API_DESCONECTAR]: () => json(conexao({ status: 'DESCONECTADO', qrCode: null })),
+        },
+      });
+      const { user } = renderTela(fetchMock);
+      await screen.findByRole('heading', { name: 'Recepção' });
+      expect(cardDe('Teste').queryByRole('button', { name: 'Desconectar' })).toBeNull();
+
+      await user.click(cardDe('Recepção').getByRole('button', { name: 'Desconectar' }));
+      const confirmacao = within(await screen.findByRole('alertdialog'));
+      expect(confirmacao.getByText('Desconectar o canal "Recepção"?')).toBeVisible();
+      expect(
+        confirmacao.getByText(
+          'O número sai dos aparelhos conectados; para voltar, é preciso ler um QR Code novo.',
+        ),
+      ).toBeVisible();
+      await user.click(confirmacao.getByRole('button', { name: 'Cancelar' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(chamadasPara(fetchMock, API_DESCONECTAR)).toHaveLength(0);
+
+      await user.click(cardDe('Recepção').getByRole('button', { name: 'Desconectar' }));
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Desconectar' }),
+      );
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(chamadasPara(fetchMock, API_DESCONECTAR)).toHaveLength(1);
+      expect(chamadasPara(fetchMock, API_DESCONECTAR)[0]?.[1]?.method).toBe('POST');
+    });
+
+    it('canal Cloud API não mostra Conectar', async () => {
+      renderTela(
+        api({
+          rotas: {
+            [API]: () => pagina([canal({ status: 'DESCONECTADO', tipo: 'CLOUD_API' })]),
+          },
+        }),
+      );
+
+      await screen.findByRole('heading', { name: 'Recepção' });
+      expect(screen.queryByRole('button', { name: 'Conectar' })).not.toBeInTheDocument();
+    });
+
+    it('sem permissão de editar, não mostra Conectar nem Desconectar', async () => {
+      const usuario = {
+        ...USUARIO_TESTE,
+        permissoes: [
+          'configuracoes-gestao.agentes-ia.ver' as const,
+          'configuracoes-gestao.agentes-ia.excluir' as const,
+        ],
+      };
+      renderApp('/agentes-ia', api({ usuario }));
+
+      await screen.findByRole('heading', { name: 'Recepção' });
+      expect(screen.getByRole('button', { name: 'Excluir Recepção' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Conectar' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Desconectar' })).not.toBeInTheDocument();
+    });
+
+    it('textos em inglês', async () => {
+      const usuario = {
+        ...USUARIO_TESTE,
+        preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' as const },
+      };
+      const fetchMock = api({ usuario, rotas: { [API_CONECTAR]: () => json(conexao()) } });
+      const user = userEvent.setup();
+      renderApp('/agentes-ia', fetchMock);
+      await screen.findByRole('heading', { name: 'Teste' });
+
+      expect(cardDe('Recepção').getByRole('button', { name: 'Disconnect' })).toBeVisible();
+      await user.click(cardDe('Teste').getByRole('button', { name: 'Connect' }));
+      const modal = within(await screen.findByRole('dialog', { name: 'Connect Teste' }));
+      expect(await modal.findByRole('img', { name: /QR code/ })).toBeVisible();
+      expect(modal.getByText(/Linked devices/)).toBeVisible();
+      expect(modal.getByText('Waiting for the QR code to be scanned…')).toBeVisible();
+    });
   });
 });

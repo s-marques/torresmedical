@@ -2103,6 +2103,10 @@
       "aprovarContaPagar": {
         "nome": "Aprovar contas a pagar",
         "descricao": "Aprovar ou recusar a conta antes da baixa."
+      },
+      "gerirIntegracoesWhatsapp": {
+        "nome": "Configurar integrações do WhatsApp",
+        "descricao": "Ver e alterar a conexão com a DinastiAPI e o Evolution Go."
       }
     }
   },
@@ -3076,6 +3080,44 @@
       "logo": "Logo da Empresa",
       "trocarLogo": "Trocar logo",
       "logoAlt": "Logo da empresa"
+    },
+    "integracoes": {
+      "google": {
+        "descricao": "Conecte sua agenda do Google para sincronizar consultas.",
+        "nenhuma": "Nenhuma conta Google conectada.",
+        "conectar": "Conectar Google Agenda"
+      },
+      "whatsapp": {
+        "titulo": "WhatsApp",
+        "descricao": "Servidores de WhatsApp instalados na VPS. Cada canal escolhe o provedor em Agentes IA.",
+        "erroCarregar": "Não foi possível carregar as integrações do WhatsApp.",
+        "configurado": "Configurado",
+        "naoConfigurado": "Não configurado",
+        "baseUrl": "URL do servidor",
+        "baseUrlDica": "Endereço que a API do sistema usa para falar com o provedor.",
+        "tokenManter": "Em branco, mantém o token já salvo.",
+        "DINASTI_API": {
+          "token": "Token admin",
+          "tokenDica": "Valor de DINASTIAPI_ADMIN_TOKEN no servidor."
+        },
+        "EVOLUTION_GO": {
+          "token": "Chave global",
+          "tokenDica": "Valor de GLOBAL_API_KEY no servidor."
+        },
+        "salvo": "Configuração do WhatsApp salva.",
+        "removido": "Configuração do WhatsApp removida.",
+        "testar": "Testar conexão",
+        "remover": "Remover configuração",
+        "removerTitulo": "Remover a configuração do {{provedor}}?",
+        "removerDescricao": "Os canais deste provedor ficam sem conexão até ele ser configurado de novo.",
+        "resultado": {
+          "OK": "Conexão OK: servidor no ar e token aceito.",
+          "SEM_RESPOSTA": "O servidor não respondeu. Confira a URL e se ele está no ar.",
+          "INDISPONIVEL": "O servidor respondeu, mas está indisponível (HTTP {{status}}). Confira se a licença está ativada.",
+          "NAO_AUTORIZADO": "O servidor recusou o token (HTTP {{status}}).",
+          "ERRO_HTTP": "Resposta inesperada do servidor (HTTP {{status}})."
+        }
+      }
     }
   },
   "entradaCompras": {
@@ -3133,6 +3175,27 @@
       "LEAD_PROFISSIONAL": "Profissional interessado em locar sala",
       "RISCO_CLINICO": "Risco clínico",
       "OUTRO": "Outro assunto"
+    }
+  },
+  "agentesIa": {
+    "conexao": {
+      "conectar": "Conectar",
+      "desconectar": "Desconectar",
+      "titulo": "Conectar {{nome}}",
+      "gerandoQr": "Gerando o QR Code…",
+      "aguardandoQr": "Aguardando o QR Code do provedor…",
+      "qrAlt": "QR Code para conectar o WhatsApp do canal",
+      "passo1": "No celular do número {{numero}}, abra o WhatsApp.",
+      "passo2": "Toque em Mais opções (⋮) ou Configurações e depois em Aparelhos conectados.",
+      "passo3": "Toque em Conectar um aparelho e aponte a câmera para este QR Code.",
+      "aguardandoLeitura": "Aguardando a leitura do QR Code…",
+      "conectado": "Canal conectado. O número {{numero}} está pronto para uso.",
+      "numeroDiferente": "O QR Code foi lido por outro número e o aparelho foi desconectado. Leia um QR Code novo no celular do número {{numero}}.",
+      "gerarNovoQr": "Gerar novo QR Code",
+      "erroConectar": "Não foi possível iniciar a conexão com o provedor.",
+      "erroConsultar": "Não foi possível consultar o status da conexão.",
+      "confirmarTitulo": "Desconectar o canal \"{{nome}}\"?",
+      "confirmarDescricao": "O número sai dos aparelhos conectados; para voltar, é preciso ler um QR Code novo."
     }
   },
   "monitoramentoIa": {

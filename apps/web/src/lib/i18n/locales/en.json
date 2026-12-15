@@ -2215,6 +2215,10 @@
       "aprovarContaPagar": {
         "nome": "Approve accounts payable",
         "descricao": "Approve or reject the bill before it is paid."
+      },
+      "gerirIntegracoesWhatsapp": {
+        "nome": "Configure WhatsApp integrations",
+        "descricao": "View and change the connection to DinastiAPI and Evolution Go."
       }
     }
   },
@@ -3188,6 +3192,44 @@
       "logo": "Company Logo",
       "trocarLogo": "Change logo",
       "logoAlt": "Company logo"
+    },
+    "integracoes": {
+      "google": {
+        "descricao": "Connect your Google calendar to sync appointments.",
+        "nenhuma": "No Google account connected.",
+        "conectar": "Connect Google Calendar"
+      },
+      "whatsapp": {
+        "titulo": "WhatsApp",
+        "descricao": "WhatsApp servers installed on the VPS. Each channel picks its provider in AI Agents.",
+        "erroCarregar": "Could not load the WhatsApp integrations.",
+        "configurado": "Configured",
+        "naoConfigurado": "Not configured",
+        "baseUrl": "Server URL",
+        "baseUrlDica": "Address the system API uses to reach the provider.",
+        "tokenManter": "Leave blank to keep the saved token.",
+        "DINASTI_API": {
+          "token": "Admin token",
+          "tokenDica": "Value of DINASTIAPI_ADMIN_TOKEN on the server."
+        },
+        "EVOLUTION_GO": {
+          "token": "Global key",
+          "tokenDica": "Value of GLOBAL_API_KEY on the server."
+        },
+        "salvo": "WhatsApp settings saved.",
+        "removido": "WhatsApp settings removed.",
+        "testar": "Test connection",
+        "remover": "Remove settings",
+        "removerTitulo": "Remove the {{provedor}} settings?",
+        "removerDescricao": "Channels using this provider stay disconnected until it is configured again.",
+        "resultado": {
+          "OK": "Connection OK: server up and token accepted.",
+          "SEM_RESPOSTA": "The server did not respond. Check the URL and whether it is running.",
+          "INDISPONIVEL": "The server responded but is unavailable (HTTP {{status}}). Check whether the license is activated.",
+          "NAO_AUTORIZADO": "The server rejected the token (HTTP {{status}}).",
+          "ERRO_HTTP": "Unexpected server response (HTTP {{status}})."
+        }
+      }
     }
   },
   "entradaCompras": {
@@ -3245,6 +3287,27 @@
       "LEAD_PROFISSIONAL": "Professional interested in renting a room",
       "RISCO_CLINICO": "Clinical risk",
       "OUTRO": "Other subject"
+    }
+  },
+  "agentesIa": {
+    "conexao": {
+      "conectar": "Connect",
+      "desconectar": "Disconnect",
+      "titulo": "Connect {{nome}}",
+      "gerandoQr": "Generating the QR code…",
+      "aguardandoQr": "Waiting for the provider's QR code…",
+      "qrAlt": "QR code to connect the channel's WhatsApp",
+      "passo1": "On the phone with number {{numero}}, open WhatsApp.",
+      "passo2": "Tap More options (⋮) or Settings, then Linked devices.",
+      "passo3": "Tap Link a device and point the camera at this QR code.",
+      "aguardandoLeitura": "Waiting for the QR code to be scanned…",
+      "conectado": "Channel connected. The number {{numero}} is ready to use.",
+      "numeroDiferente": "The QR code was scanned by another number and the device was disconnected. Scan a new QR code on the phone with number {{numero}}.",
+      "gerarNovoQr": "Generate new QR code",
+      "erroConectar": "Could not start the connection with the provider.",
+      "erroConsultar": "Could not check the connection status.",
+      "confirmarTitulo": "Disconnect the \"{{nome}}\" channel?",
+      "confirmarDescricao": "The number is removed from linked devices; to reconnect, a new QR code must be scanned."
     }
   },
   "monitoramentoIa": {

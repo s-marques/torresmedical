@@ -69,7 +69,9 @@ export class CanaisWhatsappController {
   @Post()
   @RequirePermission('configuracoes-gestao.agentes-ia.criar')
   @Audit({ entity: ENTITY })
-  @ApiOperation({ summary: 'Cria o canal (DinastiAPI), desconectado' })
+  @ApiOperation({
+    summary: 'Cria o canal no provedor escolhido (DinastiAPI ou Evolution Go), desconectado',
+  })
   @ApiZodBody(createCanalWhatsappSchema)
   @ApiZodResponse(201, canalWhatsappSchema)
   @ApiErrorResponses(400, 401, 403)
