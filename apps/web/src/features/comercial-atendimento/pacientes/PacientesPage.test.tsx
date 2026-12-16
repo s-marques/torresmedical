@@ -3,6 +3,7 @@ import {
   PREFERENCIAS_PADRAO,
   type AuditLogItem,
   type Consentimento,
+  type PacienteHistoricoItem,
   type PacienteResumo as Paciente,
 } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -423,8 +424,57 @@ describe('Pacientes (/clientes)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   });
 
-  it('Histórico lista as alterações do audit_log com os campos alterados', async () => {
-    const item: AuditLogItem = {
+  describe('Histórico (#386)', () => {
+    const PROF = 'Dra. Fictícia';
+    const itemAgendamento = (
+      parcial: Partial<PacienteHistoricoItem> = {},
+    ): PacienteHistoricoItem => ({
+      id: '00000000-0000-4000-8000-0000000000e1',
+      origem: 'AGENDAMENTO',
+      data: '2026-10-06T16:31:00.000Z',
+      profissional: PROF,
+      agendamento: {
+        numero: 1148,
+        status: 'CANCELADO',
+        tipoAgendamento: 'Procedimento',
+        procedimento: 'Soroterapia',
+        sala: 'Sala 2',
+      },
+      atendimento: null,
+      ...parcial,
+    });
+    const HISTORICO: PacienteHistoricoItem[] = [
+      itemAgendamento(),
+      itemAgendamento({
+        id: '00000000-0000-4000-8000-0000000000e2',
+        data: '2026-06-22T14:00:00.000Z',
+        agendamento: {
+          numero: 195,
+          status: 'ATENDIDO',
+          tipoAgendamento: 'Procedimento',
+          procedimento: null,
+          sala: null,
+        },
+        atendimento: {
+          id: '00000000-0000-4000-8000-0000000000f1',
+          tipo: 'PROCEDIMENTO',
+          status: 'FINALIZADO',
+        },
+      }),
+      {
+        id: '00000000-0000-4000-8000-0000000000f2',
+        origem: 'ATENDIMENTO',
+        data: '2026-05-01T12:00:00.000Z',
+        profissional: null,
+        agendamento: null,
+        atendimento: {
+          id: '00000000-0000-4000-8000-0000000000f2',
+          tipo: 'CONSULTA',
+          status: 'EM_ANDAMENTO',
+        },
+      },
+    ];
+    const ALTERACAO: AuditLogItem = {
       id: '00000000-0000-4000-8000-0000000000d1',
       userId: USUARIO_TESTE.id,
       occurredAt: AGORA,
@@ -439,26 +489,122 @@ describe('Pacientes (/clientes)', () => {
       requestId: null,
       ip: null,
     };
-    const fetchMock = api({
-      rotas: {
-        '/api/auditoria': () =>
-          json({ data: [item], meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 } }),
+
+    function apiHistorico(itens = HISTORICO, usuario = USUARIO_TESTE) {
+      return api({
+        usuario,
+        rotas: {
+          [`${API}/${ID_1}/historico`]: () => json({ data: itens }),
+          '/api/auditoria': () =>
+            json({ data: [ALTERACAO], meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 } }),
+        },
+      });
+    }
+
+    async function abrirHistorico(fetchMock = apiHistorico()) {
+      const { user } = renderTela(fetchMock);
+      await screen.findByText('Ana Teste');
+      await user.click(screen.getAllByRole('button', { name: 'Ações' })[0] as HTMLElement);
+      await user.click(await screen.findByRole('menuitem', { name: 'Histórico' }));
+      const modal = await screen.findByRole('dialog', { name: 'Histórico de Ana Teste' });
+      return { user, modal, fetchMock };
+    }
+
+    it('lista os agendamentos e atendimentos do paciente, na ordem da API', async () => {
+      const { modal, fetchMock } = await abrirHistorico();
+
+      const itens = await within(modal).findAllByTestId('historico-item');
+      expect(itens).toHaveLength(3);
+      expect(itens[0]).toHaveTextContent('Agendamento #1148');
+      expect(within(itens[0] as HTMLElement).getByText('Cancelado')).toBeVisible();
+      expect(itens[0]).toHaveTextContent(`${PROF} · Procedimento · Soroterapia · Sala 2`);
+      expect(itens[1]).toHaveTextContent('Agendamento #195');
+      expect(within(itens[1] as HTMLElement).getByText('Atendido')).toBeVisible();
+      expect(itens[1]).toHaveTextContent('Atendimento: Procedimento · Finalizado');
+      expect(itens[2]).toHaveTextContent('Atendimento');
+      expect(itens[2]).toHaveTextContent('Atendimento: Consulta · Em andamento');
+      expect(chamadasPara(fetchMock, `${API}/${ID_1}/historico`)).toHaveLength(1);
+      expect(chamadasPara(fetchMock, '/api/auditoria')).toHaveLength(0);
+    });
+
+    it('sem agendamentos nem atendimentos mostra o estado vazio', async () => {
+      const { modal } = await abrirHistorico(apiHistorico([]));
+      expect(
+        await within(modal).findByText('Nenhum agendamento ou atendimento registrado.'),
+      ).toBeVisible();
+    });
+
+    it('erro da API mostra a mensagem de erro', async () => {
+      const fetchMock = api({
+        rotas: { [`${API}/${ID_1}/historico`]: () => json({ statusCode: 500 }, 500) },
+      });
+      const { modal } = await abrirHistorico(fetchMock);
+      expect(await within(modal).findByRole('alert')).toHaveTextContent(
+        'Não foi possível carregar o histórico.',
+      );
+    });
+
+    it('aba Alterações do cadastro lista o audit_log com os campos alterados', async () => {
+      const { user, modal, fetchMock } = await abrirHistorico();
+
+      await user.click(within(modal).getByRole('tab', { name: 'Alterações do cadastro' }));
+
+      expect(await within(modal).findByText('Alteração')).toBeVisible();
+      expect(within(modal).getByText('Campos: nome')).toBeVisible();
+      const [url] = chamadasPara(fetchMock, '/api/auditoria')[0] ?? [''];
+      expect(Object.fromEntries(new URL(url, 'http://x').searchParams)).toMatchObject({
+        entity: 'Paciente',
+        entityId: ID_1,
+      });
+    });
+
+    it('sem permissão de auditoria: só a linha do tempo, sem a aba de alterações', async () => {
+      const usuario = {
+        ...USUARIO_TESTE,
+        permissoes: PERMISSOES.filter((p) => p !== 'configuracoes-gestao.auditoria.ver'),
+      };
+      const { modal } = await abrirHistorico(apiHistorico(HISTORICO, usuario));
+
+      expect(await within(modal).findAllByTestId('historico-item')).toHaveLength(3);
+      expect(within(modal).queryByRole('tab')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        'en',
+        'History of Ana Teste',
+        'Appointment #1148',
+        'Canceled',
+        'Visit: Procedure · Finished',
+        'Record changes',
+      ],
+      [
+        'es',
+        'Historial de Ana Teste',
+        'Cita #1148',
+        'Cancelada',
+        'Atención: Procedimiento · Finalizada',
+        'Cambios del registro',
+      ],
+    ] as const)(
+      'em %s, traduz os textos do histórico',
+      async (idioma, titulo, agendamento, status, atendimento, aba) => {
+        const usuario = { ...USUARIO_TESTE, preferencias: { ...PREFERENCIAS_PADRAO, idioma } };
+        const { user } = renderTela(apiHistorico(HISTORICO, usuario), usuario);
+        await screen.findByText('Ana Teste');
+        await user.click(
+          screen.getAllByRole('button', { name: /actions|acciones/i })[0] as HTMLElement,
+        );
+        await user.click(await screen.findByRole('menuitem', { name: 'Histórico' }));
+        const modal = await screen.findByRole('dialog', { name: titulo });
+
+        const itens = await within(modal).findAllByTestId('historico-item');
+        expect(itens[0]).toHaveTextContent(agendamento);
+        expect(within(itens[0] as HTMLElement).getByText(status)).toBeVisible();
+        expect(itens[1]).toHaveTextContent(atendimento);
+        expect(within(modal).getByRole('tab', { name: aba })).toBeVisible();
       },
-    });
-    const { user } = renderTela(fetchMock);
-    await screen.findByText('Ana Teste');
-
-    await user.click(screen.getAllByRole('button', { name: 'Ações' })[0] as HTMLElement);
-    await user.click(await screen.findByRole('menuitem', { name: 'Histórico' }));
-
-    const modal = await screen.findByRole('dialog', { name: 'Histórico de Ana Teste' });
-    expect(await within(modal).findByText('Alteração')).toBeVisible();
-    expect(within(modal).getByText('Campos: nome')).toBeVisible();
-    const [url] = chamadasPara(fetchMock, '/api/auditoria')[0] ?? [''];
-    expect(Object.fromEntries(new URL(url, 'http://x').searchParams)).toMatchObject({
-      entity: 'Paciente',
-      entityId: ID_1,
-    });
+    );
   });
 
   it('sem permissões de escrita, esconde Novo Paciente, Editar e Excluir', async () => {
@@ -474,7 +620,8 @@ describe('Pacientes (/clientes)', () => {
     await user.click(await screen.findByText('Ana Teste'));
     const detalhe = await screen.findByRole('dialog', { name: 'Ana Teste' });
     expect(within(detalhe).queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
-    expect(within(detalhe).queryByRole('button', { name: 'Histórico' })).not.toBeInTheDocument();
+    // O Histórico (agendamentos e atendimentos, #386) só exige ver pacientes.
+    expect(within(detalhe).getByRole('button', { name: 'Histórico' })).toBeVisible();
   });
 
   it('Exportar Excel baixa com os filtros atuais', async () => {

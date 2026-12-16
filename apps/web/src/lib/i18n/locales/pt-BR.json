@@ -1812,6 +1812,45 @@
     "avisoDocumento": {
       "cpf": "Este CPF não passa na validação do dígito verificador. Confira com o paciente; o cadastro pode ser salvo assim.",
       "cnpj": "Este CNPJ não passa na validação do dígito verificador. Confira o número; o cadastro pode ser salvo assim."
+    },
+    "historico": {
+      "titulo": "Histórico de {{nome}}",
+      "abaAtendimentos": "Atendimentos e agendamentos",
+      "abaAlteracoes": "Alterações do cadastro",
+      "erroCarregar": "Não foi possível carregar o histórico.",
+      "vazio": "Nenhum agendamento ou atendimento registrado.",
+      "semAlteracoes": "Nenhuma alteração registrada.",
+      "agendamento": "Agendamento #{{numero}}",
+      "atendimento": "Atendimento",
+      "resumoAtendimento": "Atendimento: {{tipo}} · {{status}}",
+      "campos": "Campos: {{campos}}",
+      "acoes": {
+        "cadastro": "Cadastro",
+        "alteracao": "Alteração",
+        "exclusao": "Exclusão",
+        "exportacao": "Exportação"
+      },
+      "statusAgendamento": {
+        "AGENDADO": "Agendado",
+        "CONFIRMADO": "Confirmado",
+        "CHECK_IN": "Check-in",
+        "CANCELADO": "Cancelado",
+        "REAGENDAR": "Reagendar",
+        "ATENDIDO": "Atendido",
+        "FALTOU": "Faltou",
+        "AGUARDANDO": "Aguardando",
+        "EM_ATENDIMENTO": "Em atendimento"
+      },
+      "tipoAtendimento": {
+        "CONSULTA": "Consulta",
+        "RETORNO": "Retorno",
+        "PROCEDIMENTO": "Procedimento",
+        "EXAME": "Exame"
+      },
+      "statusAtendimento": {
+        "EM_ANDAMENTO": "Em andamento",
+        "FINALIZADO": "Finalizado"
+      }
     }
   },
   "pacienteDuplicidade": {

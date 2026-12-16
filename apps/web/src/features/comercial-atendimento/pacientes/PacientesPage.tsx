@@ -208,7 +208,7 @@ export default function PacientesPage() {
     {
       rotulo: 'Histórico',
       icone: HistoryIcon,
-      permissao: 'configuracoes-gestao.auditoria.ver',
+      permissao: 'comercial-atendimento.pacientes.ver',
       onSelect: () => setHistorico(paciente),
     },
     {

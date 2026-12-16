@@ -3,6 +3,7 @@ import {
   auditLogPageSchema,
   consentimentoSchema,
   consentimentosResponseSchema,
+  pacienteHistoricoSchema,
   pacienteResumoSchema,
   pacienteSchema,
   verificacaoDuplicidadePacienteSchema,
@@ -62,12 +63,24 @@ export function useExcluirPaciente() {
 }
 
 /**
- * Histórico do paciente: alterações gravadas no `audit_log` (`GET /api/auditoria`, restrito a
- * quem tem `configuracoes-gestao.auditoria.ver`).
+ * Histórico do paciente (issue #386): agendamentos e atendimentos, do mais recente ao mais antigo,
+ * respeitando o escopo do usuário.
  */
 export function useHistoricoPaciente(id: string) {
   return useQuery({
     queryKey: ['historico-paciente', id],
+    queryFn: ({ signal }) =>
+      apiFetch(`${URL_PACIENTES}/${id}/historico`, { schema: pacienteHistoricoSchema, signal }),
+  });
+}
+
+/**
+ * Alterações do cadastro gravadas no `audit_log` (`GET /api/auditoria`, restrito a quem tem
+ * `configuracoes-gestao.auditoria.ver`). Aba "Alterações do cadastro" do Histórico.
+ */
+export function useAlteracoesPaciente(id: string) {
+  return useQuery({
+    queryKey: ['alteracoes-paciente', id],
     queryFn: ({ signal }): Promise<{ data: AuditLogItem[] }> =>
       apiFetch('/api/auditoria', {
         query: { entity: 'Paciente', entityId: id, pageSize: 100 },

@@ -1924,6 +1924,45 @@
     "avisoDocumento": {
       "cpf": "Este CPF no pasa la validación del dígito verificador. Confírmelo con el paciente; el registro puede guardarse así.",
       "cnpj": "Este CNPJ no pasa la validación del dígito verificador. Confirme el número; el registro puede guardarse así."
+    },
+    "historico": {
+      "titulo": "Historial de {{nome}}",
+      "abaAtendimentos": "Atenciones y citas",
+      "abaAlteracoes": "Cambios del registro",
+      "erroCarregar": "No se pudo cargar el historial.",
+      "vazio": "No hay citas ni atenciones registradas.",
+      "semAlteracoes": "No hay cambios registrados.",
+      "agendamento": "Cita #{{numero}}",
+      "atendimento": "Atención",
+      "resumoAtendimento": "Atención: {{tipo}} · {{status}}",
+      "campos": "Campos: {{campos}}",
+      "acoes": {
+        "cadastro": "Registro",
+        "alteracao": "Cambio",
+        "exclusao": "Eliminación",
+        "exportacao": "Exportación"
+      },
+      "statusAgendamento": {
+        "AGENDADO": "Agendada",
+        "CONFIRMADO": "Confirmada",
+        "CHECK_IN": "Llegó",
+        "CANCELADO": "Cancelada",
+        "REAGENDAR": "Reprogramar",
+        "ATENDIDO": "Atendida",
+        "FALTOU": "No asistió",
+        "AGUARDANDO": "En espera",
+        "EM_ATENDIMENTO": "En atención"
+      },
+      "tipoAtendimento": {
+        "CONSULTA": "Consulta",
+        "RETORNO": "Control",
+        "PROCEDIMENTO": "Procedimiento",
+        "EXAME": "Examen"
+      },
+      "statusAtendimento": {
+        "EM_ANDAMENTO": "En curso",
+        "FINALIZADO": "Finalizada"
+      }
     }
   },
   "pacienteDuplicidade": {
