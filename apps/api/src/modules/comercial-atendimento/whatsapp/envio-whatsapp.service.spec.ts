@@ -20,7 +20,7 @@ function pendente(dados: Record<string, unknown> = {}) {
     status: 'PENDENTE',
     conteudo: 'Seu horário está confirmado',
     idExterno: null,
-    conversa: { canalId: 'canal-1', contato: { telefone: TELEFONE } },
+    conversa: { canalId: 'canal-1', contato: { id: 'contato-1', telefone: TELEFONE } },
     ...dados,
   };
 }
@@ -30,7 +30,13 @@ function setup(mensagem: Record<string, unknown> | null = pendente()) {
     findUnique: jest.fn().mockResolvedValue(mensagem),
     update: jest.fn().mockResolvedValue(undefined),
   };
-  const txHost = { tx: { mensagemWhatsapp } } as unknown as TransactionHost<PrismaAdapter>;
+  const contatoWhatsapp = {
+    findUnique: jest.fn().mockResolvedValue(null),
+    update: jest.fn().mockResolvedValue(undefined),
+  };
+  const txHost = {
+    tx: { mensagemWhatsapp, contatoWhatsapp },
+  } as unknown as TransactionHost<PrismaAdapter>;
   const conexao = { enviarTexto: jest.fn().mockResolvedValue('3EB0PROV') };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const service = new EnvioWhatsappService(
@@ -38,7 +44,7 @@ function setup(mensagem: Record<string, unknown> | null = pendente()) {
     conexao as unknown as ConexaoCanalWhatsappService,
     audit as unknown as AuditService,
   );
-  return { service, mensagemWhatsapp, conexao, audit };
+  return { service, mensagemWhatsapp, contatoWhatsapp, conexao, audit };
 }
 
 describe('EnvioWhatsappService', () => {
@@ -105,6 +111,101 @@ describe('EnvioWhatsappService', () => {
     expect(logado).toContain('CANAL_WHATSAPP_DESCONECTADO');
     expect(logado).not.toContain(TELEFONE);
     expect(logado).not.toContain('confirmado');
+  });
+
+  describe('número com e sem o 9º dígito (#384)', () => {
+    const SEM_NONO = '556588887777';
+    const recusou = () => new BusinessException('WHATSAPP_PROVEDOR_RECUSOU', 'recusou');
+
+    it('recusa no número do contato: envia pela outra forma e grava no contato', async () => {
+      const { service, conexao, contatoWhatsapp, mensagemWhatsapp, audit } = setup();
+      conexao.enviarTexto.mockRejectedValueOnce(recusou());
+
+      await expect(service.enviar(MSG)).resolves.toBe('ENVIADA');
+
+      expect(conexao.enviarTexto.mock.calls.map(([, envio]) => envio.telefone)).toEqual([
+        TELEFONE,
+        SEM_NONO,
+      ]);
+      expect(conexao.enviarTexto.mock.calls[1]![1].idExterno).toBe(idExternoDaMensagem(MSG));
+      expect(contatoWhatsapp.update).toHaveBeenCalledWith({
+        where: { id: 'contato-1' },
+        data: { telefone: SEM_NONO },
+      });
+      expect(audit.record).toHaveBeenCalledWith({
+        action: 'UPDATE',
+        entity: 'ContatoWhatsapp',
+        entityId: 'contato-1',
+        before: { nonoDigito: true },
+        after: { nonoDigito: false },
+        userId: 'system',
+      });
+      expect(mensagemWhatsapp.update).toHaveBeenCalledWith({
+        where: { id: MSG },
+        data: { status: 'ENVIADA', idExterno: '3EB0PROV' },
+      });
+    });
+
+    it('a outra forma já é de outro contato: envia sem alterar o telefone', async () => {
+      const { service, conexao, contatoWhatsapp } = setup();
+      conexao.enviarTexto.mockRejectedValueOnce(recusou());
+      contatoWhatsapp.findUnique.mockResolvedValueOnce({ id: 'outro' });
+
+      await expect(service.enviar(MSG)).resolves.toBe('ENVIADA');
+
+      expect(contatoWhatsapp.update).not.toHaveBeenCalled();
+    });
+
+    it('recusa nas duas formas: falha com a recusa, sem alterar o contato', async () => {
+      const { service, conexao, contatoWhatsapp, mensagemWhatsapp } = setup();
+      conexao.enviarTexto.mockRejectedValue(recusou());
+
+      await expect(service.enviar(MSG)).resolves.toBe('FALHA');
+
+      expect(conexao.enviarTexto).toHaveBeenCalledTimes(2);
+      expect(contatoWhatsapp.update).not.toHaveBeenCalled();
+      expect(mensagemWhatsapp.update).toHaveBeenCalledWith({
+        where: { id: MSG },
+        data: { status: 'FALHA', idExterno: null },
+      });
+      expect(JSON.stringify(logWarn.mock.calls)).toContain('WHATSAPP_PROVEDOR_RECUSOU');
+    });
+
+    it('número sem outra forma (fixo ou exterior): não tenta de novo', async () => {
+      const { service, conexao } = setup(
+        pendente({
+          conversa: { canalId: 'canal-1', contato: { id: 'c', telefone: '14155550000' } },
+        }),
+      );
+      conexao.enviarTexto.mockRejectedValue(recusou());
+
+      await expect(service.enviar(MSG)).resolves.toBe('FALHA');
+
+      expect(conexao.enviarTexto).toHaveBeenCalledTimes(1);
+    });
+
+    it('outra recusa (canal desconectado) não tenta a outra forma', async () => {
+      const { service, conexao } = setup();
+      conexao.enviarTexto.mockRejectedValue(
+        new BusinessException('CANAL_WHATSAPP_DESCONECTADO', 'desconectado'),
+      );
+
+      await expect(service.enviar(MSG)).resolves.toBe('FALHA');
+
+      expect(conexao.enviarTexto).toHaveBeenCalledTimes(1);
+    });
+
+    it('provedor sem resposta na outra forma: lança para a fila tentar de novo', async () => {
+      const { service, conexao, mensagemWhatsapp } = setup();
+      conexao.enviarTexto
+        .mockRejectedValueOnce(recusou())
+        .mockRejectedValueOnce(new BusinessException('WHATSAPP_PROVEDOR_INDISPONIVEL', 'fora'));
+
+      await expect(service.enviar(MSG)).rejects.toMatchObject({
+        code: 'WHATSAPP_PROVEDOR_INDISPONIVEL',
+      });
+      expect(mensagemWhatsapp.update).not.toHaveBeenCalled();
+    });
   });
 
   it('mensagem vazia: falha sem chamar o provedor', async () => {

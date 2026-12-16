@@ -10,6 +10,8 @@ import { EVENTO_MENSAGEM_RECEBIDA } from './ia/primeiro-atendimento-ia.service';
 import { RecebimentoWhatsappService } from './recebimento-whatsapp.service';
 import { variantesTelefoneWhatsapp } from './telefone-whatsapp';
 
+const TELEFONE = '5565988887777';
+
 const CANAL = 'canal-1';
 const QUANDO = new Date('2026-12-15T12:00:00Z');
 
@@ -17,7 +19,7 @@ function recebida(dados: Partial<MensagemGuardada> = {}): MensagemGuardada {
   return {
     tipo: 'MENSAGEM',
     idExterno: '3EB0AAA',
-    telefone: '5565988887777',
+    telefone: TELEFONE,
     deMim: false,
     nomePerfil: 'Contato Teste',
     enviadaEm: QUANDO,
@@ -34,6 +36,8 @@ interface Cenario {
   evento?: unknown;
   duplicada?: boolean;
   contato?: Record<string, unknown> | null;
+  /** Outro contato que já tem o número do WhatsApp. */
+  outroComONumero?: boolean;
   aberta?: Record<string, unknown> | null;
   ultima?: Record<string, unknown> | null;
   citada?: { id: string } | null;
@@ -52,13 +56,15 @@ function setup(c: Cenario = {}) {
     findMany: jest.fn().mockResolvedValue(c.enviadas ?? []),
     updateMany: jest.fn().mockResolvedValue({ count: c.enviadas?.length ?? 0 }),
   };
+  const contato = c.contato ? { telefone: TELEFONE, ...c.contato } : null;
   const contatoWhatsapp = {
-    findFirst: jest.fn().mockResolvedValue(c.contato ?? null),
+    findFirst: jest.fn().mockResolvedValue(contato),
+    findUnique: jest.fn().mockResolvedValue(c.outroComONumero ? { id: 'outro' } : null),
     create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
       Promise.resolve({ id: 'contato-1', ...data }),
     ),
     update: jest.fn(({ data }: { data: Record<string, unknown> }) =>
-      Promise.resolve({ ...c.contato, ...data }),
+      Promise.resolve({ ...contato, ...data }),
     ),
   };
   const conversaWhatsapp = {
@@ -190,7 +196,7 @@ describe('RecebimentoWhatsappService', () => {
   it('conversa aberta: entra nela; contato sem nome ganha o nome do perfil', async () => {
     const { service, conversaWhatsapp, contatoWhatsapp, mensagemWhatsapp, audit } = setup({
       evento: recebida(),
-      contato: { id: 'contato-9', nome: null, telefone: '556588887777' },
+      contato: { id: 'contato-9', nome: null },
       aberta: {
         id: 'conversa-9',
         status: 'EM_ATENDIMENTO',
@@ -333,6 +339,58 @@ describe('RecebimentoWhatsappService', () => {
         select: { id: true },
       });
       expect(mensagemWhatsapp.create.mock.calls[0]![0].data.respondeAId).toBe('msg-orig');
+    });
+  });
+
+  describe('número do contato com e sem o 9º dígito (#384)', () => {
+    it('contato salvo na outra forma passa a ter o número do WhatsApp, com auditoria', async () => {
+      const { service, contatoWhatsapp, mensagemWhatsapp, audit } = setup({
+        evento: recebida({ telefone: '556588887777' }),
+        contato: { id: 'contato-9', nome: 'Paciente', telefone: TELEFONE },
+        aberta: { id: 'conversa-9', status: 'EM_ATENDIMENTO', ultimaMensagemEm: null },
+      });
+
+      await service.processar('ev-1');
+
+      expect(contatoWhatsapp.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { telefone: { in: ['556588887777', TELEFONE] } } }),
+      );
+      expect(contatoWhatsapp.update).toHaveBeenCalledWith({
+        where: { id: 'contato-9' },
+        data: { telefone: '556588887777' },
+      });
+      expect(contatoWhatsapp.create).not.toHaveBeenCalled();
+      expect(mensagemWhatsapp.create.mock.calls[0]![0].data.conversaId).toBe('conversa-9');
+      expect(audit.record).toHaveBeenCalledWith({
+        action: 'UPDATE',
+        entity: 'ContatoWhatsapp',
+        entityId: 'contato-9',
+        before: { nonoDigito: true },
+        after: { nonoDigito: false },
+        userId: 'system',
+      });
+      expect(JSON.stringify(audit.record.mock.calls)).not.toContain('88887777');
+    });
+
+    it('mesmo número ou número já de outro contato: não altera o telefone', async () => {
+      const igual = setup({
+        evento: recebida(),
+        contato: { id: 'contato-9', nome: 'Paciente' },
+        aberta: { id: 'conversa-9', status: 'EM_ATENDIMENTO', ultimaMensagemEm: null },
+      });
+      await igual.service.processar('ev-1');
+      expect(igual.contatoWhatsapp.findUnique).not.toHaveBeenCalled();
+      expect(igual.contatoWhatsapp.update).not.toHaveBeenCalled();
+
+      const ocupado = setup({
+        evento: recebida({ telefone: '556588887777' }),
+        contato: { id: 'contato-9', nome: 'Paciente', telefone: TELEFONE },
+        aberta: { id: 'conversa-9', status: 'EM_ATENDIMENTO', ultimaMensagemEm: null },
+        outroComONumero: true,
+      });
+      await ocupado.service.processar('ev-1');
+      expect(ocupado.contatoWhatsapp.update).not.toHaveBeenCalled();
+      expect(ocupado.mensagemWhatsapp.create.mock.calls[0]![0].data.conversaId).toBe('conversa-9');
     });
   });
 
