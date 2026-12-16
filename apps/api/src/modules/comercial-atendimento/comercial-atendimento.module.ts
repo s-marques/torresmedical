@@ -89,6 +89,7 @@ import { NegociosHistoricoService } from './pipeline/negocios-historico.service'
 import { NegociosService } from './pipeline/negocios.service';
 import { IndicadoresGestaoService } from './indicadores-gestao/indicadores-gestao.service';
 import { ConsentimentosPacienteService } from './pacientes/consentimentos-paciente.service';
+import { HistoricoPacienteService } from './pacientes/historico-paciente.service';
 import { PacientesController } from './pacientes/pacientes.controller';
 import { PacientesDuplicidadeService } from './pacientes/pacientes-duplicidade.service';
 import { PacientesService } from './pacientes/pacientes.service';
@@ -161,6 +162,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     PacientesService,
     ConsentimentosPacienteService,
     PacientesDuplicidadeService,
+    HistoricoPacienteService,
     OrigensClienteService,
     AgendaService,
     RecepcaoService,

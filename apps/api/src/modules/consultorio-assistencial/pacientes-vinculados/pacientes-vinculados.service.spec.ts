@@ -10,6 +10,7 @@ function setup(escopo?: string[], atendimentos = 1) {
   const atendimento = {
     groupBy: jest.fn().mockResolvedValue([{ pacienteId: PACIENTE }]),
     count: jest.fn().mockResolvedValue(atendimentos),
+    findMany: jest.fn().mockResolvedValue([]),
   };
   const txHost = { tx: { atendimento } } as unknown as TransactionHost<PrismaAdapter>;
   return { service: new PacientesVinculadosService(txHost, escopoFalso(escopo)), atendimento };
@@ -46,5 +47,31 @@ describe('PacientesVinculadosService', () => {
     await expect(service.permite(PACIENTE)).resolves.toBe(false);
     expect(atendimento.groupBy).not.toHaveBeenCalled();
     expect(atendimento.count).not.toHaveBeenCalled();
+  });
+
+  describe('doPaciente (Histórico, #386)', () => {
+    it('sem filtro de profissional: todos os atendimentos não excluídos do paciente', async () => {
+      const { service, atendimento } = setup();
+      await service.doPaciente(PACIENTE, null);
+      expect(atendimento.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { pacienteId: PACIENTE, deletedAt: null },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        }),
+      );
+    });
+
+    it('com profissionais: só os deles; lista vazia não consulta o banco', async () => {
+      const { service, atendimento } = setup();
+      await service.doPaciente(PACIENTE, [PROF]);
+      expect(atendimento.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { pacienteId: PACIENTE, deletedAt: null, profissionalId: { in: [PROF] } },
+        }),
+      );
+      atendimento.findMany.mockClear();
+      await expect(service.doPaciente(PACIENTE, [])).resolves.toEqual([]);
+      expect(atendimento.findMany).not.toHaveBeenCalled();
+    });
   });
 });

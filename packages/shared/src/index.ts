@@ -25,6 +25,7 @@ export * from './schemas/comercial-atendimento/origem-cliente';
 export * from './schemas/comercial-atendimento/consentimento-paciente';
 export * from './schemas/comercial-atendimento/paciente';
 export * from './schemas/comercial-atendimento/paciente-duplicidade';
+export * from './schemas/comercial-atendimento/paciente-historico';
 export * from './schemas/comercial-atendimento/conversa-whatsapp';
 export * from './schemas/comercial-atendimento/atendimento-humano';
 export * from './schemas/comercial-atendimento/ia-monitoramento';

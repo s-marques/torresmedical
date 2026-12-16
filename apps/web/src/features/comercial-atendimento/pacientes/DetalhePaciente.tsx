@@ -56,7 +56,7 @@ export function DetalhePaciente({
           <Button type="button" variant="outline" onClick={onFechar}>
             Fechar
           </Button>
-          <SePermitido permissao="configuracoes-gestao.auditoria.ver">
+          <SePermitido permissao="comercial-atendimento.pacientes.ver">
             <Button type="button" variant="outline" onClick={onHistorico}>
               <HistoryIcon aria-hidden />
               Histórico

@@ -17,6 +17,7 @@ import {
   createPacienteSchema,
   exportPacientesQuerySchema,
   listPacientesQuerySchema,
+  pacienteHistoricoSchema,
   pacientePageSchema,
   pacienteResumoSchema,
   pacienteSchema,
@@ -30,6 +31,7 @@ import {
   type ExportPacientesQuery,
   type ListPacientesQuery,
   type Paciente,
+  type PacienteHistorico,
   type PacienteResumo,
   type UpdatePacienteInput,
   type VerificacaoDuplicidadePaciente,
@@ -48,6 +50,7 @@ import {
 import { IdParam } from '../../../common/validation/id-param.decorator';
 import { ZodValidationPipe } from '../../../common/validation/zod-validation.pipe';
 import { ConsentimentosPacienteService } from './consentimentos-paciente.service';
+import { HistoricoPacienteService } from './historico-paciente.service';
 import { PacientesDuplicidadeService } from './pacientes-duplicidade.service';
 import { PacientesService } from './pacientes.service';
 
@@ -61,6 +64,7 @@ export class PacientesController {
     private readonly pacientes: PacientesService,
     private readonly consentimentos: ConsentimentosPacienteService,
     private readonly duplicidade: PacientesDuplicidadeService,
+    private readonly historico: HistoricoPacienteService,
   ) {}
 
   @Get()
@@ -103,6 +107,17 @@ export class PacientesController {
   @ApiErrorResponses(400, 401, 403, 404)
   findById(@IdParam() id: string): Promise<PacienteResumo> {
     return this.pacientes.detalheNoEscopo(id);
+  }
+
+  @Get(':id/historico')
+  @RequirePermission('comercial-atendimento.pacientes.ver')
+  @ApiOperation({
+    summary: 'Histórico: agendamentos e atendimentos do paciente, do mais recente ao mais antigo',
+  })
+  @ApiZodResponse(200, pacienteHistoricoSchema)
+  @ApiErrorResponses(400, 401, 403, 404)
+  historicoDoPaciente(@IdParam() id: string): Promise<PacienteHistorico> {
+    return this.historico.listar(id);
   }
 
   @Get(':id/consentimentos')

@@ -1924,6 +1924,45 @@
     "avisoDocumento": {
       "cpf": "This CPF fails the check-digit validation. Confirm it with the patient; the record can still be saved.",
       "cnpj": "This CNPJ fails the check-digit validation. Confirm the number; the record can still be saved."
+    },
+    "historico": {
+      "titulo": "History of {{nome}}",
+      "abaAtendimentos": "Visits and appointments",
+      "abaAlteracoes": "Record changes",
+      "erroCarregar": "Could not load the history.",
+      "vazio": "No appointments or visits recorded.",
+      "semAlteracoes": "No changes recorded.",
+      "agendamento": "Appointment #{{numero}}",
+      "atendimento": "Visit",
+      "resumoAtendimento": "Visit: {{tipo}} · {{status}}",
+      "campos": "Fields: {{campos}}",
+      "acoes": {
+        "cadastro": "Created",
+        "alteracao": "Changed",
+        "exclusao": "Deleted",
+        "exportacao": "Exported"
+      },
+      "statusAgendamento": {
+        "AGENDADO": "Scheduled",
+        "CONFIRMADO": "Confirmed",
+        "CHECK_IN": "Checked in",
+        "CANCELADO": "Canceled",
+        "REAGENDAR": "Reschedule",
+        "ATENDIDO": "Attended",
+        "FALTOU": "No-show",
+        "AGUARDANDO": "Waiting",
+        "EM_ATENDIMENTO": "In progress"
+      },
+      "tipoAtendimento": {
+        "CONSULTA": "Consultation",
+        "RETORNO": "Follow-up",
+        "PROCEDIMENTO": "Procedure",
+        "EXAME": "Exam"
+      },
+      "statusAtendimento": {
+        "EM_ANDAMENTO": "In progress",
+        "FINALIZADO": "Finished"
+      }
     }
   },
   "pacienteDuplicidade": {
