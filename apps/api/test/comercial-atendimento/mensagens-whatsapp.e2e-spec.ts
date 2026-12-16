@@ -16,6 +16,8 @@ const TOKEN = 'token-instancia-e2e';
 const SEGREDO = 'c'.repeat(64);
 const CONTATO = '5565988887777';
 const JID = `${CONTATO}@s.whatsapp.net`;
+/** O mesmo celular sem o 9º dígito: a forma das contas antigas no WhatsApp (#384). */
+const CONTATO_SEM_NONO = '556588887777';
 
 type Provedor = 'DINASTI_API' | 'EVOLUTION_GO';
 
@@ -23,6 +25,8 @@ type Provedor = 'DINASTI_API' | 'EVOLUTION_GO';
 interface Gateway {
   server: Server;
   url: string;
+  /** Números que "não existem no WhatsApp": o envio responde 500, como a DinastiAPI. */
+  foraDoWhatsapp: Set<string>;
   envios: {
     caminho: string;
     cabecalhos: IncomingMessage['headers'];
@@ -40,6 +44,7 @@ function lerCorpo(req: IncomingMessage): Promise<Record<string, unknown>> {
 
 async function gatewayFalso(): Promise<Gateway> {
   const envios: Gateway['envios'] = [];
+  const foraDoWhatsapp = new Set<string>();
   const server = createServer((req, res) => {
     void (async () => {
       const corpo = await lerCorpo(req);
@@ -47,6 +52,9 @@ async function gatewayFalso(): Promise<Gateway> {
         res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(dados));
       if (req.method === 'POST' && req.url === '/chat/send/text' && req.headers.token === TOKEN) {
         envios.push({ caminho: req.url, cabecalhos: req.headers, corpo });
+        if (foraDoWhatsapp.has(String(corpo.Phone))) {
+          return json(500, { code: 500, error: 'recipient is not on WhatsApp', success: false });
+        }
         return json(200, { code: 200, data: { Details: 'Sent', Id: corpo.Id }, success: true });
       }
       if (req.method === 'POST' && req.url === '/send/text' && req.headers.apikey === TOKEN) {
@@ -58,7 +66,7 @@ async function gatewayFalso(): Promise<Gateway> {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { server, url, envios };
+  return { server, url, envios, foraDoWhatsapp };
 }
 
 function mensagemDinasti(
@@ -175,6 +183,38 @@ describe('Mensagens do WhatsApp pelo provedor do canal (e2e, #376)', () => {
       });
       // Caixa de entrada esvaziada.
       await esperarAte(async () => (await prisma.eventoWhatsappRecebido.count()) === 0);
+    });
+
+    it('contato salvo com o 9º dígito passa a ter o número do WhatsApp (#384)', async () => {
+      const canal = await criarCanal();
+      const contato = await prisma.contatoWhatsapp.create({
+        data: { telefone: CONTATO, nome: 'Paciente' },
+      });
+
+      await webhook(
+        canal.id,
+        mensagemDinasti(
+          '3EB0SEMNONO',
+          { conversation: 'Oi' },
+          {
+            Chat: `${CONTATO_SEM_NONO}@s.whatsapp.net`,
+            Sender: `${CONTATO_SEM_NONO}@s.whatsapp.net`,
+          },
+        ),
+      ).expect(204);
+      await mensagemGravada('3EB0SEMNONO');
+
+      const contatos = await prisma.contatoWhatsapp.findMany();
+      expect(contatos).toEqual([
+        expect.objectContaining({ id: contato.id, telefone: CONTATO_SEM_NONO }),
+      ]);
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: 'ContatoWhatsapp',
+        entityId: contato.id,
+        before: { nonoDigito: true },
+        after: { nonoDigito: false },
+      });
     });
 
     it('a mesma mensagem reenviada pelo provedor não duplica', async () => {
@@ -354,6 +394,34 @@ describe('Mensagens do WhatsApp pelo provedor do canal (e2e, #376)', () => {
         cabecalhos: expect.objectContaining({ apikey: TOKEN }),
         corpo: { number: CONTATO, text: 'Seu horário está confirmado' },
       });
+    });
+
+    it('número fora do WhatsApp com o 9º dígito: envia sem o 9 e grava no contato (#384)', async () => {
+      gw.foraDoWhatsapp.add(CONTATO);
+      const { mensagem } = await pendente();
+
+      const enviada = await statusFinal(mensagem.id);
+
+      expect(enviada.status).toBe('ENVIADA');
+      expect(gw.envios.map((e) => e.corpo.Phone)).toEqual([CONTATO, CONTATO_SEM_NONO]);
+      const contato = await prisma.contatoWhatsapp.findFirstOrThrow();
+      expect(contato.telefone).toBe(CONTATO_SEM_NONO);
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: 'ContatoWhatsapp',
+        entityId: contato.id,
+        before: { nonoDigito: true },
+        after: { nonoDigito: false },
+      });
+    });
+
+    it('recusado nas duas formas: a mensagem fica com falha e o contato não muda', async () => {
+      gw.foraDoWhatsapp.add(CONTATO).add(CONTATO_SEM_NONO);
+      const { mensagem } = await pendente();
+
+      expect((await statusFinal(mensagem.id)).status).toBe('FALHA');
+      expect(gw.envios).toHaveLength(2);
+      expect((await prisma.contatoWhatsapp.findFirstOrThrow()).telefone).toBe(CONTATO);
     });
 
     it('canal desconectado: a mensagem fica com falha, sem chamar o provedor', async () => {

@@ -14,7 +14,7 @@ import {
 } from '../../configuracoes-gestao/conexao-whatsapp/eventos-whatsapp-recebidos.service';
 import type { ReciboProvedor } from '../../configuracoes-gestao/conexao-whatsapp/provedores/eventos-provedor';
 import { EVENTO_MENSAGEM_RECEBIDA } from './ia/primeiro-atendimento-ia.service';
-import { variantesTelefoneWhatsapp } from './telefone-whatsapp';
+import { gravarTelefoneWhatsapp, variantesTelefoneWhatsapp } from './telefone-whatsapp';
 
 /** Usuário do audit_log no que chega pelo provedor (sem request HTTP). */
 const USUARIO_SISTEMA = 'system';
@@ -165,15 +165,18 @@ export class RecebimentoWhatsappService {
   }
 
   /**
-   * Contato pelo número, com ou sem o 9º dígito (o WhatsApp de números antigos vem sem ele). Novo
-   * contato fica com o número como o WhatsApp mandou, que é o que entrega a resposta.
+   * Contato pelo número, com ou sem o 9º dígito (o WhatsApp de números antigos vem sem ele). O
+   * contato fica com o número como o WhatsApp mandou, que é o que entrega a resposta (#384).
    */
   private async contato(recebida: MensagemGuardada): Promise<ContatoWhatsapp> {
     const tx = this.txHost.tx;
-    const existente = await tx.contatoWhatsapp.findFirst({
+    let existente = await tx.contatoWhatsapp.findFirst({
       where: { telefone: { in: variantesTelefoneWhatsapp(recebida.telefone) } },
       orderBy: { createdAt: 'asc' },
     });
+    if (existente && (await gravarTelefoneWhatsapp(tx, this.audit, existente, recebida.telefone))) {
+      existente = { ...existente, telefone: recebida.telefone };
+    }
     if (existente) {
       if (!existente.nome && recebida.nomePerfil) {
         const atualizado = await tx.contatoWhatsapp.update({
