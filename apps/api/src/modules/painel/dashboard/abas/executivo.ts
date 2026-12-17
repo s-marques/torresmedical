@@ -21,8 +21,9 @@ function indicador(
   formato: 'inteiro' | 'moeda' | 'percentual',
   meta: string | null = null,
   destacarNegativo = false,
+  atual: number | null = null,
 ) {
-  return { id, rotulo, meta, atual: null, formato, destacarNegativo };
+  return { id, rotulo, meta, atual, formato, destacarNegativo };
 }
 
 /** "1 profissional com baixa utilização": parceiros classificados como Em risco (#143). */
@@ -37,7 +38,7 @@ function alertaBaixaUtilizacao(parceiros: ResumoParceiros | null) {
   );
 }
 
-export const abaExecutivo: ConstrutorAba = ({ parceiros }) => [
+export const abaExecutivo: ConstrutorAba = ({ parceiros, permutas }) => [
   // Os alertas só aparecem quando houver itens. Contratos sem cobrança ainda não tem origem de dados.
   secao('alertas', null, [
     ...alerta(
@@ -84,7 +85,7 @@ export const abaExecutivo: ConstrutorAba = ({ parceiros }) => [
       indicador('novos-clientes', 'Novos Clientes', 'inteiro'),
       indicador('cancelamentos', 'Cancelamentos (rescisão)', 'inteiro', '0'),
       indicador('encerrados', 'Encerrados (término)', 'inteiro'),
-      indicador('permutas-geradas', 'Valor de Permutas Geradas', 'moeda'),
+      indicador('permutas-geradas', 'Valor de Permutas Geradas', 'moeda', null, false, permutas),
       indicador('ticket-medio', 'Ticket Médio', 'moeda'),
       indicador('nps', 'NPS', 'inteiro', '≥40'),
     ]),

@@ -91,5 +91,11 @@
   "CANAL_WHATSAPP_SEM_INTEGRACAO": "Configure la conexión de este proveedor en Mi Empresa › Integraciones.",
   "CANAL_WHATSAPP_SEM_QR_CODE": "Los canales Cloud API no se conectan por código QR.",
   "WHATSAPP_PROVEDOR_INDISPONIVEL": "El servidor de WhatsApp no respondió. Inténtelo de nuevo en unos instantes.",
-  "WHATSAPP_PROVEDOR_RECUSOU": "El servidor de WhatsApp rechazó la operación."
+  "WHATSAPP_PROVEDOR_RECUSOU": "El servidor de WhatsApp rechazó la operación.",
+  "VOUCHER_SEM_SALDO": "El contrato de permuta ya no tiene vouchers disponibles",
+  "VOUCHER_SEM_CONTRATO": "El profesional no tiene contrato de permuta vigente con vouchers",
+  "VOUCHER_JA_LANCADO": "Esta atención ya usó un voucher",
+  "VOUCHER_NAO_LANCADO": "Esta atención no usó voucher",
+  "FORMA_PAGAMENTO_VOUCHER": "El voucher no es un cobro: use \"Registrar crédito del profesional\"",
+  "FORMA_VOUCHER_INEXISTENTE": "La forma de pago Voucher no está registrada"
 }

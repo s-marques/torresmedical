@@ -10,6 +10,11 @@ const DIA_NA_CLINICA = formatadorNoFuso(
     }),
 );
 
+/** Dia atual (`AAAA-MM-DD`) no fuso da clínica. */
+export function diaAtual(agora: Date = new Date()): string {
+  return DIA_NA_CLINICA().format(agora);
+}
+
 /** Mês de competência (`AAAA-MM`) atual no fuso da clínica. */
 export function competenciaAtual(agora: Date = new Date()): string {
   return DIA_NA_CLINICA().format(agora).slice(0, 7);

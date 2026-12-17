@@ -3390,5 +3390,36 @@
       "CONTATO_OPT_OUT": "El contacto pidió no recibir mensajes automáticos",
       "SEM_MOTIVO": "Sin motivo registrado"
     }
+  },
+  "voucherPermuta": {
+    "titulo": "Voucher de la permuta",
+    "opcao": "Voucher",
+    "descricao": "El voucher no entra en caja: consume un voucher del contrato de permuta del profesional y marca la atención como pagada.",
+    "contrato": "Contrato n.º {{numero}}",
+    "saldo": "{{saldo}} de {{total}} vouchers disponibles",
+    "valor": "Valor del voucher",
+    "semContrato": "El profesional no tiene contrato de permuta vigente con vouchers.",
+    "semSaldo": "El contrato de permuta ya no tiene vouchers disponibles.",
+    "lancar": "Registrar crédito del profesional",
+    "lancado": "Crédito registrado: voucher n.º {{numero}}.",
+    "pagoCom": "Pagado con el voucher n.º {{numero}} ({{valor}}), del contrato n.º {{contrato}}.",
+    "estornar": "Revertir voucher",
+    "estornarTitulo": "¿Revertir el voucher n.º {{numero}}?",
+    "estornarDescricao": "El voucher vuelve al saldo del contrato y la atención deja de figurar como pagada.",
+    "estornado": "Voucher revertido.",
+    "resumoContrato": {
+      "titulo": "Vouchers de la permuta",
+      "total": "Total",
+      "usados": "Usados",
+      "saldo": "Saldo",
+      "valorConsumido": "Valor consumido",
+      "valorTotal": "Valor equivalente"
+    },
+    "campos": {
+      "vouchersMensais": "Vouchers por mes",
+      "valorVoucher": "Valor del voucher (R$)",
+      "ajuda": "El saldo se acumula hasta el final del contrato.",
+      "porMes": "mes"
+    }
   }
 }

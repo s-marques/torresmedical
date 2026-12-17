@@ -3278,5 +3278,36 @@
       "CONTATO_OPT_OUT": "Contato pediu para não receber mensagens automáticas",
       "SEM_MOTIVO": "Sem motivo registrado"
     }
+  },
+  "voucherPermuta": {
+    "titulo": "Voucher da permuta",
+    "opcao": "Voucher",
+    "descricao": "Voucher não entra no caixa: consome um voucher do contrato de permuta da profissional e marca o atendimento como pago.",
+    "contrato": "Contrato nº {{numero}}",
+    "saldo": "{{saldo}} de {{total}} vouchers disponíveis",
+    "valor": "Valor do voucher",
+    "semContrato": "A profissional não tem contrato de permuta vigente com vouchers.",
+    "semSaldo": "O contrato de permuta não tem mais vouchers disponíveis.",
+    "lancar": "Lançar crédito do profissional",
+    "lancado": "Crédito lançado: voucher nº {{numero}}.",
+    "pagoCom": "Pago com o voucher nº {{numero}} ({{valor}}), do contrato nº {{contrato}}.",
+    "estornar": "Estornar voucher",
+    "estornarTitulo": "Estornar o voucher nº {{numero}}?",
+    "estornarDescricao": "O voucher volta ao saldo do contrato e o atendimento deixa de constar como pago.",
+    "estornado": "Voucher estornado.",
+    "resumoContrato": {
+      "titulo": "Vouchers da permuta",
+      "total": "Total",
+      "usados": "Usados",
+      "saldo": "Saldo",
+      "valorConsumido": "Valor consumido",
+      "valorTotal": "Valor equivalente"
+    },
+    "campos": {
+      "vouchersMensais": "Vouchers por mês",
+      "valorVoucher": "Valor do voucher (R$)",
+      "ajuda": "O saldo acumula até o fim do contrato.",
+      "porMes": "mês"
+    }
   }
 }

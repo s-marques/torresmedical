@@ -32,6 +32,10 @@ import { ProfissionaisService } from '../../gestao-profissionais/profissionais/p
 import { SalasService } from '../../gestao-profissionais/salas/salas.service';
 import { PacientesService } from '../pacientes/pacientes.service';
 import { PacotesService } from '../pacotes/pacotes.service';
+import {
+  AgendamentosAtendimentoService,
+  STATUS_QUE_DEVOLVEM_VOUCHER,
+} from './agendamentos-atendimento.service';
 import { horariosDaTransicao } from '../recepcao/recepcao-horarios';
 import { somarDias } from '../confirmacoes/envio-confirmacao.service';
 import { AgendaConflitosService } from './agenda-conflitos.service';
@@ -112,6 +116,7 @@ export class AgendaService {
     private readonly produtos: ProdutosService,
     private readonly formasPagamento: FormasPagamentoService,
     private readonly pacotes: PacotesService,
+    private readonly atendimento: AgendamentosAtendimentoService,
   ) {}
 
   /** Agendamentos do período (dias inteiros, inclusive), por data e hora. Cancelados continuam (legenda). */
@@ -344,6 +349,7 @@ export class AgendaService {
       where: { id: atual.id },
       data: { status: 'CANCELADO' },
     });
+    await this.atendimento.liberarVoucher(atual.id, { auditarAgendamento: false });
     return this.findById(atual.id);
   }
 
@@ -384,6 +390,9 @@ export class AgendaService {
         ...confirmacao,
       },
     });
+    if (STATUS_QUE_DEVOLVEM_VOUCHER.includes(input.status)) {
+      await this.atendimento.liberarVoucher(atual.id, { auditarAgendamento: false });
+    }
     return this.findById(atual.id);
   }
 

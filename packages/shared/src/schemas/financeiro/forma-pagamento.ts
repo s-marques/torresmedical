@@ -19,6 +19,7 @@ export const FORMA_PAGAMENTO_TIPOS = [
   'cortesia',
   'permuta',
   'pagamento',
+  'voucher',
 ] as const;
 
 export type FormaPagamentoTipo = (typeof FORMA_PAGAMENTO_TIPOS)[number];
@@ -149,6 +150,7 @@ export const formaPagamentoSchema = z.object({
     'CORTESIA',
     'PERMUTA',
     'PAGAMENTO',
+    'VOUCHER',
   ]),
   prazoRecebimentoDias: z.number().int(),
   maxParcelas: z.number().int(),
@@ -190,6 +192,7 @@ export const FORMA_PAGAMENTO_ROTULO_TIPO: Readonly<Record<FormaPagamento['tipo']
   CORTESIA: 'Cortesia',
   PERMUTA: 'Permuta',
   PAGAMENTO: 'Pagamento',
+  VOUCHER: 'Voucher',
 };
 
 /** Coluna Finalidade do grid. No combo do modal os textos são "Vendas / Recebimento" e "Compras / Pagamento". */

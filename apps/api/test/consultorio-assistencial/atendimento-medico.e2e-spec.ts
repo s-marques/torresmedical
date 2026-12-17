@@ -12,6 +12,7 @@ import {
   receitaPageSchema,
   receitaSchema,
   recebimentoSchema,
+  usoVoucherSchema,
 } from '@torres/shared';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth';
@@ -400,7 +401,23 @@ describe('Atendimento Médico (e2e)', () => {
         pago: false,
         recebimentos: [],
         formasPagamento: [expect.objectContaining({ id: pix.id, label: 'PIX' })],
+        voucher: { formaId: null, uso: null, resumo: null },
       });
+    });
+
+    it('consulta com valor zerado é tratada como sem valor e aceita qualquer recebimento', async () => {
+      const { confirmado } = await cenario();
+      await prisma.agendamento.update({ where: { id: confirmado.id }, data: { valor: '0' } });
+      const { pix } = await formas();
+
+      const res = await http().get(`${BASE}/${confirmado.id}/pagamento`).expect(200);
+      expect(res.body).toMatchObject({ valorConsulta: null, saldo: null, pago: false });
+      await http()
+        .post(`${BASE}/${confirmado.id}/recebimentos`)
+        .send({ valor: 250, formaPagamentoId: pix.id })
+        .expect(201);
+      const depois = await prisma.agendamento.findUniqueOrThrow({ where: { id: confirmado.id } });
+      expect(depois.pagoEm).toBeInstanceOf(Date);
     });
 
     it('recebimento parcial e depois o restante: marca pago e audita', async () => {
@@ -496,6 +513,224 @@ describe('Atendimento Médico (e2e)', () => {
         .post(`${BASE}/${confirmado.id}/recebimentos`)
         .send({ valor: 1, formaPagamentoId: INEXISTENTE })
         .expect(403);
+    });
+  });
+
+  describe('Voucher da permuta (#388)', () => {
+    /** Primeiro dia do mês corrente: com data de fim aberta, o total é 1 mês de vouchers. */
+    const primeiroDiaDoMes = () => {
+      const hoje = new Date();
+      return new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1));
+    };
+
+    async function contratoDePermuta(
+      profissionalId: string,
+      extra: Partial<{ vouchersMensais: number; dataInicio: Date; dataFim: Date | null }> = {},
+    ) {
+      const sala = await prisma.sala.create({ data: { nome: 'Sala 7', numero: '07' } });
+      return prisma.contratoSala.create({
+        data: {
+          salaId: sala.id,
+          modalidade: 'MENSAL',
+          locatarioTipo: 'PROFISSIONAL',
+          profissionalId,
+          valorUnitario: 4000,
+          permuta: true,
+          vouchersMensais: extra.vouchersMensais ?? 26,
+          valorVoucher: 250,
+          dataInicio: extra.dataInicio ?? primeiroDiaDoMes(),
+          dataFim: extra.dataFim === undefined ? null : extra.dataFim,
+        },
+      });
+    }
+
+    async function formaVoucher() {
+      return prisma.formaPagamento.create({
+        data: {
+          nome: 'Voucher',
+          finalidade: 'RECEBER',
+          tipo: 'VOUCHER',
+          movimentaContaBancaria: false,
+          sistema: true,
+        },
+      });
+    }
+
+    it('lança o voucher: número automático, atendimento pago, sem recebimento e com auditoria', async () => {
+      const { confirmado, profissional } = await cenario();
+      const voucher = await formaVoucher();
+      const contrato = await contratoDePermuta(profissional.id);
+
+      const antes = await http().get(`${BASE}/${confirmado.id}/pagamento`).expect(200);
+      expect(antes.body.voucher).toMatchObject({
+        formaId: voucher.id,
+        uso: null,
+        resumo: { contratoId: contrato.id, usados: 0 },
+      });
+      expect(antes.body.formasPagamento).toEqual([
+        expect.objectContaining({ id: voucher.id, label: 'Voucher' }),
+      ]);
+
+      const res = await http().post(`${BASE}/${confirmado.id}/voucher`).expect(201);
+      const uso = usoVoucherSchema.parse(res.body);
+      expect(uso).toMatchObject({ contratoId: contrato.id, numero: 1, valor: 250 });
+
+      const depois = await prisma.agendamento.findUniqueOrThrow({ where: { id: confirmado.id } });
+      expect(depois.pagoEm).toBeInstanceOf(Date);
+      expect(depois.formaPagamentoId).toBe(voucher.id);
+      expect(await prisma.agendamentoRecebimento.count()).toBe(0);
+      expect(await prisma.contaReceber.count()).toBe(0);
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: 'ContratoSalaVoucherUso',
+        entityId: uso.id,
+        before: null,
+        after: { numero: 1, valor: 250 },
+        userId: usuario.id,
+      });
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: 'Agendamento',
+        entityId: confirmado.id,
+        before: { pagoEm: null },
+        after: { formaPagamentoId: voucher.id },
+        userId: usuario.id,
+      });
+
+      const situacao = await http().get(`${BASE}/${confirmado.id}/pagamento`).expect(200);
+      expect(situacao.body).toMatchObject({
+        pago: true,
+        voucher: { uso: { numero: 1 }, resumo: { usados: 1, saldo: 25 } },
+      });
+      const jaLancado = await http().post(`${BASE}/${confirmado.id}/voucher`).expect(422);
+      expect(jaLancado.body.code).toBe('VOUCHER_JA_LANCADO');
+    });
+
+    it('o segundo atendimento pega o próximo número e o estorno devolve o número ao saldo', async () => {
+      const { confirmado, cancelado, profissional } = await cenario();
+      await formaVoucher();
+      await contratoDePermuta(profissional.id);
+      await prisma.agendamento.update({
+        where: { id: cancelado.id },
+        data: { status: 'CONFIRMADO' },
+      });
+
+      const primeiro = await http().post(`${BASE}/${confirmado.id}/voucher`).expect(201);
+      const segundo = await http().post(`${BASE}/${cancelado.id}/voucher`).expect(201);
+      expect([primeiro.body.numero, segundo.body.numero]).toEqual([1, 2]);
+
+      const estorno = await http().delete(`${BASE}/${confirmado.id}/voucher`).expect(200);
+      expect(estorno.body).toMatchObject({ numero: 1 });
+      const livre = await prisma.agendamento.findUniqueOrThrow({ where: { id: confirmado.id } });
+      expect(livre.pagoEm).toBeNull();
+      expect(livre.formaPagamentoId).toBeNull();
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: 'ContratoSalaVoucherUso',
+        entityId: primeiro.body.id,
+        before: { estornado: false },
+        after: { estornado: true },
+        userId: usuario.id,
+      });
+
+      // O número 1 voltou ao estoque: o próximo lançamento o reutiliza.
+      await prisma.agendamento.update({
+        where: { id: confirmado.id },
+        data: { status: 'CONFIRMADO' },
+      });
+      const terceiro = await http().post(`${BASE}/${confirmado.id}/voucher`).expect(201);
+      expect(terceiro.body.numero).toBe(1);
+
+      await http().delete(`${BASE}/${cancelado.id}/voucher`).expect(200);
+      const semVoucher = await http().delete(`${BASE}/${cancelado.id}/voucher`).expect(422);
+      expect(semVoucher.body.code).toBe('VOUCHER_NAO_LANCADO');
+    });
+
+    it('422 sem contrato de permuta vigente e sem saldo; nada é marcado como pago', async () => {
+      const { confirmado, cancelado, profissional } = await cenario();
+      await formaVoucher();
+      const semContrato = await http().post(`${BASE}/${confirmado.id}/voucher`).expect(422);
+      expect(semContrato.body.code).toBe('VOUCHER_SEM_CONTRATO');
+
+      // Contrato já encerrado pela data de fim: também não é vigente.
+      await contratoDePermuta(profissional.id, {
+        dataInicio: new Date('2020-01-01'),
+        dataFim: new Date('2020-12-31'),
+      });
+      const vencido = await http().post(`${BASE}/${confirmado.id}/voucher`).expect(422);
+      expect(vencido.body.code).toBe('VOUCHER_SEM_CONTRATO');
+
+      // Vigente, mas com 1 voucher no mês: o primeiro passa e o segundo fica sem saldo.
+      await contratoDePermuta(profissional.id, { vouchersMensais: 1 });
+      await prisma.agendamento.update({
+        where: { id: cancelado.id },
+        data: { status: 'CONFIRMADO' },
+      });
+      await http().post(`${BASE}/${confirmado.id}/voucher`).expect(201);
+      const semSaldo = await http().post(`${BASE}/${cancelado.id}/voucher`).expect(422);
+      expect(semSaldo.body.code).toBe('VOUCHER_SEM_SALDO');
+      expect(
+        (await prisma.agendamento.findUniqueOrThrow({ where: { id: cancelado.id } })).pagoEm,
+      ).toBeNull();
+      expect(await prisma.contratoSalaVoucherUso.count()).toBe(1);
+    });
+
+    it('falta e cancelamento pela Agenda devolvem o voucher e limpam o pagamento', async () => {
+      const { confirmado, profissional } = await cenario();
+      const voucher = await formaVoucher();
+      await contratoDePermuta(profissional.id);
+      const agenda = comUsuario(
+        app,
+        await criarUsuarioTeste(app, {
+          permissoes: ['comercial-atendimento.agenda.ver', 'comercial-atendimento.agenda.editar'],
+        }),
+      );
+
+      await http().post(`${BASE}/${confirmado.id}/voucher`).expect(201);
+      await agenda
+        .patch(`/api/comercial-atendimento/agendamentos/${confirmado.id}/status`)
+        .send({ status: 'FALTOU' })
+        .expect(200);
+      const uso = await prisma.contratoSalaVoucherUso.findFirstOrThrow({
+        where: { agendamentoId: confirmado.id },
+      });
+      expect(uso.estornadoEm).toBeInstanceOf(Date);
+      const livre = await prisma.agendamento.findUniqueOrThrow({ where: { id: confirmado.id } });
+      expect(livre.pagoEm).toBeNull();
+      expect(livre.formaPagamentoId).toBeNull();
+      expect(voucher.id).toBeDefined();
+    });
+
+    it('"Registrar Pagamento" recusa a forma Voucher; 403 sem permissão; 404 inexistente', async () => {
+      const { confirmado } = await cenario();
+      const voucher = await formaVoucher();
+      const recusa = await http()
+        .post(`${BASE}/${confirmado.id}/recebimentos`)
+        .send({ valor: 10, formaPagamentoId: voucher.id })
+        .expect(422);
+      expect(recusa.body.code).toBe('FORMA_PAGAMENTO_VOUCHER');
+      await http().post(`${BASE}/${INEXISTENTE}/voucher`).expect(404);
+      await http().delete(`${BASE}/${INEXISTENTE}/voucher`).expect(404);
+      await (await semPermissao()).post(`${BASE}/${confirmado.id}/voucher`).expect(403);
+      await (await semPermissao()).delete(`${BASE}/${confirmado.id}/voucher`).expect(403);
+      await expectNoAudit(prisma, { entity: 'ContratoSalaVoucherUso' });
+    });
+
+    it('usuário restrito a outro profissional leva 403 ao lançar e estornar', async () => {
+      const { confirmado, profissional, outroProfissional } = await cenario();
+      await formaVoucher();
+      await contratoDePermuta(profissional.id);
+      const restrito = comUsuario(
+        app,
+        await criarUsuarioTeste(app, {
+          permissoes: PERMISSOES,
+          escopoDados: 'PROFISSIONAIS_VINCULADOS',
+          profissionalIds: [outroProfissional.id],
+        }),
+      );
+      await restrito.post(`${BASE}/${confirmado.id}/voucher`).expect(403);
+      await restrito.delete(`${BASE}/${confirmado.id}/voucher`).expect(403);
+      expect(await prisma.contratoSalaVoucherUso.count()).toBe(0);
     });
   });
 

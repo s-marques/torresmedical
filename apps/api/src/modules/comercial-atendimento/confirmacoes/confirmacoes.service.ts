@@ -30,6 +30,7 @@ import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { agoraNaClinica } from '../campanhas/relogio-clinica';
 import { ConfirmacoesConfigService } from './confirmacoes-config.service';
 import { EnvioConfirmacaoService, intervaloDoDia, somarDias } from './envio-confirmacao.service';
+import { AgendamentosAtendimentoService } from '../agenda/agendamentos-atendimento.service';
 
 const INCLUDE = {
   paciente: { select: { nome: true, celular: true } },
@@ -115,6 +116,7 @@ export class ConfirmacoesService {
     private readonly exportService: ExportService,
     private readonly cancelamentos: CancelamentosService,
     private readonly audit: AuditService,
+    private readonly atendimento: AgendamentosAtendimentoService,
   ) {}
 
   // ---------- Aba Pendentes ----------
@@ -301,6 +303,7 @@ export class ConfirmacoesService {
       where: { id },
       data: { status: 'CANCELADO', confirmacao: 'CANCELADO' },
     });
+    await this.atendimento.liberarVoucher(id, { auditarAgendamento: false });
     await this.registrarResposta(id, 'CANCELOU', 'MANUAL');
     return toConfirmacao(await this.buscar(id));
   }

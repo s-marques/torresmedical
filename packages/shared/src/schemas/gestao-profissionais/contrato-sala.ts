@@ -5,6 +5,7 @@ import { cancelarComMotivoSchema } from '../configuracoes-gestao/cancelamento';
 import { erroObrigatorio, mensagemObrigatoria } from '../common/obrigatorio';
 import { paginatedResponseSchema } from '../common/pagination';
 import { DIAS_SEMANA } from './profissional-agenda';
+import { VOUCHERS_MENSAIS_MAX } from './contrato-sala-voucher';
 
 export const CONTRATO_ESPECIALIDADE_MAX = 200;
 export const CONTRATO_OBSERVACOES_MAX = 2000;
@@ -203,6 +204,20 @@ function montarContratoSalaSchema<S extends z.ZodType<string | null>>(skuIdSchem
         .nullish()
         .transform((valor) => valor ?? null),
       permuta: z.boolean({ error: 'Valor inválido' }).default(false),
+      /** Permuta (issue #388): vouchers de atendimento por mês e valor de cada um. */
+      vouchersMensais: z
+        .number({ error: 'Informe a quantidade de vouchers' })
+        .int({ error: 'Os vouchers por mês devem ser um número inteiro' })
+        .positive({ error: 'Os vouchers por mês devem ser maior que zero' })
+        .max(VOUCHERS_MENSAIS_MAX, { error: 'Quantidade inválida' })
+        .nullish()
+        .transform((valor) => valor ?? null),
+      valorVoucher: z
+        .number({ error: 'Informe o valor do voucher' })
+        .positive({ error: 'O valor do voucher deve ser maior que zero' })
+        .max(CONTRATO_VALOR_MAX, { error: 'Valor inválido' })
+        .nullish()
+        .transform((valor) => valor ?? null),
       tipoReceita: contratoTipoReceitaSchema.default('FIXO'),
       diaVencimento: z
         .number({ error: 'Informe o dia de vencimento' })
@@ -257,6 +272,20 @@ function montarContratoSalaSchema<S extends z.ZodType<string | null>>(skuIdSchem
           code: 'custom',
           path: ['quantidadeMensal'],
           message: 'Os turnos contratados devem ser um número inteiro',
+        });
+      }
+      if (contrato.vouchersMensais !== null && contrato.valorVoucher === null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['valorVoucher'],
+          message: mensagemObrigatoria('Valor do voucher'),
+        });
+      }
+      if (contrato.valorVoucher !== null && contrato.vouchersMensais === null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['vouchersMensais'],
+          message: mensagemObrigatoria('Quantidade de vouchers por mês', 'f'),
         });
       }
       if (contrato.dataBaseReajuste && contrato.dataBaseReajuste < contrato.dataInicio) {
@@ -400,6 +429,9 @@ export const contratoSalaSchema = z.object({
   /** Mensal: o valor; Por Turno e Hora Avulsa: valor × quantidade contratada. */
   valorTotalMensal: z.number(),
   permuta: z.boolean(),
+  /** Vouchers por mês e valor de cada um (permuta, issue #388); `null` fora da permuta. */
+  vouchersMensais: z.number().int().nullable(),
+  valorVoucher: z.number().nullable(),
   tipoReceita: contratoTipoReceitaSchema,
   diaVencimento: z.number().int(),
   formaPagamentoId: z.uuid().nullable(),

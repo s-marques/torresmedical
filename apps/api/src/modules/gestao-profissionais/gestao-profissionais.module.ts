@@ -18,6 +18,7 @@ import { ContratosSalaCobrancaService } from './salas/contratos-sala-cobranca.se
 import { ContratosSalaHorasController } from './salas/contratos-sala-horas.controller';
 import { ContratosSalaHorasService } from './salas/contratos-sala-horas.service';
 import { ContratosSalaService } from './salas/contratos-sala.service';
+import { ContratosSalaVoucherService } from './salas/contratos-sala-voucher.service';
 import { ContratosSalaReajusteAgendador } from './salas/contratos-sala-reajuste.agendador';
 import { ContratosSalaReajusteAvisoService } from './salas/contratos-sala-reajuste-aviso.service';
 import { NOTIFICADOR_REAJUSTE_CONTRATO } from './salas/contratos-sala-reajuste-aviso';
@@ -112,6 +113,7 @@ import { ProfissionaisService } from './profissionais/profissionais.service';
     SalasService,
     SalasPainelService,
     ContratosSalaService,
+    ContratosSalaVoucherService,
     ContratosSalaCobrancaService,
     ContratosSalaAssinaturaService,
     ContratosSalaHorasService,
@@ -148,6 +150,8 @@ import { ProfissionaisService } from './profissionais/profissionais.service';
     ProfissionaisClassificacaoService,
     // Contratos ativos: Agenda matricial (#137) e profissionais que permitem indicação (#146).
     ContratosSalaService,
+    // Vouchers da permuta (#388): aba Pagamento, Indicadores e Painel.
+    ContratosSalaVoucherService,
     // Receita recorrente dos Indicadores do Financeiro.
     ContratosSalaCobrancaService,
     // Alertas de reajuste em 30 dias: central de notificações (#160).

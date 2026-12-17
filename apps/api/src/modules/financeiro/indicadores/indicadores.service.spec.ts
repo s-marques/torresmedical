@@ -1,5 +1,6 @@
 import type { TransactionHost } from '@nestjs-cls/transactional';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { ContratosSalaVoucherService } from '../../gestao-profissionais/salas/contratos-sala-voucher.service';
 import type { ContratosSalaCobrancaService } from '../../gestao-profissionais/salas/contratos-sala-cobranca.service';
 import {
   IndicadoresFinanceirosService,
@@ -37,11 +38,13 @@ function setup(somas: { receber: number[]; baixas?: number[]; pagar: number }) {
     tx: { contaReceber, contaReceberBaixa, contaPagarBaixa },
   } as unknown as TransactionHost<PrismaAdapter>;
   const cobrancas = { idsContasReceberDasCobrancas: jest.fn().mockResolvedValue([ID_RECORRENTE]) };
+  const vouchers = { valorConsumidoNoPeriodo: jest.fn().mockResolvedValue(500) };
   const service = new IndicadoresFinanceirosService(
     txHost,
     cobrancas as unknown as ContratosSalaCobrancaService,
+    vouchers as unknown as ContratosSalaVoucherService,
   );
-  return { service, contaReceber, contaReceberBaixa, contaPagarBaixa, cobrancas };
+  return { service, contaReceber, contaReceberBaixa, contaPagarBaixa, cobrancas, vouchers };
 }
 
 describe('IndicadoresFinanceirosService', () => {

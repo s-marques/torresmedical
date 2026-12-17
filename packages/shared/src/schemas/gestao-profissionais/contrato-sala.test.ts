@@ -51,6 +51,40 @@ describe('SKU do contrato (issue #169)', () => {
   });
 });
 
+describe('vouchers da permuta (issue #388)', () => {
+  it('aceita a quantidade mensal e o valor do voucher juntos', () => {
+    expect(
+      createContratoSalaSchema.parse({
+        ...BASE,
+        permuta: true,
+        vouchersMensais: 26,
+        valorVoucher: 250,
+      }),
+    ).toMatchObject({ permuta: true, vouchersMensais: 26, valorVoucher: 250 });
+  });
+
+  it('um sem o outro é recusado', () => {
+    expect(mensagens({ ...BASE, permuta: true, vouchersMensais: 26 })).toEqual([
+      'valorVoucher: Valor do voucher é obrigatório.',
+    ]);
+    expect(mensagens({ ...BASE, permuta: true, valorVoucher: 250 })).toEqual([
+      'vouchersMensais: Quantidade de vouchers por mês é obrigatória.',
+    ]);
+  });
+
+  it('quantidade inteira e positiva; valor positivo', () => {
+    expect(mensagens({ ...BASE, vouchersMensais: 0, valorVoucher: 250 })).toContain(
+      'vouchersMensais: Os vouchers por mês devem ser maior que zero',
+    );
+    expect(mensagens({ ...BASE, vouchersMensais: 2.5, valorVoucher: 250 })).toContain(
+      'vouchersMensais: Os vouchers por mês devem ser um número inteiro',
+    );
+    expect(mensagens({ ...BASE, vouchersMensais: 26, valorVoucher: 0 })).toContain(
+      'valorVoucher: O valor do voucher deve ser maior que zero',
+    );
+  });
+});
+
 describe('contratoSalaInputSchema', () => {
   it('aplica os padrões do modal Novo Contrato e normaliza vazios para null', () => {
     expect(
@@ -62,6 +96,8 @@ describe('contratoSalaInputSchema', () => {
       especialidade: null,
       quantidadeMensal: null,
       permuta: false,
+      vouchersMensais: null,
+      valorVoucher: null,
       tipoReceita: 'FIXO',
       diaVencimento: 10,
       formaPagamentoId: null,

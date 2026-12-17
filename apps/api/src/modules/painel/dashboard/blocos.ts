@@ -44,6 +44,8 @@ export interface DadosPainel {
   totalPacientes: number;
   /** Receita e despesa do período (módulo Financeiro); só carregado para a aba Financeiro. */
   financeiro: ReceitasEDespesas | null;
+  /** Valor das permutas (vouchers usados) no período (#388); só carregado para Executivo e Financeiro. */
+  permutas: number | null;
   /** Ocupação efetiva (issue #139); só carregada para a aba Ocupação. */
   ocupacao: OcupacaoPainel | null;
   /** Classificação dos parceiros (issue #143); só carregada para a aba Executivo. */

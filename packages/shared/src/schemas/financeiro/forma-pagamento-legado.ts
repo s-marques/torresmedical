@@ -52,8 +52,14 @@ export function mapearFormaPagamentoLegado(linha: FormaPagamentoLegado): FormaPa
   const ativo = linha.ativo !== false;
 
   const pagar = linha.tipo === 'pagar';
-  const tipo = pagar ? tipoDaSaida(linha.nome) : TIPO_RECEBER[linha.tipo];
-  if (!tipo) throw new Error(`Tipo de forma de pagamento do legado desconhecido: ${linha.tipo}`);
+  const tipoLegado = pagar ? tipoDaSaida(linha.nome) : TIPO_RECEBER[linha.tipo];
+  if (!tipoLegado) {
+    throw new Error(`Tipo de forma de pagamento do legado desconhecido: ${linha.tipo}`);
+  }
+  // O "Voucher" de recebimento (dinheiro) é a permuta com a profissional: não entra no caixa (#388).
+  const voucher =
+    !pagar && tipoLegado === 'dinheiro' && linha.nome.trim().toLowerCase() === 'voucher';
+  const tipo: FormaPagamentoTipo = voucher ? 'voucher' : tipoLegado;
 
   return {
     dados: {
@@ -63,9 +69,9 @@ export function mapearFormaPagamentoLegado(linha: FormaPagamentoLegado): FormaPa
       prazoRecebimentoDias: linha.prazo_recebimento ?? 0,
       maxParcelas: linha.max_parcelas ?? 1,
       taxaPercentual: Number(linha.taxa_percentual ?? 0),
-      movimentaContaBancaria: linha.movimenta_banco ?? true,
+      movimentaContaBancaria: voucher ? false : (linha.movimenta_banco ?? true),
     },
-    sistema,
+    sistema: sistema || voucher,
     ativo,
   };
 }

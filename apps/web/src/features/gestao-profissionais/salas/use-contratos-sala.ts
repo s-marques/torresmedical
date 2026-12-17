@@ -2,6 +2,7 @@ import {
   arquivoLinkSchema,
   type AssinarContratoSalaInput,
   contratoSalaSchema,
+  resumoVouchersContratoSchema,
   descreverResumoGerarCobrancas,
   gerarCobrancasMesResumoSchema,
   type CancelarContratoSalaInput,
@@ -12,13 +13,26 @@ import {
   type GerarParcelaContratoInput,
   type UpdateContratoSalaInput,
 } from '@torres/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api/client';
 import { i18next } from '@/lib/i18n';
 import { META_FORMULARIO } from '@/lib/api/query-client';
 
 export const URL_CONTRATOS = '/api/gestao-profissionais/contratos-sala';
+
+/** Vouchers da permuta do contrato (#388); sem id, a consulta fica desligada. */
+export function useVouchersContrato(contratoId: string | null) {
+  return useQuery({
+    queryKey: ['contratos-sala', 'vouchers', contratoId] as const,
+    enabled: contratoId !== null,
+    queryFn: ({ signal }) =>
+      apiFetch(`${URL_CONTRATOS}/${contratoId}/vouchers`, {
+        schema: resumoVouchersContratoSchema,
+        signal,
+      }),
+  });
+}
 
 /** Mutations da aba: ao concluir, a tabela e os cards (que sabem se a sala tem contrato) recarregam. */
 function useMutationContrato<TVariaveis>(

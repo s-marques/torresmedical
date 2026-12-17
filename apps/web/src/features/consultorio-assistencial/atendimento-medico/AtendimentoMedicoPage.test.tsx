@@ -1,5 +1,6 @@
 import {
   PERMISSOES,
+  PREFERENCIAS_PADRAO,
   type AtendimentoEmCurso,
   type AtendimentoMedicoItem,
   type Evolucao,
@@ -10,12 +11,15 @@ import {
 } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { horaLocal, somarDias } from '@/features/comercial-atendimento/agenda/agenda-datas';
 import { hojeISO } from '@/lib/datas';
+import { aplicarIdioma } from '@/lib/i18n';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 vi.setConfig({ testTimeout: 20_000 });
+
+afterEach(() => aplicarIdioma('pt-BR'));
 
 const API = '/api/consultorio-assistencial/atendimento-medico';
 // Dia fixo diferente de hoje: o "Hoje" precisa gerar uma consulta nova.
@@ -102,6 +106,37 @@ const PAGAMENTO: PagamentoAtendimento = {
   pago: false,
   recebimentos: [],
   formasPagamento: [{ id: ID_PIX, label: 'PIX', descricao: 'Receber' }],
+  voucher: { formaId: null, uso: null, resumo: null },
+};
+
+const ID_VOUCHER = '00000000-0000-4000-8000-0000000000f2';
+const ID_CONTRATO = '00000000-0000-4000-8000-0000000000f3';
+const RESUMO_VOUCHERS = {
+  contratoId: ID_CONTRATO,
+  contratoNumero: 12,
+  vouchersMensais: 26,
+  valorVoucher: 250,
+  total: 208,
+  usados: 8,
+  saldo: 200,
+  valorTotal: 52000,
+  valorConsumido: 2000,
+};
+const USO_VOUCHER = {
+  id: '00000000-0000-4000-8000-0000000000f4',
+  contratoId: ID_CONTRATO,
+  agendamentoId: ID_CONFIRMADO,
+  numero: 4,
+  valor: 250,
+  usadoEm: `${DIA}T11:30:00.000Z`,
+};
+const PAGAMENTO_COM_VOUCHER: PagamentoAtendimento = {
+  ...PAGAMENTO,
+  formasPagamento: [
+    { id: ID_PIX, label: 'PIX', descricao: 'Receber' },
+    { id: ID_VOUCHER, label: 'Voucher', descricao: 'Receber' },
+  ],
+  voucher: { formaId: ID_VOUCHER, uso: null, resumo: RESUMO_VOUCHERS },
 };
 
 const HISTORICO: HistoricoAtendimento = {
@@ -163,12 +198,21 @@ function queryDe(fetchMock: ReturnType<typeof apiFalsa>, caminho = API) {
 }
 
 /** API falsa com estado: o "Atender" passa a devolver o atendimento no detalhe. */
-function api({ evolucoes = [] as Evolucao[], permissoes = [...PERMISSOES] as string[] } = {}) {
+function api({
+  evolucoes = [] as Evolucao[],
+  permissoes = [...PERMISSOES] as string[],
+  pagamento = PAGAMENTO,
+  idioma = 'pt-BR' as 'pt-BR' | 'en',
+} = {}) {
   let atendimento: AtendimentoEmCurso | null = null;
   const historico = [...evolucoes];
   const receitas: Receita[] = [];
   return apiFalsa({
-    usuario: { ...USUARIO_TESTE, permissoes: permissoes as typeof USUARIO_TESTE.permissoes },
+    usuario: {
+      ...USUARIO_TESTE,
+      permissoes: permissoes as typeof USUARIO_TESTE.permissoes,
+      preferencias: { ...PREFERENCIAS_PADRAO, idioma },
+    },
     rotas: {
       [API]: () => pagina([CONFIRMADO, CANCELADO, EM_ATENDIMENTO]),
       [`${API}/${ID_CONFIRMADO}`]: () =>
@@ -218,7 +262,12 @@ function api({ evolucoes = [] as Evolucao[], permissoes = [...PERMISSOES] as str
           },
         ]),
       [`${API}/protocolos/categorias`]: () => json({ data: ['Estética'] }),
-      [`${API}/${ID_CONFIRMADO}/pagamento`]: () => json(PAGAMENTO),
+      [`${API}/${ID_CONFIRMADO}/pagamento`]: () => json(pagamento),
+      [`${API}/${ID_CONFIRMADO}/voucher`]: (init) =>
+        json(
+          init?.method === 'DELETE' ? USO_VOUCHER : { ...USO_VOUCHER, numero: 5 },
+          init?.method === 'DELETE' ? 200 : 201,
+        ),
       [`${API}/${ID_CONFIRMADO}/recebimentos`]: (init) =>
         json(
           {
@@ -499,6 +548,110 @@ describe('Atendimento Médico (/atendimento-medico)', () => {
     await user.click(await screen.findByRole('option', { name: 'PIX' }));
     await user.click(screen.getByRole('button', { name: 'Registrar Pagamento' }));
 
+    await waitFor(() => {
+      const [, init] = chamadasPara(fetchMock, `${API}/${ID_CONFIRMADO}/recebimentos`)[0] ?? [];
+      expect(corpoDe(init)).toEqual({ valor: 250, formaPagamentoId: ID_PIX });
+    });
+  });
+
+  async function abrirPagamento(pagamento: PagamentoAtendimento, idioma: 'pt-BR' | 'en' = 'pt-BR') {
+    const tela = renderTela(
+      `/atendimento-medico?agendamento=${ID_CONFIRMADO}`,
+      api({ pagamento, idioma }),
+    );
+    await tela.user.click(await screen.findByRole('tab', { name: /^Pagamento/ }));
+    await screen.findByText('Registrar Recebimento');
+    return tela;
+  }
+
+  async function escolherForma(user: ReturnType<typeof userEvent.setup>, nome: string) {
+    await user.click(screen.getByRole('combobox', { name: /Forma de Pagamento/ }));
+    await user.click(await screen.findByRole('option', { name: nome }));
+  }
+
+  describe('Voucher da permuta (#388)', () => {
+    it('com a forma Voucher, troca o botão por "Lançar crédito do profissional" e não pede valor', async () => {
+      const { user, fetchMock } = await abrirPagamento(PAGAMENTO_COM_VOUCHER);
+      expect(screen.getByLabelText(/Valor a Receber/)).toBeVisible();
+
+      await escolherForma(user, 'Voucher');
+      expect(screen.queryByLabelText(/Valor a Receber/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Registrar Pagamento' })).not.toBeInTheDocument();
+      expect(screen.getByText(/200 de 208 vouchers disponíveis/)).toBeVisible();
+      expect(screen.getByText('Contrato nº 12', { exact: false })).toBeVisible();
+
+      await user.click(screen.getByRole('button', { name: 'Lançar crédito do profissional' }));
+      await waitFor(() => {
+        const [, init] = chamadasPara(fetchMock, `${API}/${ID_CONFIRMADO}/voucher`)[0] ?? [];
+        expect(init?.method).toBe('POST');
+      });
+      expect(chamadasPara(fetchMock, `${API}/${ID_CONFIRMADO}/recebimentos`)).toHaveLength(0);
+    });
+
+    it('sem contrato de permuta ou sem saldo, o botão fica desabilitado com o motivo', async () => {
+      const semContrato = await abrirPagamento({
+        ...PAGAMENTO_COM_VOUCHER,
+        voucher: { formaId: ID_VOUCHER, uso: null, resumo: null },
+      });
+      await escolherForma(semContrato.user, 'Voucher');
+      expect(screen.getByText(/não tem contrato de permuta vigente/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Lançar crédito do profissional' })).toBeDisabled();
+    });
+
+    it('sem saldo no contrato', async () => {
+      const { user } = await abrirPagamento({
+        ...PAGAMENTO_COM_VOUCHER,
+        voucher: {
+          formaId: ID_VOUCHER,
+          uso: null,
+          resumo: { ...RESUMO_VOUCHERS, usados: 208, saldo: 0 },
+        },
+      });
+      await escolherForma(user, 'Voucher');
+      expect(screen.getByText(/não tem mais vouchers disponíveis/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Lançar crédito do profissional' })).toBeDisabled();
+    });
+
+    it('atendimento pago com voucher mostra o número e o estorno pede confirmação', async () => {
+      const { user, fetchMock } = await abrirPagamento({
+        ...PAGAMENTO_COM_VOUCHER,
+        pago: true,
+        voucher: { formaId: ID_VOUCHER, uso: USO_VOUCHER, resumo: RESUMO_VOUCHERS },
+      });
+      expect(screen.getByText(/Pago com o voucher nº 4/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Registrar Pagamento' })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Estornar voucher' }));
+      const dialogo = await screen.findByRole('alertdialog', { name: 'Estornar o voucher nº 4?' });
+      expect(chamadasPara(fetchMock, `${API}/${ID_CONFIRMADO}/voucher`)).toHaveLength(0);
+      await user.click(within(dialogo).getByRole('button', { name: 'Estornar voucher' }));
+      await waitFor(() => {
+        const [, init] = chamadasPara(fetchMock, `${API}/${ID_CONFIRMADO}/voucher`)[0] ?? [];
+        expect(init?.method).toBe('DELETE');
+      });
+    });
+
+    it('em inglês, os textos do voucher são traduzidos', async () => {
+      const { user } = await abrirPagamento(PAGAMENTO_COM_VOUCHER, 'en');
+      await user.click(screen.getByRole('combobox'));
+      await user.click(await screen.findByRole('option', { name: 'Voucher' }));
+      expect(await screen.findByRole('button', { name: 'Post professional credit' })).toBeVisible();
+      expect(screen.getByText(/200 of 208 vouchers available/)).toBeVisible();
+    });
+  });
+
+  it('consulta sem valor: o campo abre vazio, sem erro, e aceita o valor digitado (#388)', async () => {
+    const { user, fetchMock } = await abrirPagamento({
+      ...PAGAMENTO,
+      valorConsulta: null,
+      saldo: null,
+    });
+    expect(screen.getAllByText('-').length).toBeGreaterThan(0);
+    expect(screen.queryByText('O valor a receber deve ser maior que zero')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Valor a Receber/), '25000');
+    await escolherForma(user, 'PIX');
+    await user.click(screen.getByRole('button', { name: 'Registrar Pagamento' }));
     await waitFor(() => {
       const [, init] = chamadasPara(fetchMock, `${API}/${ID_CONFIRMADO}/recebimentos`)[0] ?? [];
       expect(corpoDe(init)).toEqual({ valor: 250, formaPagamentoId: ID_PIX });

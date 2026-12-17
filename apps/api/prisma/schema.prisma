@@ -1427,6 +1427,8 @@ enum TipoFormaPagamento {
   CORTESIA
   PERMUTA
   PAGAMENTO
+  /// Atendimento pago por voucher da permuta (#388): consome voucher do contrato, sem caixa.
+  VOUCHER
 
   @@map("tipo_forma_pagamento")
 }
@@ -2141,6 +2143,7 @@ model Agendamento {
   pacote                 Pacote?                  @relation(fields: [pacoteId], references: [id], onDelete: Restrict)
   pacoteUsos             PacoteUso[]
   recebimentos           AgendamentoRecebimento[]
+  vouchersUsos           ContratoSalaVoucherUso[]
   receitasProfissional   ContaReceber[]
   enviosConfirmacao      EnvioConfirmacao[]
   propostasAgendaIa      PropostaAgendaIa[]
@@ -2387,6 +2390,10 @@ model ContratoSala {
   valorUnitario      Decimal                    @default(0) @map("valor_unitario") @db.Decimal(12, 2)
   quantidadeMensal   Decimal?                   @map("quantidade_mensal") @db.Decimal(8, 2)
   permuta            Boolean                    @default(false)
+  /// Permuta (#388): vouchers de atendimento por mês e valor de cada um. O saldo acumula até o
+  /// fim do contrato. Nulos fora da permuta.
+  vouchersMensais    Int?                       @map("vouchers_mensais")
+  valorVoucher       Decimal?                   @map("valor_voucher") @db.Decimal(12, 2)
   tipoReceita        ContratoSalaTipoReceita    @default(FIXO) @map("tipo_receita")
   diaVencimento      Int                        @default(10) @map("dia_vencimento")
   /// Forma de pagamento (módulo financeiro, sem FK).
@@ -2425,6 +2432,7 @@ model ContratoSala {
   horas         ContratoSalaHora[]
   cobrancas     ContratoSalaCobranca[]
   reajustes     ContratoSalaReajuste[]
+  vouchersUsos  ContratoSalaVoucherUso[]
   contasReceber ContaReceber[]
   onboardings   ProfissionalOnboarding[]
 
@@ -2475,6 +2483,31 @@ model ContratoSalaCobranca {
   @@unique([contratoSalaId, competencia])
   @@index([contratoSalaId])
   @@map("contratos_sala_cobranca")
+}
+
+/// Dono: gestao-profissionais. Voucher da permuta consumido por um atendimento (#388). Controle
+/// GERENCIAL: não gera conta a receber, baixa nem movimento de caixa. `numero` é o menor número
+/// livre do contrato; ao estornar (`estornadoEm`), o número volta ao saldo. A unicidade do número
+/// e do agendamento entre os usos ativos é garantida pelo service, com o contrato bloqueado
+/// (`FOR UPDATE`) durante a gravação.
+model ContratoSalaVoucherUso {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contratoSalaId String    @map("contrato_sala_id") @db.Uuid
+  agendamentoId  String    @map("agendamento_id") @db.Uuid
+  numero         Int
+  valor          Decimal   @db.Decimal(12, 2)
+  usadoEm        DateTime  @default(now()) @map("usado_em") @db.Timestamptz(3)
+  usuarioId      String?   @map("usuario_id") @db.Uuid
+  estornadoEm    DateTime? @map("estornado_em") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  contrato    ContratoSala @relation(fields: [contratoSalaId], references: [id], onDelete: Restrict)
+  agendamento Agendamento  @relation(fields: [agendamentoId], references: [id], onDelete: Restrict)
+
+  @@index([contratoSalaId])
+  @@index([agendamentoId])
+  @@index([usadoEm])
+  @@map("contratos_sala_voucher_usos")
 }
 
 /// Dia da semana (0 = domingo) e horário "HH:MM" em que o locatário usa a sala.
