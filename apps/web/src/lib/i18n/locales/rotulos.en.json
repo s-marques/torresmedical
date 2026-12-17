@@ -76,5 +76,7 @@
   "Cidade": "City",
   "Site": "Website",
   "URL do servidor": "Server URL",
-  "Token": "Token"
+  "Token": "Token",
+  "Valor do voucher": "Voucher value",
+  "Quantidade de vouchers por mês": "Vouchers per month"
 }

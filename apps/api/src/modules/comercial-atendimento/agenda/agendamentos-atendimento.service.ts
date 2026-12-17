@@ -9,11 +9,14 @@ import type {
   ListEvolucaoVozQuery,
   PagamentoAtendimento,
   Recebimento,
+  UsoVoucher,
 } from '@torres/shared';
+import { VOUCHER_JA_LANCADO, VOUCHER_NAO_LANCADO } from '@torres/shared';
 import type { Prisma } from '../../../generated/prisma/client';
 import { AuditService } from '../../../common/audit/audit.service';
 import { EscopoDadosService } from '../../../common/auth/escopo-dados.service';
 import { isUuid } from '../../../common/auth/tokens';
+import { RequestContextService } from '../../../common/context/request-context.service';
 import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { toLocalWallClock } from '../../../common/export/export-values';
@@ -21,6 +24,7 @@ import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { intervaloDoPeriodo } from '../../../common/relatorios/periodo';
 import { FormasPagamentoService } from '../../financeiro/formas-pagamento/formas-pagamento.service';
+import { ContratosSalaVoucherService } from '../../gestao-profissionais/salas/contratos-sala-voucher.service';
 import { PacotesService } from '../pacotes/pacotes.service';
 import { horariosDaTransicao } from '../recepcao/recepcao-horarios';
 
@@ -82,6 +86,13 @@ export function toRecebimento(r: RecebimentoComForma): Recebimento {
   };
 }
 
+/** Status em que o atendimento não aconteceu: o voucher volta ao saldo do contrato (#388). */
+export const STATUS_QUE_DEVOLVEM_VOUCHER: readonly AgendamentoStatus[] = [
+  'CANCELADO',
+  'FALTOU',
+  'REAGENDAR',
+];
+
 /** Arredonda para centavos, evitando resíduo de ponto flutuante nas somas. */
 function arredondar(valor: number): number {
   return Math.round(valor * 100) / 100;
@@ -103,6 +114,8 @@ export class AgendamentosAtendimentoService {
     private readonly formasPagamento: FormasPagamentoService,
     private readonly escopo: EscopoDadosService,
     private readonly pacotes: PacotesService,
+    private readonly vouchers: ContratosSalaVoucherService,
+    private readonly contexto: RequestContextService,
   ) {}
 
   /** Card "Registrar Recebimento": valor da consulta, já recebido, saldo e formas aceitas. */
@@ -113,7 +126,11 @@ export class AgendamentosAtendimentoService {
       include: { formaPagamento: { select: { nome: true } } },
       orderBy: [{ recebidoEm: 'asc' }, { id: 'asc' }],
     });
-    const valorConsulta = agendamento.valor === null ? null : Number(agendamento.valor);
+    // Valor zerado é como sem valor: não há teto nem saldo a cobrar (o vídeo do #388 mostrava R$ 0,00).
+    const valorConsulta =
+      agendamento.valor === null || Number(agendamento.valor) <= 0
+        ? null
+        : Number(agendamento.valor);
     const recebido = somar(recebimentos.map((r) => Number(r.valor)));
     return {
       valorConsulta,
@@ -122,7 +139,127 @@ export class AgendamentosAtendimentoService {
       pago: agendamento.pagoEm !== null,
       recebimentos: recebimentos.map(toRecebimento),
       formasPagamento: await this.formasPagamento.paraRecebimentoSemCartao(),
+      voucher: await this.situacaoVoucher(id, agendamento.profissionalId),
     };
+  }
+
+  /** Forma Voucher, voucher já usado pelo atendimento e saldo do contrato de permuta (#388). */
+  private async situacaoVoucher(
+    agendamentoId: string,
+    profissionalId: string,
+  ): Promise<PagamentoAtendimento['voucher']> {
+    const uso = await this.vouchers.usoDoAgendamento(agendamentoId);
+    return {
+      formaId: await this.formasPagamento.idDoVoucher(),
+      uso,
+      resumo: uso
+        ? await this.vouchers.resumoDoContrato(uso.contratoId)
+        : await this.vouchers.resumoDaProfissional(profissionalId),
+    };
+  }
+
+  /**
+   * "Lançar crédito do profissional" (forma Voucher, #388): consome um voucher do contrato de
+   * permuta da profissional do agendamento e marca o atendimento como pago. Controle gerencial:
+   * não grava recebimento nem movimenta caixa. 422 sem contrato, sem saldo ou já lançado.
+   */
+  async lancarVoucher(id: string): Promise<UsoVoucher> {
+    const agendamento = await this.buscar(id);
+    if (agendamento.status === 'CANCELADO') {
+      throw new BusinessException(
+        'AGENDAMENTO_CANCELADO',
+        'Agendamento cancelado não pode receber pagamento.',
+      );
+    }
+    if (agendamento.pagoEm !== null) {
+      const jaUsouVoucher = (await this.vouchers.usoDoAgendamento(id)) !== null;
+      throw new BusinessException(
+        jaUsouVoucher ? VOUCHER_JA_LANCADO : 'AGENDAMENTO_JA_PAGO',
+        jaUsouVoucher ? 'Este atendimento já usou um voucher.' : 'Este atendimento já está pago.',
+      );
+    }
+    const formaId = await this.formasPagamento.idDoVoucher();
+    if (!formaId) {
+      throw new BusinessException(
+        'FORMA_VOUCHER_INEXISTENTE',
+        'A forma de pagamento Voucher não está cadastrada.',
+      );
+    }
+    const { uso } = await this.vouchers.usar(
+      id,
+      agendamento.profissionalId,
+      this.contexto.getUserId() ?? null,
+    );
+    const depois = await this.txHost.tx.agendamento.update({
+      where: { id },
+      data: { pagoEm: new Date(uso.usadoEm), formaPagamentoId: formaId },
+      include: INCLUDE,
+    });
+    await this.audit.record({
+      action: 'CREATE',
+      entity: 'ContratoSalaVoucherUso',
+      entityId: uso.id,
+      before: null,
+      after: uso,
+    });
+    await this.audit.record({
+      action: 'UPDATE',
+      entity: 'Agendamento',
+      entityId: id,
+      before: estadoAuditado(agendamento),
+      after: estadoAuditado(depois),
+    });
+    return uso;
+  }
+
+  /** Estorno do voucher: devolve ao saldo do contrato e o atendimento deixa de constar como pago. */
+  async estornarVoucher(id: string): Promise<UsoVoucher> {
+    await this.buscar(id);
+    const uso = await this.liberarVoucher(id);
+    if (!uso) {
+      throw new BusinessException(VOUCHER_NAO_LANCADO, 'Este atendimento não usou voucher.');
+    }
+    return uso;
+  }
+
+  /**
+   * Devolve o voucher do agendamento (sem erro quando não há), limpando o pagamento. Chamado no
+   * estorno e quando o agendamento é cancelado, falta ou volta a reagendar. Quem chama já aplicou
+   * o escopo.
+   */
+  async liberarVoucher(
+    id: string,
+    opcoes: { auditarAgendamento?: boolean } = {},
+  ): Promise<UsoVoucher | null> {
+    const antes = await this.txHost.tx.agendamento.findFirst({
+      where: { id, deletedAt: null },
+      include: INCLUDE,
+    });
+    const uso = await this.vouchers.estornar(id);
+    if (!uso || !antes) return uso;
+    const depois = await this.txHost.tx.agendamento.update({
+      where: { id },
+      data: { pagoEm: null, formaPagamentoId: null },
+      include: INCLUDE,
+    });
+    await this.audit.record({
+      action: 'UPDATE',
+      entity: 'ContratoSalaVoucherUso',
+      entityId: uso.id,
+      before: { ...uso, estornado: false },
+      after: { ...uso, estornado: true },
+    });
+    // Nos endpoints da Agenda o interceptor já audita o agendamento (@Audit), sem duplicar.
+    if (opcoes.auditarAgendamento !== false) {
+      await this.audit.record({
+        action: 'UPDATE',
+        entity: 'Agendamento',
+        entityId: id,
+        before: estadoAuditado(antes),
+        after: estadoAuditado(depois),
+      });
+    }
+    return uso;
   }
 
   /**
@@ -140,6 +277,12 @@ export class AgendamentosAtendimentoService {
     }
     if (situacao.pago) {
       throw new BusinessException('AGENDAMENTO_JA_PAGO', 'Este atendimento já está pago.');
+    }
+    if (await this.formasPagamento.ehVoucher(input.formaPagamentoId)) {
+      throw new BusinessException(
+        'FORMA_PAGAMENTO_VOUCHER',
+        'Voucher não é recebimento: use "Lançar crédito do profissional".',
+      );
     }
     if (await this.formasPagamento.ehCartao(input.formaPagamentoId)) {
       throw new BusinessException(
@@ -296,6 +439,7 @@ export class AgendamentosAtendimentoService {
       after: estadoAuditado(depois),
     });
     await this.ajustarPacote(antes.status, depois);
+    if (STATUS_QUE_DEVOLVEM_VOUCHER.includes(depois.status)) await this.liberarVoucher(id);
     return toAtendimentoMedicoItem(depois);
   }
 

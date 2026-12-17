@@ -1,5 +1,6 @@
 import type { TransactionHost } from '@nestjs-cls/transactional';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { ContratosSalaVoucherService } from '../../gestao-profissionais/salas/contratos-sala-voucher.service';
 import type { ContratosSalaCobrancaService } from '../../gestao-profissionais/salas/contratos-sala-cobranca.service';
 import {
   IndicadoresFinanceirosService,
@@ -37,11 +38,13 @@ function setup(somas: { receber: number[]; baixas?: number[]; pagar: number }) {
     tx: { contaReceber, contaReceberBaixa, contaPagarBaixa },
   } as unknown as TransactionHost<PrismaAdapter>;
   const cobrancas = { idsContasReceberDasCobrancas: jest.fn().mockResolvedValue([ID_RECORRENTE]) };
+  const vouchers = { valorConsumidoNoPeriodo: jest.fn().mockResolvedValue(500) };
   const service = new IndicadoresFinanceirosService(
     txHost,
     cobrancas as unknown as ContratosSalaCobrancaService,
+    vouchers as unknown as ContratosSalaVoucherService,
   );
-  return { service, contaReceber, contaReceberBaixa, contaPagarBaixa, cobrancas };
+  return { service, contaReceber, contaReceberBaixa, contaPagarBaixa, cobrancas, vouchers };
 }
 
 describe('IndicadoresFinanceirosService', () => {
@@ -72,6 +75,7 @@ describe('IndicadoresFinanceirosService', () => {
       receitaAvulsa: 1160,
       resultadoOperacional: 2091.75,
       despesasPagas: 6978.25,
+      permutas: 500,
     });
     expect(cobrancas.idsContasReceberDasCobrancas).toHaveBeenCalledWith('2026-10', '2026-10');
     expect(contaReceber.aggregate).toHaveBeenCalledTimes(2);
@@ -126,19 +130,35 @@ describe('IndicadoresFinanceirosService', () => {
       formato: 'moeda',
       valor: 9070,
     });
-    for (const id of [
-      'taxa-ocupacao',
-      'vacancia',
-      'permutas',
-      'novos-clientes',
-      'contratos-cancelados',
-    ]) {
+    for (const id of ['taxa-ocupacao', 'vacancia', 'novos-clientes', 'contratos-cancelados']) {
       expect(r.indicadores.find((i) => i.id === id)).toMatchObject({
         valor: null,
         anterior: null,
         variacao: null,
       });
     }
+  });
+
+  it('obter: permutas vêm dos vouchers usados no mês e no mês anterior (#388)', async () => {
+    const { service, vouchers } = setup({
+      receber: [9070, 7910, 13650, 7910],
+      baixas: [9070, 13650],
+      pagar: 100,
+    });
+    vouchers.valorConsumidoNoPeriodo.mockResolvedValueOnce(750).mockResolvedValueOnce(500);
+
+    const r = await service.obter({ mes: '2026-10' });
+
+    expect(r.indicadores.find((i) => i.id === 'permutas')).toMatchObject({
+      secao: 'ocupacao-salas',
+      formato: 'moeda',
+      valor: 750,
+      anterior: 500,
+    });
+    expect(vouchers.valorConsumidoNoPeriodo).toHaveBeenCalledWith(
+      new Date('2026-10-01T00:00:00.000Z'),
+      new Date('2026-11-01T00:00:00.000Z'),
+    );
   });
 
   it('obter sem mês usa o mês atual', async () => {

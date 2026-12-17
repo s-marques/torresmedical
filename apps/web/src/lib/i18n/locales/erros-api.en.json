@@ -91,5 +91,11 @@
   "CANAL_WHATSAPP_SEM_INTEGRACAO": "Set up this provider connection in My Company › Integrations.",
   "CANAL_WHATSAPP_SEM_QR_CODE": "Cloud API channels are not connected by QR code.",
   "WHATSAPP_PROVEDOR_INDISPONIVEL": "The WhatsApp server did not respond. Try again in a moment.",
-  "WHATSAPP_PROVEDOR_RECUSOU": "The WhatsApp server rejected the operation."
+  "WHATSAPP_PROVEDOR_RECUSOU": "The WhatsApp server rejected the operation.",
+  "VOUCHER_SEM_SALDO": "The barter contract has no vouchers left",
+  "VOUCHER_SEM_CONTRATO": "The professional has no current barter contract with vouchers",
+  "VOUCHER_JA_LANCADO": "This appointment already used a voucher",
+  "VOUCHER_NAO_LANCADO": "This appointment did not use a voucher",
+  "FORMA_PAGAMENTO_VOUCHER": "A voucher is not a receipt: use \"Post professional credit\"",
+  "FORMA_VOUCHER_INEXISTENTE": "The Voucher payment method is not registered"
 }

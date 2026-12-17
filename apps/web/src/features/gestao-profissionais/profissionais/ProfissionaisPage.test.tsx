@@ -88,6 +88,8 @@ function contrato(parcial: Partial<ContratoSala>): ContratoSala {
     quantidadeMensal: null,
     valorTotalMensal: 1500,
     permuta: false,
+    vouchersMensais: null,
+    valorVoucher: null,
     tipoReceita: 'FIXO',
     diaVencimento: 5,
     formaPagamentoId: null,

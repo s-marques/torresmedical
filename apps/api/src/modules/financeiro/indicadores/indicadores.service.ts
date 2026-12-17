@@ -10,6 +10,7 @@ import {
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ContratosSalaCobrancaService } from '../../gestao-profissionais/salas/contratos-sala-cobranca.service';
+import { ContratosSalaVoucherService } from '../../gestao-profissionais/salas/contratos-sala-voucher.service';
 import { DO_TORRES, NAO_EXCLUIDAS } from '../conta-financeira';
 
 /** Base do período: `competencia` pelo vencimento; `recebimento` pela data do recebimento. */
@@ -21,6 +22,8 @@ export interface ReceitasEDespesas {
   receitaAvulsa: number;
   resultadoOperacional: number;
   despesasPagas: number;
+  /** Valor (R$) dos vouchers da permuta usados no período: indicador gerencial, fora do caixa (#388). */
+  permutas: number;
 }
 
 /** Títulos com vencimento no período: o que o Painel "Hoje" (#170) mostra e a lista de Contas a Receber filtra. */
@@ -79,7 +82,7 @@ function moeda(
   };
 }
 
-/** Sem fonte de dados ainda (ocupação #139, permutas e clientes): sai sem valor ("—"). */
+/** Sem fonte de dados ainda (ocupação #139 e clientes): sai sem valor ("—"). */
 function semFonte(
   id: string,
   secao: IndicadorFinanceiro['secao'],
@@ -131,6 +134,8 @@ export class IndicadoresFinanceirosService {
     private readonly txHost: TransactionHost<PrismaAdapter>,
     @Inject(forwardRef(() => ContratosSalaCobrancaService))
     private readonly cobrancas: ContratosSalaCobrancaService,
+    @Inject(forwardRef(() => ContratosSalaVoucherService))
+    private readonly vouchers: ContratosSalaVoucherService,
   ) {}
 
   async obter(query: IndicadoresFinanceirosQuery): Promise<IndicadoresFinanceiros> {
@@ -162,7 +167,7 @@ export class IndicadoresFinanceirosService {
         ),
         semFonte('taxa-ocupacao', 'ocupacao-salas', 'percentual'),
         semFonte('vacancia', 'ocupacao-salas', 'percentual'),
-        semFonte('permutas', 'ocupacao-salas', 'moeda'),
+        moeda('permutas', 'ocupacao-salas', atual.permutas, anterior.permutas),
         semFonte('novos-clientes', 'clientes', 'inteiro'),
         semFonte('contratos-cancelados', 'clientes', 'inteiro'),
         moeda('despesas-pagas', 'clientes', atual.despesasPagas, anterior.despesasPagas),
@@ -231,7 +236,7 @@ export class IndicadoresFinanceirosService {
         )._sum.valorRecebido ?? 0,
       );
     const somaFaturamento = base === 'competencia' ? somaCompetencia : somaBaixas;
-    const [faturamento, recorrente, recebido, despesas] = await Promise.all([
+    const [faturamento, recorrente, recebido, despesas, permutas] = await Promise.all([
       somaFaturamento({}),
       somaFaturamento(daCobranca),
       somaBaixas({}),
@@ -239,6 +244,7 @@ export class IndicadoresFinanceirosService {
         where: { ...NAO_EXCLUIDAS, dataPagamento: intervalo, contaPagar: { ...NAO_EXCLUIDAS } },
         _sum: { valorPago: true },
       }),
+      this.valorPermutas(de, ate),
     ]);
     const despesasPagas = Number(despesas._sum.valorPago ?? 0);
     return {
@@ -247,6 +253,14 @@ export class IndicadoresFinanceirosService {
       receitaAvulsa: arredondar(faturamento - recorrente),
       resultadoOperacional: arredondar(recebido - despesasPagas),
       despesasPagas,
+      permutas,
     };
+  }
+
+  /** Vouchers da permuta usados no período (`AAAA-MM-DD`, inclusive), não estornados. */
+  async valorPermutas(de: string, ate: string): Promise<number> {
+    const fim = new Date(dia(ate));
+    fim.setUTCDate(fim.getUTCDate() + 1);
+    return this.vouchers.valorConsumidoNoPeriodo(dia(de), fim);
   }
 }

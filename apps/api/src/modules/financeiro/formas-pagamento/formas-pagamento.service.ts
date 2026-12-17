@@ -47,6 +47,7 @@ const TIPO: Readonly<Record<FormaPagamentoTipo, TipoFormaPagamento>> = {
   cortesia: 'CORTESIA',
   permuta: 'PERMUTA',
   pagamento: 'PAGAMENTO',
+  voucher: 'VOUCHER',
 };
 
 const NAO_EXCLUIDAS = { deletedAt: null } as const;
@@ -206,6 +207,21 @@ export class FormasPagamentoService extends EntidadeLookupService<
       orderBy: [{ nome: 'asc' }, { id: 'asc' }],
     });
     return formas.map((forma) => this.toItem(forma));
+  }
+
+  /** Id da forma "Voucher" (tipo de sistema, issue #388) ativa para recebimento; `null` se não houver. */
+  async idDoVoucher(): Promise<string | null> {
+    const forma = await this.txHost.tx.formaPagamento.findFirst({
+      where: { ...SELECIONAVEIS, finalidade: 'RECEBER', tipo: 'VOUCHER' },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    return forma?.id ?? null;
+  }
+
+  /** A forma é a de Voucher (permuta)? 404 se não existir. */
+  async ehVoucher(id: string): Promise<boolean> {
+    return (await this.findById(id)).tipo === 'VOUCHER';
   }
 
   /** A forma é de cartão (crédito ou débito)? 404 se não existir. */

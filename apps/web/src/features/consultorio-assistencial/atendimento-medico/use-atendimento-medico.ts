@@ -12,6 +12,7 @@ import {
   receitaPageSchema,
   receitaSchema,
   recebimentoSchema,
+  usoVoucherSchema,
   type AtendimentoEmCurso,
   type CreateEvolucaoInput,
   type CreateReceitaInput,
@@ -19,9 +20,11 @@ import {
   type Evolucao,
   type Receita,
   type Recebimento,
+  type UsoVoucher,
 } from '@torres/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { i18next } from '@/lib/i18n';
 import { apiFetch } from '@/lib/api/client';
 import { META_FORMULARIO } from '@/lib/api/query-client';
 import { URL_ORCAMENTOS } from '@/features/comercial-atendimento/orcamentos/use-orcamentos';
@@ -215,6 +218,51 @@ export function useRegistrarRecebimento(agendamentoId: string) {
         queryClient.invalidateQueries({ queryKey: ['data-grid', URL_ATENDIMENTO_MEDICO] }),
       ]);
       toast.success('Pagamento registrado.');
+    },
+  });
+}
+
+/** Atualiza o card, o cabeçalho e a lista depois de lançar ou estornar um voucher. */
+async function invalidarPagamento(
+  queryClient: ReturnType<typeof useQueryClient>,
+  agendamentoId: string,
+) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: [CHAVE, 'pagamento', agendamentoId] }),
+    queryClient.invalidateQueries({ queryKey: [CHAVE, 'detalhe', agendamentoId] }),
+    queryClient.invalidateQueries({ queryKey: ['data-grid', URL_ATENDIMENTO_MEDICO] }),
+    queryClient.invalidateQueries({ queryKey: ['contratos-sala', 'vouchers'] }),
+  ]);
+}
+
+/** "Lançar crédito do profissional" (forma Voucher): consome um voucher da permuta. */
+export function useLancarVoucher(agendamentoId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (): Promise<UsoVoucher> =>
+      apiFetch(`${URL_ATENDIMENTO_MEDICO}/${agendamentoId}/voucher`, {
+        method: 'POST',
+        schema: usoVoucherSchema,
+      }),
+    onSuccess: async (uso) => {
+      await invalidarPagamento(queryClient, agendamentoId);
+      toast.success(i18next.t('voucherPermuta.lancado', { numero: uso.numero }));
+    },
+  });
+}
+
+/** Estorna o voucher: volta ao saldo do contrato e o atendimento deixa de constar como pago. */
+export function useEstornarVoucher(agendamentoId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (): Promise<UsoVoucher> =>
+      apiFetch(`${URL_ATENDIMENTO_MEDICO}/${agendamentoId}/voucher`, {
+        method: 'DELETE',
+        schema: usoVoucherSchema,
+      }),
+    onSuccess: async () => {
+      await invalidarPagamento(queryClient, agendamentoId);
+      toast.success(i18next.t('voucherPermuta.estornado'));
     },
   });
 }

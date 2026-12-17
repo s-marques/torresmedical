@@ -111,6 +111,7 @@ export * from './schemas/gestao-profissionais/contrato-sala';
 export * from './schemas/gestao-profissionais/contrato-sala-cobranca';
 export * from './schemas/gestao-profissionais/contrato-sala-hora';
 export * from './schemas/gestao-profissionais/contrato-sala-reajuste';
+export * from './schemas/gestao-profissionais/contrato-sala-voucher';
 export * from './schemas/gestao-profissionais/sala';
 export * from './schemas/gestao-profissionais/sala-painel';
 export * from './schemas/gestao-profissionais/sala-bloqueio';

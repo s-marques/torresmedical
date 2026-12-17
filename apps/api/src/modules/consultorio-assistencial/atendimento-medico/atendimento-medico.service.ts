@@ -16,6 +16,7 @@ import {
   type Paciente,
   type PacienteDadosAtendimento,
   type PagamentoAtendimento,
+  type UsoVoucher,
   type ProtocoloCategorias,
   type ProtocoloReceita,
   type Receita,
@@ -267,6 +268,14 @@ export class AtendimentoMedicoService {
 
   registrarRecebimento(agendamentoId: string, input: CreateRecebimentoInput): Promise<Recebimento> {
     return this.agendamentos.registrarRecebimento(agendamentoId, input);
+  }
+
+  lancarVoucher(agendamentoId: string): Promise<UsoVoucher> {
+    return this.agendamentos.lancarVoucher(agendamentoId);
+  }
+
+  estornarVoucher(agendamentoId: string): Promise<UsoVoucher> {
+    return this.agendamentos.estornarVoucher(agendamentoId);
   }
 
   // --- Aba Histórico -------------------------------------------------------------------

@@ -98,6 +98,7 @@ describe('Banco: migration e tabelas estruturais (e2e)', () => {
       'contratos_sala_dias',
       'contratos_sala_horas',
       'contratos_sala_reajustes',
+      'contratos_sala_voucher_usos',
       'conversas_assistente',
       'conversas_tags',
       'conversas_whatsapp',

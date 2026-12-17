@@ -17,6 +17,7 @@ import {
   contratoSalaPdfInputSchema,
   contratoSalaSchema,
   createContratoSalaSchema,
+  resumoVouchersContratoSchema,
   encerrarContratoSalaSchema,
   exportContratosSalaQuerySchema,
   listContratosSalaQuerySchema,
@@ -28,6 +29,7 @@ import {
   type EncerrarContratoSalaInput,
   type ExportContratosSalaQuery,
   type ListContratosSalaQuery,
+  type ResumoVouchersContrato,
   type UpdateContratoSalaInput,
 } from '@torres/shared';
 import { Audit } from '../../../common/audit/audit.decorator';
@@ -43,6 +45,7 @@ import {
 import { IdParam } from '../../../common/validation/id-param.decorator';
 import { ZodValidationPipe } from '../../../common/validation/zod-validation.pipe';
 import { ContratosSalaService } from './contratos-sala.service';
+import { ContratosSalaVoucherService } from './contratos-sala-voucher.service';
 
 const ENTITY = 'ContratoSala';
 
@@ -50,7 +53,10 @@ const ENTITY = 'ContratoSala';
 @ApiTags('Gestão Profissionais: Contratos de Salas')
 @Controller('gestao-profissionais/contratos-sala')
 export class ContratosSalaController {
-  constructor(private readonly contratos: ContratosSalaService) {}
+  constructor(
+    private readonly contratos: ContratosSalaService,
+    private readonly vouchers: ContratosSalaVoucherService,
+  ) {}
 
   @Get()
   @RequirePermission('gestao-profissionais.salas.ver')
@@ -83,6 +89,18 @@ export class ContratosSalaController {
     @Query(new ZodValidationPipe(exportContratosSalaQuerySchema)) query: ExportContratosSalaQuery,
   ): Promise<StreamableFile> {
     return toStreamableFile(await this.contratos.export(query));
+  }
+
+  @Get(':id/vouchers')
+  @RequirePermission('gestao-profissionais.salas.ver')
+  @ApiOperation({
+    summary: 'Vouchers da permuta: total, usados e saldo (`resumo` nulo fora da permuta)',
+  })
+  @ApiZodResponse(200, resumoVouchersContratoSchema)
+  @ApiErrorResponses(400, 401, 403, 404)
+  async vouchersDoContrato(@IdParam() id: string): Promise<ResumoVouchersContrato> {
+    await this.contratos.findById(id);
+    return { resumo: await this.vouchers.resumoDoContrato(id) };
   }
 
   @Get(':id')

@@ -71,7 +71,7 @@ export class DashboardService {
     empresaId?: string,
   ): Promise<DadosPainel> {
     const { base } = filtros;
-    const [profissionaisAtivos, totalPacientes, financeiro, ocupacao, parceiros, hoje] =
+    const [profissionaisAtivos, totalPacientes, financeiro, ocupacao, parceiros, hoje, permutas] =
       await Promise.all([
         aba === 'comercial' ? this.profissionais.contarAtivos() : 0,
         aba === 'pacientes' ? this.pacientes.contar() : 0,
@@ -80,8 +80,17 @@ export class DashboardService {
         aba === 'ocupacao' ? this.ocupacao.calcular(filtros, periodo, empresaId) : null,
         aba === 'executivo' ? this.classificacao.resumo() : null,
         aba === 'hoje' ? this.carregarHoje(periodo) : null,
+        aba === 'executivo' ? this.indicadores.valorPermutas(periodo.de, periodo.ate) : null,
       ]);
-    return { profissionaisAtivos, totalPacientes, financeiro, ocupacao, parceiros, hoje };
+    return {
+      profissionaisAtivos,
+      totalPacientes,
+      financeiro,
+      ocupacao,
+      parceiros,
+      hoje,
+      permutas: financeiro?.permutas ?? permutas,
+    };
   }
 
   /**

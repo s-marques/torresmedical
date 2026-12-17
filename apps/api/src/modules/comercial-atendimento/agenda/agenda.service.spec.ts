@@ -10,6 +10,7 @@ import type { FormasPagamentoService } from '../../financeiro/formas-pagamento/f
 import type { PacientesService } from '../pacientes/pacientes.service';
 import type { PacotesService } from '../pacotes/pacotes.service';
 import type { AgendaConflitosService } from './agenda-conflitos.service';
+import type { AgendamentosAtendimentoService } from './agendamentos-atendimento.service';
 import { AgendaService, instanteDeInicio, toAgendamentoDto } from './agenda.service';
 
 const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
@@ -71,6 +72,7 @@ function criar(profissionaisDoEscopo?: string[], registro: Record<string, unknow
   const pacotes = {
     findById: jest.fn().mockResolvedValue({ pacienteId: ID, status: 'ATIVO' }),
   };
+  const atendimento = { liberarVoucher: jest.fn().mockResolvedValue(null) };
   const service = new AgendaService(
     txHost,
     pacientes as unknown as PacientesService,
@@ -84,6 +86,7 @@ function criar(profissionaisDoEscopo?: string[], registro: Record<string, unknow
     produtos as unknown as ProdutosService,
     formasPagamento as unknown as FormasPagamentoService,
     pacotes as unknown as PacotesService,
+    atendimento as unknown as AgendamentosAtendimentoService,
   );
   return {
     service,
@@ -98,6 +101,7 @@ function criar(profissionaisDoEscopo?: string[], registro: Record<string, unknow
     produtos,
     formasPagamento,
     pacotes,
+    atendimento,
   };
 }
 
@@ -433,6 +437,12 @@ describe('AgendaService', () => {
         where: { id: ID },
         data: { status: 'CANCELADO' },
       });
+    });
+
+    it('devolve o voucher do agendamento cancelado (#388), sem auditar o agendamento de novo', async () => {
+      const { service, atendimento } = criar(undefined, ATUAL);
+      await service.cancelar(ID, { motivoId: MOTIVO, observacao: undefined });
+      expect(atendimento.liberarVoucher).toHaveBeenCalledWith(ID, { auditarAgendamento: false });
     });
 
     it('liga ao novo agendamento quando reagendou', async () => {

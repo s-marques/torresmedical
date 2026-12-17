@@ -49,6 +49,8 @@ function valoresIniciais(contrato?: ContratoSala): ContratoSalaFormulario {
     valorUnitario: contrato?.valorUnitario as number,
     quantidadeMensal: contrato?.quantidadeMensal ?? null,
     permuta: contrato?.permuta ?? false,
+    vouchersMensais: contrato?.vouchersMensais ?? null,
+    valorVoucher: contrato?.valorVoucher ?? null,
     tipoReceita: contrato?.tipoReceita ?? 'FIXO',
     diaVencimento: contrato?.diaVencimento ?? CONTRATO_DIA_VENCIMENTO_PADRAO,
     formaPagamentoId: contrato?.formaPagamentoId ?? null,
@@ -83,6 +85,7 @@ export function ModalContrato({ contrato, onFechar }: Readonly<ModalContratoProp
   const valor = useWatch({ control: form.control, name: 'valorUnitario' });
   const quantidade = useWatch({ control: form.control, name: 'quantidadeMensal' });
   const locatarioTipo = useWatch({ control: form.control, name: 'locatarioTipo' });
+  const permuta = useWatch({ control: form.control, name: 'permuta' });
   const skuId = useWatch({ control: form.control, name: 'skuId' });
   const modalidadeAnterior = useRef(modalidade);
   const skuAnterior = useRef(skuId);
@@ -220,6 +223,21 @@ export function ModalContrato({ contrato, onFechar }: Readonly<ModalContratoProp
             tipo="checkbox"
           />
         </div>
+        {permuta && (
+          <>
+            <FormField
+              name="vouchersMensais"
+              label={t('voucherPermuta.campos.vouchersMensais')}
+              tipo="numero"
+              descricao={t('voucherPermuta.campos.ajuda')}
+            />
+            <FormField
+              name="valorVoucher"
+              label={t('voucherPermuta.campos.valorVoucher')}
+              tipo="moeda"
+            />
+          </>
+        )}
         <FormField name="diaVencimento" label="Dia Vencimento" tipo="numero" />
         <FormField
           name="formaPagamentoId"

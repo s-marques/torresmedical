@@ -82,6 +82,29 @@ describe('mapearFormaPagamentoLegado', () => {
     ).toMatchObject({ sistema: true, ativo: false, dados: { tipo: 'cortesia' } });
   });
 
+  it('o Voucher de recebimento vira o tipo Voucher: forma de sistema que não movimenta banco (#388)', () => {
+    const migrada = mapearFormaPagamentoLegado(legado({ nome: ' Voucher ', tipo: 'dinheiro' }));
+    expect(migrada).toMatchObject({
+      dados: {
+        nome: 'Voucher',
+        finalidade: 'receber',
+        tipo: 'voucher',
+        movimentaContaBancaria: false,
+      },
+      sistema: true,
+      ativo: true,
+    });
+    expect(createFormaPagamentoSchema.safeParse(migrada.dados).success).toBe(true);
+    // Só o Voucher em dinheiro: o de convênio (inativo) e o de saída seguem como estavam.
+    expect(
+      mapearFormaPagamentoLegado(legado({ nome: 'Voucher', tipo: 'convenio', ativo: false })).dados
+        .tipo,
+    ).toBe('convenio');
+    expect(mapearFormaPagamentoLegado(legado({ nome: 'Voucher', tipo: 'pagar' })).dados.tipo).toBe(
+      'pagamento',
+    );
+  });
+
   it('migra inativas as que não são do sistema ("teste" e o Voucher inativo)', () => {
     expect(mapearFormaPagamentoLegado(legado({ nome: 'teste', ativo: false }))).toMatchObject({
       sistema: false,

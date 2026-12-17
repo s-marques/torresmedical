@@ -8,6 +8,7 @@ import { listQuerySchema } from '../common/list-query';
 import { erroObrigatorio } from '../common/obrigatorio';
 import { paginatedResponseSchema } from '../common/pagination';
 import { lookupItemSchema } from '../lookups/lookup';
+import { pagamentoVoucherSchema } from '../gestao-profissionais/contrato-sala-voucher';
 import { atendimentoStatusSchema } from './prontuario';
 
 /**
@@ -316,6 +317,8 @@ export const pagamentoAtendimentoSchema = z.object({
   recebimentos: z.array(recebimentoSchema),
   /** Opções de "Forma de Pagamento": de recebimento, sem cartão (lançado pela Agenda). */
   formasPagamento: z.array(lookupItemSchema),
+  /** Voucher da permuta (issue #388): a forma, o voucher usado e o saldo do contrato. */
+  voucher: pagamentoVoucherSchema,
 });
 export type PagamentoAtendimento = z.infer<typeof pagamentoAtendimentoSchema>;
 

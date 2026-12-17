@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   atendimentoEmCursoSchema,
@@ -8,6 +8,8 @@ import {
   evolucaoPageSchema,
   evolucaoSchema,
   historicoAtendimentoPageSchema,
+  usoVoucherSchema,
+  type UsoVoucher,
   listAtendimentoMedicoQuerySchema,
   listProtocolosReceitaQuerySchema,
   listRegistrosQuerySchema,
@@ -189,6 +191,26 @@ export class AtendimentoMedicoController {
     @Body(new ZodValidationPipe(recebimentoInputSchema)) body: CreateRecebimentoInput,
   ): Promise<Recebimento> {
     return this.service.registrarRecebimento(agendamentoId, body);
+  }
+
+  @Post(':agendamentoId/voucher')
+  @RequirePermission('consultorio-assistencial.atendimento-medico.criar')
+  @ApiOperation({
+    summary: '"Lançar crédito do profissional": consome um voucher da permuta (sem caixa)',
+  })
+  @ApiZodResponse(201, usoVoucherSchema)
+  @ApiErrorResponses(400, 401, 403, 404, 422)
+  lancarVoucher(@IdParam('agendamentoId') agendamentoId: string): Promise<UsoVoucher> {
+    return this.service.lancarVoucher(agendamentoId);
+  }
+
+  @Delete(':agendamentoId/voucher')
+  @RequirePermission('consultorio-assistencial.atendimento-medico.criar')
+  @ApiOperation({ summary: 'Estorna o voucher do atendimento: volta ao saldo do contrato' })
+  @ApiZodResponse(200, usoVoucherSchema)
+  @ApiErrorResponses(400, 401, 403, 404, 422)
+  estornarVoucher(@IdParam('agendamentoId') agendamentoId: string): Promise<UsoVoucher> {
+    return this.service.estornarVoucher(agendamentoId);
   }
 
   @Get(':agendamentoId/historico')

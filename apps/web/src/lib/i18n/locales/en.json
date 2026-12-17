@@ -3390,5 +3390,36 @@
       "CONTATO_OPT_OUT": "Contact asked not to receive automated messages",
       "SEM_MOTIVO": "No reason recorded"
     }
+  },
+  "voucherPermuta": {
+    "titulo": "Barter voucher",
+    "opcao": "Voucher",
+    "descricao": "A voucher does not go through the cash register: it uses one voucher from the professional's barter contract and marks the appointment as paid.",
+    "contrato": "Contract no. {{numero}}",
+    "saldo": "{{saldo}} of {{total}} vouchers available",
+    "valor": "Voucher value",
+    "semContrato": "The professional has no current barter contract with vouchers.",
+    "semSaldo": "The barter contract has no vouchers left.",
+    "lancar": "Post professional credit",
+    "lancado": "Credit posted: voucher no. {{numero}}.",
+    "pagoCom": "Paid with voucher no. {{numero}} ({{valor}}), from contract no. {{contrato}}.",
+    "estornar": "Reverse voucher",
+    "estornarTitulo": "Reverse voucher no. {{numero}}?",
+    "estornarDescricao": "The voucher returns to the contract balance and the appointment is no longer marked as paid.",
+    "estornado": "Voucher reversed.",
+    "resumoContrato": {
+      "titulo": "Barter vouchers",
+      "total": "Total",
+      "usados": "Used",
+      "saldo": "Balance",
+      "valorConsumido": "Value used",
+      "valorTotal": "Equivalent value"
+    },
+    "campos": {
+      "vouchersMensais": "Vouchers per month",
+      "valorVoucher": "Voucher value (R$)",
+      "ajuda": "The balance accumulates until the end of the contract.",
+      "porMes": "month"
+    }
   }
 }
