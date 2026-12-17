@@ -25,7 +25,6 @@ export const abaFinanceiro: ConstrutorAba = ({ financeiro }) => [
     ),
     kpi('ticket-medio', 'Ticket Médio', 'moeda'),
     kpi('inadimplencia', 'Inadimplência', 'moeda', null, '% | dias de atraso'),
-    kpi('valor-de-permutas', 'Valor de Permutas', 'moeda'),
     kpi('despesas', 'Despesas', 'moeda', financeiro?.despesasPagas),
     kpi('clientes-ativos', 'Nº Clientes Ativos', 'inteiro'),
   ]),
