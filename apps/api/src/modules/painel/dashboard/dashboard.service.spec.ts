@@ -57,7 +57,9 @@ function setup(profissionalIds?: readonly string[]) {
       receitaAvulsa: 1160,
       resultadoOperacional: 2091.75,
       despesasPagas: 6978.25,
+      permutas: 500,
     }),
+    valorPermutas: jest.fn().mockResolvedValue(500),
   };
   const ocupacao = { calcular: jest.fn().mockResolvedValue(OCUPACAO) };
   const classificacao = { resumo: jest.fn().mockResolvedValue(PARCEIROS) };
