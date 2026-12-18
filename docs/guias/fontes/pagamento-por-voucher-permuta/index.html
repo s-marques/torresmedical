@@ -221,7 +221,7 @@
   <tr><td>3</td><td><strong>O contrato está ativo e dentro da vigência?</strong> Também precisa ser da mesma profissional do agendamento.</td><td>Ajuste a vigência ou o status do contrato.</td></tr>
   <tr><td>4</td><td><strong>Há saldo?</strong></td><td>Veja o saldo no detalhe do contrato (4.2). Sem saldo, o botão fica desabilitado.</td></tr>
   <tr><td>5</td><td><strong>O usuário tem permissão?</strong> O atalho exige criação no Atendimento Médico. Perfil restrito só vê os atendimentos das profissionais vinculadas.</td><td>Peça à administração para ajustar o perfil ou o vínculo.</td></tr>
-  <tr><td>6</td><td><strong>O atendimento já foi pago ou cancelado?</strong> O atalho não aparece nesses casos.</td><td>Para refazer a baixa de um atendimento pago com voucher, estorne primeiro (4.6).</td></tr>
+  <tr><td>6</td><td><strong>O atendimento já foi pago, cancelado ou marcado como Faltou?</strong> O atalho não aparece nesses casos (o Faltou passa a esconder o botão com a issue #396).</td><td>Para refazer a baixa de um atendimento pago com voucher, estorne primeiro (4.6).</td></tr>
   <tr><td>7</td><td><strong>A forma "Voucher" existe na lista de formas?</strong></td><td>Se a lista da aba Pagamento não tiver "Voucher", avise o suporte: a forma é cadastrada pelo sistema.</td></tr>
 </table>
 
@@ -269,8 +269,8 @@
 <h3>Observações</h3>
 <ul>
   <li><strong>Versão antiga no navegador.</strong> Os vídeos de 18/12 mostravam a tela anterior à #388, mesmo com a versão nova já publicada. Se acontecer de novo, o primeiro passo é Ctrl + F5 (seção 5).</li>
-  <li><strong>Atalho e status Faltou.</strong> O botão "Dar baixa por voucher" também aparece em atendimento marcado como Faltou (só some em cancelado e pago). Isso permite a baixa depois que o paciente comparece, mas pode ser revisto se a clínica preferir esconder.</li>
-  <li><strong>Aba Financeiro do Painel.</strong> Nesta instalação os botões de aba mostram Hoje, Executivo, Comercial e Ocupação; a visão Financeiro abre pelo endereço (<code>?aba=financeiro</code>). O valor de permutas está nas duas visões.</li>
+  <li><strong>Atalho e status Faltou.</strong> A clínica pediu para esconder o botão "Dar baixa por voucher" em atendimento marcado como Faltou (issue #396). Depois dessa entrega ele só aparece em atendimento não pago e não cancelado nem faltoso.</li>
+  <li><strong>Aba Financeiro do Painel.</strong> A aba existe (seis abas: Hoje, Executivo, Comercial, Ocupação, Financeiro e Pacientes). Em janela estreita as últimas ficam fora da área visível: role a barra de abas para o lado. O valor de permutas está nas duas visões, Executivo e Financeiro.</li>
   <li><strong>Banco do legado.</strong> Não foi possível consultar (servidor fora do ar). A escolha da PERMUTA se apoia no mapeamento do backup de 30/11/2026: PERMUTA é a forma de recebimento por permuta, e "Permuta (agenda)" é convênio de agendamento (5 agendamentos).</li>
 </ul>
 
