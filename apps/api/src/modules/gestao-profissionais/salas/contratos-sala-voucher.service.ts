@@ -140,7 +140,8 @@ export class ContratosSalaVoucherService {
       );
     }
     const ocupados = new Set(usados.map((u) => u.numero));
-    let numero = 1;
+    // A numeração continua depois dos vouchers usados antes do sistema (#398).
+    let numero = contrato.vouchersAnteriores + 1;
     while (ocupados.has(numero)) numero++;
     const criado = await this.txHost.tx.contratoSalaVoucherUso.create({
       data: {
