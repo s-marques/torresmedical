@@ -533,7 +533,8 @@ describe('Agenda: sala no agendamento (issue #136)', () => {
     });
   });
 
-  describe('Editar Agendamento', () => {
+  // O detalhe agora também consulta o pagamento (#393): no CI com cobertura estes testes passam de 5 s.
+  describe('Editar Agendamento', { timeout: 20_000 }, () => {
     const ROTA_AG = `${API}/${ID_AG}`;
 
     async function abrirEdicao(fetchMock = api()) {
