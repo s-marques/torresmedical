@@ -204,6 +204,26 @@ describe('DashboardService', () => {
     expect(valorDoKpi(secoes, 'despesas')).toBe(6978.25);
   });
 
+  it('financeiro: valor de permutas (vouchers usados) vem do service de Indicadores (#388)', async () => {
+    const { service } = setup();
+
+    const { secoes } = await service.obter('financeiro', FILTROS);
+
+    expect(valorDoKpi(secoes, 'valor-de-permutas')).toBe(500);
+  });
+
+  it.each(['hoje', 'executivo', 'comercial', 'ocupacao', 'financeiro', 'pacientes'] as const)(
+    'aba %s não repete o id de nenhum card',
+    async (aba) => {
+      const { service } = setup();
+
+      const { secoes } = await service.obter(aba, FILTROS);
+
+      const ids = secoes.flatMap((secao) => secao.blocos.map((bloco) => bloco.id));
+      expect(new Set(ids).size).toBe(ids.length);
+    },
+  );
+
   it('as outras abas não calculam os indicadores financeiros', async () => {
     const { service, indicadores } = setup();
 
