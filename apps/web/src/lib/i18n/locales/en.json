@@ -3426,6 +3426,7 @@
       "titulo": "Barter vouchers",
       "total": "Total",
       "usados": "Used",
+      "anteriores": "Used before the system",
       "saldo": "Balance",
       "valorConsumido": "Value used",
       "valorTotal": "Equivalent value"
@@ -3434,6 +3435,8 @@
       "vouchersMensais": "Vouchers per month",
       "valorVoucher": "Voucher value (R$)",
       "ajuda": "The balance accumulates until the end of the contract.",
+      "vouchersAnteriores": "Vouchers used before the system",
+      "vouchersAnterioresAjuda": "Optional. Enter the vouchers already used before the system; they reduce the balance but do not count in the value used by the indicators.",
       "porMes": "month",
       "formaOpcional": "Optional. On a barter contract the payment method generates no installment and does not affect the vouchers."
     },

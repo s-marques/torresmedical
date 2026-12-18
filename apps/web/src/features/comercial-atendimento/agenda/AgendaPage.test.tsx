@@ -1250,6 +1250,7 @@ describe('Agenda: atalho "Dar baixa por voucher" no detalhe (#393)', () => {
     saldo: 200,
     valorTotal: 52000,
     valorConsumido: 2000,
+    anteriores: 0,
   };
   const pagamento = (parcial: Record<string, unknown> = {}, resumo: unknown = RESUMO) =>
     json({
