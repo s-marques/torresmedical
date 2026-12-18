@@ -164,13 +164,59 @@ describe('Contratos de salas: vouchers da permuta (e2e, #388)', () => {
       });
     });
 
+    it('extrato lista ativos e estornados, do mais recente ao mais antigo, sem dados do paciente (#397)', async () => {
+      const criado = await http().post(BASE).send(corpo()).expect(201);
+      const paciente = await prisma.paciente.create({ data: { nome: 'Paciente Fictício' } });
+      const agendar = (dia: number) =>
+        prisma.agendamento.create({
+          data: {
+            pacienteId: paciente.id,
+            profissionalId,
+            inicio: new Date(`2026-03-${String(dia).padStart(2, '0')}T13:00:00.000Z`),
+          },
+        });
+      const [a1, a2] = [await agendar(2), await agendar(3)];
+      await prisma.contratoSalaVoucherUso.createMany({
+        data: [
+          {
+            contratoSalaId: criado.body.id,
+            agendamentoId: a1.id,
+            numero: 1,
+            valor: 250,
+            usadoEm: new Date('2026-03-02T13:00:00.000Z'),
+          },
+          {
+            contratoSalaId: criado.body.id,
+            agendamentoId: a2.id,
+            numero: 2,
+            valor: 250,
+            usadoEm: new Date('2026-03-03T13:00:00.000Z'),
+            estornadoEm: new Date('2026-03-04T13:00:00.000Z'),
+          },
+        ],
+      });
+
+      const res = await http().get(`${BASE}/${criado.body.id}/vouchers`).expect(200);
+      const { extrato } = resumoVouchersContratoSchema.parse(res.body);
+      expect(extrato).toEqual([
+        expect.objectContaining({
+          numero: 2,
+          valor: 250,
+          estornadoEm: '2026-03-04T13:00:00.000Z',
+          agendamentoNumero: a2.numero,
+        }),
+        expect.objectContaining({ numero: 1, estornadoEm: null, agendamentoNumero: a1.numero }),
+      ]);
+      expect(JSON.stringify(res.body)).not.toContain('Paciente Fictício');
+    });
+
     it('200 nulo fora da permuta, 404 inexistente e 403 sem permissão', async () => {
       const comum = await http()
         .post(BASE)
         .send(corpo({ permuta: false }))
         .expect(201);
       const res = await http().get(`${BASE}/${comum.body.id}/vouchers`).expect(200);
-      expect(res.body).toEqual({ resumo: null });
+      expect(res.body).toEqual({ resumo: null, extrato: [] });
       await http().get(`${BASE}/${INEXISTENTE}/vouchers`).expect(404);
       await comUsuario(app, await criarUsuarioTeste(app, { permissoes: [] }))
         .get(`${BASE}/${comum.body.id}/vouchers`)

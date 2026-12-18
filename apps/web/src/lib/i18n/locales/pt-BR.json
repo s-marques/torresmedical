@@ -3299,6 +3299,17 @@
     "estornarTitulo": "Estornar o voucher nº {{numero}}?",
     "estornarDescricao": "O voucher volta ao saldo do contrato e o atendimento deixa de constar como pago.",
     "estornado": "Voucher estornado.",
+    "extrato": {
+      "titulo": "Extrato de vouchers",
+      "vazio": "Nenhum voucher usado neste contrato.",
+      "numero": "Voucher",
+      "data": "Usado em",
+      "valor": "Valor",
+      "atendimento": "Atendimento",
+      "situacao": "Situação",
+      "ativo": "Ativo",
+      "estornado": "Estornado em {{data}}"
+    },
     "resumoContrato": {
       "titulo": "Vouchers da permuta",
       "total": "Total",

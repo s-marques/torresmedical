@@ -4,6 +4,7 @@ import {
   montarResumoVouchers,
   VOUCHER_SEM_CONTRATO,
   VOUCHER_SEM_SALDO,
+  type ExtratoVoucher,
   type ResumoVouchers,
   type UsoVoucher,
 } from '@torres/shared';
@@ -70,6 +71,30 @@ export class ContratosSalaVoucherService {
   async resumoDaProfissional(profissionalId: string): Promise<ResumoVouchers | null> {
     const contrato = await this.contratoVigente(profissionalId);
     return contrato ? this.resumir(contrato) : null;
+  }
+
+  /** Extrato do contrato (#397): todos os usos, ativos e estornados, do mais recente ao mais antigo. */
+  async extratoDoContrato(contratoId: string): Promise<ExtratoVoucher[]> {
+    const usos = await this.txHost.tx.contratoSalaVoucherUso.findMany({
+      where: { contratoSalaId: contratoId },
+      orderBy: [{ usadoEm: 'desc' }, { numero: 'desc' }],
+      select: {
+        id: true,
+        numero: true,
+        valor: true,
+        usadoEm: true,
+        estornadoEm: true,
+        agendamento: { select: { numero: true } },
+      },
+    });
+    return usos.map((uso) => ({
+      id: uso.id,
+      numero: uso.numero,
+      valor: Number(uso.valor),
+      usadoEm: uso.usadoEm.toISOString(),
+      estornadoEm: uso.estornadoEm ? uso.estornadoEm.toISOString() : null,
+      agendamentoNumero: uso.agendamento.numero,
+    }));
   }
 
   /** Voucher ativo (não estornado) do agendamento, se houver. */

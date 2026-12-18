@@ -1,8 +1,9 @@
 import { PREFERENCIAS_PADRAO, type ContratoSala, type Sala } from '@torres/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hojeISO, mesAtualISO } from '@/lib/datas';
+import { aplicarIdioma } from '@/lib/i18n';
 import { MOTIVO_ID, rotaMotivosCancelamento } from '@/test/motivos-cancelamento';
 import {
   apiFalsa,
@@ -271,6 +272,89 @@ describe('Gestão de Salas: aba Contratos', () => {
 
     await user.click(within(modal).getByRole('button', { name: 'Editar' }));
     expect(await screen.findByRole('dialog', { name: 'Editar Contrato' })).toBeVisible();
+  });
+
+  describe('Detalhes: extrato de vouchers (#397)', () => {
+    const ROTA_VOUCHERS = `${API}/${ID_1}/vouchers`;
+    const RESUMO = {
+      contratoId: ID_1,
+      contratoNumero: 1,
+      vouchersMensais: 26,
+      valorVoucher: 250,
+      total: 26,
+      usados: 1,
+      saldo: 25,
+      valorTotal: 6500,
+      valorConsumido: 250,
+    };
+    const EXTRATO = [
+      {
+        id: '00000000-0000-4000-8000-0000000000e2',
+        numero: 2,
+        valor: 250,
+        usadoEm: '2026-03-03T13:00:00.000Z',
+        estornadoEm: '2026-03-04T13:00:00.000Z',
+        agendamentoNumero: 1225,
+      },
+      {
+        id: '00000000-0000-4000-8000-0000000000e1',
+        numero: 1,
+        valor: 250,
+        usadoEm: '2026-03-02T13:00:00.000Z',
+        estornadoEm: null,
+        agendamentoNumero: 1224,
+      },
+    ];
+
+    async function abrirDetalhes(extrato: typeof EXTRATO) {
+      const fetchMock = api({
+        rotas: {
+          [API]: () =>
+            pagina([contrato({ permuta: true, vouchersMensais: 26, valorVoucher: 250 })]),
+          [ROTA_VOUCHERS]: () => json({ resumo: RESUMO, extrato }),
+        },
+      });
+      const { user } = await renderAba(fetchMock);
+      await screen.findByText('Dra. Ana Teste');
+      await user.click(
+        screen.getByRole('button', { name: 'Detalhes do contrato de Dra. Ana Teste' }),
+      );
+      return screen.findByRole('dialog', { name: 'Detalhes do Contrato' });
+    }
+
+    afterEach(() => aplicarIdioma('pt-BR'));
+
+    it('lista os vouchers com número, data, atendimento, valor e situação', async () => {
+      const modal = await abrirDetalhes(EXTRATO);
+
+      expect(await within(modal).findByText('Extrato de vouchers')).toBeVisible();
+      const [, estornado, ativo] = within(modal).getAllByRole('row');
+      expect(estornado).toHaveTextContent('2');
+      expect(estornado).toHaveTextContent('03/03/2026');
+      expect(estornado).toHaveTextContent('#1225');
+      expect(estornado).toHaveTextContent(/R\$\s*250,00/);
+      expect(estornado).toHaveTextContent(/Estornado em 04\/03\/2026/);
+      expect(ativo).toHaveTextContent('#1224');
+      expect(ativo).toHaveTextContent('Ativo');
+    });
+
+    it('sem vouchers usados, mostra o estado vazio', async () => {
+      const modal = await abrirDetalhes([]);
+
+      expect(await within(modal).findByText('Nenhum voucher usado neste contrato.')).toBeVisible();
+    });
+
+    it('em inglês, mostra o extrato traduzido', async () => {
+      const modal = await abrirDetalhes(EXTRATO);
+      await within(modal).findByText('Extrato de vouchers');
+      await act(async () => {
+        aplicarIdioma('en');
+      });
+
+      expect(await within(modal).findByText('Voucher statement')).toBeVisible();
+      expect(within(modal).getByText('Active')).toBeVisible();
+      expect(within(modal).getByText(/Reversed on/)).toBeVisible();
+    });
   });
 
   it('Novo Contrato: marcar permuta avisa que a Forma Pagamento é opcional e não afeta os vouchers (#393)', async () => {

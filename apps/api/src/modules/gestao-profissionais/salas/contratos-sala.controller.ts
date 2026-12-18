@@ -94,13 +94,15 @@ export class ContratosSalaController {
   @Get(':id/vouchers')
   @RequirePermission('gestao-profissionais.salas.ver')
   @ApiOperation({
-    summary: 'Vouchers da permuta: total, usados e saldo (`resumo` nulo fora da permuta)',
+    summary:
+      'Vouchers da permuta: total, usados, saldo e extrato (`resumo` nulo e extrato vazio fora da permuta)',
   })
   @ApiZodResponse(200, resumoVouchersContratoSchema)
   @ApiErrorResponses(400, 401, 403, 404)
   async vouchersDoContrato(@IdParam() id: string): Promise<ResumoVouchersContrato> {
     await this.contratos.findById(id);
-    return { resumo: await this.vouchers.resumoDoContrato(id) };
+    const resumo = await this.vouchers.resumoDoContrato(id);
+    return { resumo, extrato: resumo ? await this.vouchers.extratoDoContrato(id) : [] };
   }
 
   @Get(':id')
