@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pagamento por Voucher (permuta): manual de uso</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #222; }
+  h1 { font-size: 22pt; color: #6b5420; margin: 0 0 2mm; }
+  h2 { font-size: 14pt; color: #6b5420; border-bottom: 2px solid #c9b27a; padding-bottom: 1mm; margin: 7mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 11.5pt; color: #222; margin: 5mm 0 2mm; break-after: avoid; }
+  .sub { color: #666; font-size: 10pt; margin-bottom: 4mm; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.5pt; }
+  th { background: #f1ead9; text-align: left; }
+  th, td { border: 1px solid #d8cfb8; padding: 1.5mm 2.5mm; vertical-align: top; }
+  tr { break-inside: avoid; }
+  ul, ol { margin: 1mm 0 3mm 5mm; padding-left: 4mm; }
+  li { margin-bottom: 1mm; }
+  figure { margin: 3mm 0 5mm; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; max-height: 78mm; border: 1px solid #d8cfb8; border-radius: 2mm; }
+  figcaption { font-size: 9pt; color: #555; margin-top: 1.5mm; }
+  .caixa { border-left: 4px solid #c9b27a; background: #faf6ea; padding: 2.5mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .alerta { border-left: 4px solid #b3412f; background: #fbeeeb; padding: 2.5mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .ok { color: #1b7a43; font-weight: 600; }
+  .quebra { break-before: page; }
+  code { background: #f3f3f3; padding: 0 1mm; border-radius: 1mm; }
+</style>
+</head>
+<body>
+
+<h1>Pagamento por Voucher (permuta)</h1>
+<p class="sub">Manual de uso, do cadastro do contrato até a baixa · Torres Medical · Agenda, Atendimento Médico, Salas, Indicadores e Painel · Issues #388 e #393 · Atualizado em 18/12/2026</p>
+
+<h2>1. Para que serve</h2>
+<p>Algumas profissionais atendem pacientes da clínica em troca do aluguel da sala (<strong>permuta</strong>). Cada atendimento desse tipo gera um crédito para a profissional, que abate o aluguel mensal. Esse atendimento <strong>não é um recebimento</strong>: o dinheiro não passa pelo caixa.</p>
+<p>Por isso a baixa de um paciente de voucher <strong>não é feita pelo botão "Registrar Pagamento"</strong>. Ela é feita pelo botão <strong>"Lançar crédito do profissional"</strong>, que consome um voucher numerado do contrato de permuta da profissional e marca o atendimento como pago.</p>
+
+<h3>Regras combinadas com a clínica</h3>
+<ul>
+  <li>O voucher é um <strong>indicador gerencial, não financeiro</strong>: não gera conta a receber, baixa nem movimento de caixa.</li>
+  <li>Cada voucher vale o valor fixo definido no contrato da profissional (hoje, R$ 250,00 por atendimento).</li>
+  <li>O contrato de permuta tem um número de vouchers por mês (hoje, 26). O total do contrato é <em>vouchers por mês × meses de vigência</em>. Exemplo: 26 × R$ 250,00 = R$ 6.500,00 por mês (o valor de R$ 6.750,00 que aparecia no texto do contrato está errado, confirmado pelo cliente).</li>
+  <li>Os vouchers são numerados automaticamente (sempre o menor número livre).</li>
+  <li>Não é possível usar mais vouchers do que o saldo do contrato.</li>
+  <li>Se o atendimento for cancelado, faltar ou reagendar, ou se a recepção estornar, o voucher volta ao saldo do contrato com o mesmo número.</li>
+  <li>O saldo não zera todo mês: acumula até o fim do contrato.</li>
+  <li>O controle começou do zero na entrega da #388. Os recebimentos antigos feitos como "Voucher" continuam apenas em Receita Profissionais.</li>
+</ul>
+
+<h2>2. Como chegamos até aqui (histórico)</h2>
+<table>
+  <tr><th style="width:24mm">Data</th><th>O que aconteceu</th></tr>
+  <tr><td>17/12/2026</td><td><strong>Pedido da clínica</strong> (vídeo e áudio): a recepção não sabia dar baixa em paciente de voucher. Na aba Pagamento tudo aparecia em R$ 0,00 e o sistema respondia "O valor a receber deve ser maior que zero". A clínica explicou que o voucher não pode ser caixa: é um crédito para a profissional, por causa da permuta do aluguel.</td></tr>
+  <tr><td>17/12/2026</td><td><strong>Entrega #388</strong>: forma Voucher como forma de sistema; contrato de permuta com vouchers por mês e valor do voucher; botão "Lançar crédito do profissional"; estorno; indicadores no contrato, em Indicadores e no Painel. A aba Pagamento deixou de abrir com erro quando a consulta não tem valor. Correção complementar no Painel (card duplicado de Valor de Permutas).</td></tr>
+  <tr><td>18/12/2026</td><td><strong>Novos vídeos da clínica</strong>: dúvida sobre qual das duas "permutas" usar no contrato da profissional e sobre <em>onde</em> dar a baixa de um atendimento já atendido, pois o botão Editar da Agenda não oferece essa opção. A tela que a recepção viu ainda era a anterior à #388 (versão antiga carregada no navegador).</td></tr>
+  <tr><td>18/12/2026</td><td><strong>Ajuste #393</strong>: a Agenda ganhou o atalho <strong>"Dar baixa por voucher"</strong> e o contrato ganhou um aviso sobre a Forma Pagamento. Este manual foi atualizado.</td></tr>
+</table>
+
+<h2>3. Plano de trabalho (quem faz o quê)</h2>
+<table>
+  <tr><th style="width:8mm">#</th><th style="width:36mm">Etapa</th><th style="width:26mm">Quem</th><th>O que fazer</th></tr>
+  <tr><td>1</td><td>Cadastrar o contrato de permuta</td><td>Gestão / administração</td><td>Em <strong>Gestão Profissionais → Salas → Contratos</strong>, criar o contrato da profissional marcando <strong>Permuta</strong> e informando <em>vouchers por mês</em> e <em>valor do voucher</em> (uma vez por contrato).</td></tr>
+  <tr><td>2</td><td>Agendar o atendimento</td><td>Recepção</td><td>Agendar normalmente em <strong>Agenda</strong>, com a profissional do contrato. O valor da consulta pode ficar em 0,00.</td></tr>
+  <tr><td>3</td><td>Dar a baixa</td><td>Recepção</td><td>Na <strong>Agenda</strong>, abrir o agendamento e clicar em <strong>Dar baixa por voucher</strong>. Na aba Pagamento que abre, escolher a forma <strong>Voucher</strong> e clicar em <strong>Lançar crédito do profissional</strong>.</td></tr>
+  <tr><td>4</td><td>Corrigir, se preciso</td><td>Recepção</td><td>Se lançou por engano, usar <strong>Estornar voucher</strong> na mesma aba.</td></tr>
+  <tr><td>5</td><td>Acompanhar</td><td>Gestão</td><td>Ver o saldo no detalhe do contrato e o valor consumido em <strong>Financeiro → Indicadores</strong> e no <strong>Painel</strong>.</td></tr>
+</table>
+<div class="caixa"><strong>Permissões necessárias.</strong> Cadastrar ou editar o contrato: permissão de edição em Salas. Dar baixa e estornar voucher (inclusive ver o atalho na Agenda): permissão de criação no Atendimento Médico. Perfis restritos a profissionais vinculados só dão baixa nos atendimentos das suas profissionais.</div>
+
+<h2 class="quebra">4. Passo a passo</h2>
+
+<h3>4.1 Cadastrar o contrato de permuta (uma vez)</h3>
+<ol>
+  <li>Abra <strong>Gestão Profissionais → Salas</strong> e entre na aba <strong>Contratos</strong>.</li>
+  <li>Clique em <strong>Novo Contrato</strong> (ou no lápis, para editar um contrato existente).</li>
+  <li>Escolha a sala, o SKU do catálogo e a profissional, e informe o valor mensal e o início da vigência.</li>
+  <li>Marque <strong>Permuta / sem cobrança</strong>. Aparecem dois campos: <strong>Vouchers por mês</strong> (ex.: 26) e <strong>Valor do voucher (R$)</strong> (ex.: 250,00). Os dois são obrigatórios juntos.</li>
+  <li>Clique em <strong>Salvar</strong>. O contrato não gera parcelas de cobrança, por ser permuta.</li>
+</ol>
+<figure>
+  <img src="img/novo-04-contrato-aviso.jpg" alt="Contrato com Permuta marcada">
+  <figcaption>Figura 1: contrato com Permuta marcada, os campos de voucher e o aviso sobre a Forma Pagamento.</figcaption>
+</figure>
+<div class="caixa">
+  <strong>Qual "Forma Pagamento" escolher? Nenhuma delas é necessária.</strong> Em um contrato de permuta, a Forma Pagamento é <strong>opcional</strong> e <strong>não interfere nos vouchers</strong>: quem habilita o voucher é a caixa <em>Permuta / sem cobrança</em> com os dois campos preenchidos. A tela mostra esse aviso logo abaixo do campo. As formas parecidas da lista têm usos diferentes: <strong>PERMUTA</strong> é a forma de sistema para recebimento por permuta, e <strong>Permuta (agenda)</strong> veio do legado como convênio do agendamento.
+</div>
+
+<h3>4.2 Conferir o saldo no contrato</h3>
+<p>Na lista de contratos, clique na lupa (<strong>Detalhes</strong>). A seção <strong>Vouchers da permuta</strong> mostra o valor do voucher, o total, os usados, o saldo, o valor já consumido e o valor equivalente.</p>
+<figure>
+  <img src="img/orig-02-p4.jpg" alt="Contrato criado e ativo na lista">
+  <figcaption>Figura 2: contrato criado e ativo na lista.</figcaption>
+</figure>
+<figure>
+  <img src="img/orig-03-p4.jpg" alt="Detalhe do contrato com os vouchers">
+  <figcaption>Figura 3: contrato novo, com 26 vouchers disponíveis (R$ 250,00 × 26 = R$ 6.500,00).</figcaption>
+</figure>
+
+<h3>4.3 Agendar o atendimento</h3>
+<p>Agende em <strong>Comercial / Atendimento → Agenda</strong> como qualquer outro atendimento, escolhendo a profissional que tem o contrato de permuta. O valor da consulta pode ficar vazio ou em 0,00. A baixa do voucher pode ser feita antes ou depois de o paciente ser atendido: o status do agendamento (Agendado, Atendido…) não impede.</p>
+
+<h3>4.4 Dar a baixa por voucher (caminho recomendado: pela Agenda)</h3>
+<ol>
+  <li>Abra <strong>Comercial / Atendimento → Agenda</strong> e clique no cartão do agendamento.</li>
+  <li>No detalhe do agendamento aparece um quadro com o saldo ("26 de 26 vouchers disponíveis no contrato de permuta da profissional") e o botão <strong>Dar baixa por voucher</strong>. Clique nele.</li>
+  <li>O sistema abre o <strong>Atendimento Médico</strong> daquele paciente já na aba <strong>Pagamento</strong>.</li>
+  <li>Em <strong>Forma de Pagamento</strong>, escolha <strong>Voucher</strong>. O campo de valor some e aparece o quadro <strong>Voucher da permuta</strong>, com o contrato, o saldo e o valor do voucher.</li>
+  <li>Clique em <strong>Lançar crédito do profissional</strong>.</li>
+  <li>O atendimento passa a <strong>Pago</strong> e a tela mostra "Pago com o voucher nº X". Nada é lançado no caixa.</li>
+</ol>
+<figure>
+  <img src="img/novo-01-agenda-atalho.jpg" alt="Detalhe do agendamento com o botão Dar baixa por voucher">
+  <figcaption>Figura 4: detalhe do agendamento na Agenda, com o saldo de vouchers e o botão "Dar baixa por voucher".</figcaption>
+</figure>
+<figure>
+  <img src="img/novo-02-pagamento-aberta.jpg" alt="Aba Pagamento aberta direto pelo atalho">
+  <figcaption>Figura 5: o atalho abre a aba Pagamento. Com consulta sem valor, nenhum erro aparece.</figcaption>
+</figure>
+<figure>
+  <img src="img/novo-03-voucher-lancar.jpg" alt="Forma Voucher escolhida com o botão Lançar crédito do profissional">
+  <figcaption>Figura 6: forma Voucher escolhida. O quadro mostra o contrato, o saldo (26 de 26) e o botão "Lançar crédito do profissional".</figcaption>
+</figure>
+<figure>
+  <img src="img/orig-07-p6.jpg" alt="Voucher lançado, atendimento pago">
+  <figcaption>Figura 7: crédito lançado. O atendimento está Pago com o voucher nº 1 (R$ 250,00).</figcaption>
+</figure>
+
+<div class="caixa">
+  <strong>Quando o botão "Dar baixa por voucher" aparece na Agenda:</strong> o usuário tem a permissão de criação no Atendimento Médico, o agendamento não está cancelado nem pago, e a profissional tem contrato de permuta vigente. Se o saldo de vouchers acabou, o botão aparece desabilitado.
+</div>
+
+<h3>4.5 Caminho alternativo: pelo Atendimento Médico</h3>
+<p>Também é possível chegar à mesma tela sem passar pela Agenda: abra <strong>Consultório / Assistencial → Atendimento Médico</strong>, clique no atendimento do paciente (a lista mostra "Não Pago" enquanto não houver baixa) e entre na aba <strong>Pagamento</strong>. Os passos seguintes são os mesmos (itens 4 a 6 da seção 4.4).</p>
+<figure>
+  <img src="img/orig-04-p5.jpg" alt="Lista do Atendimento Médico com o atendimento Não Pago">
+  <figcaption>Figura 8: atendimento do dia, ainda "Não Pago".</figcaption>
+</figure>
+
+<h3>4.6 Estornar um voucher</h3>
+<ol>
+  <li>No atendimento pago com voucher, aba <strong>Pagamento</strong>, clique em <strong>Estornar voucher</strong>.</li>
+  <li>Confirme na janela "Estornar o voucher nº X?".</li>
+  <li>O voucher volta ao saldo do contrato, o atendimento volta a <strong>Não Pago</strong> e pode ser baixado de novo (inclusive com outra forma de pagamento).</li>
+</ol>
+<p>O mesmo estorno acontece sozinho quando o atendimento é cancelado, marcado como falta ou reagendado.</p>
+<figure>
+  <img src="img/orig-08-p7.jpg" alt="Confirmação do estorno">
+  <figcaption>Figura 9: confirmação do estorno.</figcaption>
+</figure>
+<figure>
+  <img src="img/orig-09-p7.jpg" alt="Voucher estornado">
+  <figcaption>Figura 10: voucher estornado, atendimento de volta a "Não Pago".</figcaption>
+</figure>
+
+<h3>4.7 Acompanhar o indicador</h3>
+<p>O valor dos vouchers usados no mês (sem os estornados) aparece em <strong>Financeiro → Indicadores</strong>, no card <strong>Permutas</strong>, e no <strong>Painel</strong> (aba Financeiro, card <em>Valor de Permutas</em>; aba Executivo, <em>Valor de Permutas Geradas</em>). Faturamento e receita não mudam, porque é um indicador gerencial.</p>
+<figure>
+  <img src="img/orig-10-p8.jpg" alt="Card Permutas em Indicadores">
+  <figcaption>Figura 11: card Permutas com R$ 250,00, enquanto Faturamento e Receita seguem em R$ 0,00.</figcaption>
+</figure>
+
+<h2>5. Não aparece o botão? Confira nesta ordem</h2>
+<table>
+  <tr><th style="width:8mm">#</th><th>Verificação</th><th>O que fazer</th></tr>
+  <tr><td>1</td><td><strong>A tela está atualizada?</strong> Se a aba Pagamento mostra "Valor a Receber" e o botão "Registrar Pagamento" mesmo com a forma Voucher, o navegador está com a versão antiga.</td><td>Atualize a página com <strong>Ctrl + F5</strong> (ou abra em uma aba anônima) e repita o caminho.</td></tr>
+  <tr><td>2</td><td><strong>O contrato está marcado como permuta?</strong></td><td>Em Salas → Contratos, edite o contrato e confira se <em>Permuta / sem cobrança</em> está marcada e se <em>Vouchers por mês</em> e <em>Valor do voucher</em> estão preenchidos.</td></tr>
+  <tr><td>3</td><td><strong>O contrato está ativo e dentro da vigência?</strong> Também precisa ser da mesma profissional do agendamento.</td><td>Ajuste a vigência ou o status do contrato.</td></tr>
+  <tr><td>4</td><td><strong>Há saldo?</strong></td><td>Veja o saldo no detalhe do contrato (4.2). Sem saldo, o botão fica desabilitado.</td></tr>
+  <tr><td>5</td><td><strong>O usuário tem permissão?</strong> O atalho exige criação no Atendimento Médico. Perfil restrito só vê os atendimentos das profissionais vinculadas.</td><td>Peça à administração para ajustar o perfil ou o vínculo.</td></tr>
+  <tr><td>6</td><td><strong>O atendimento já foi pago ou cancelado?</strong> O atalho não aparece nesses casos.</td><td>Para refazer a baixa de um atendimento pago com voucher, estorne primeiro (4.6).</td></tr>
+  <tr><td>7</td><td><strong>A forma "Voucher" existe na lista de formas?</strong></td><td>Se a lista da aba Pagamento não tiver "Voucher", avise o suporte: a forma é cadastrada pelo sistema.</td></tr>
+</table>
+
+<h2>6. Mensagens que podem aparecer</h2>
+<table>
+  <tr><th style="width:62mm">Mensagem / situação</th><th>O que significa e o que fazer</th></tr>
+  <tr><td>A profissional não tem contrato de permuta vigente com vouchers.</td><td>Não há contrato ativo, dentro da vigência, com a marca Permuta e vouchers informados. Cadastre ou ajuste o contrato (4.1). O botão fica desabilitado.</td></tr>
+  <tr><td>O contrato de permuta não tem mais vouchers disponíveis.</td><td>O saldo acabou. Confirme com a gestão se o contrato deve ser renovado ou ajustado.</td></tr>
+  <tr><td>Este atendimento já usou um voucher.</td><td>O crédito já foi lançado. Veja o número na aba Pagamento; para corrigir, estorne primeiro.</td></tr>
+  <tr><td>Este atendimento não usou voucher.</td><td>Tentativa de estornar algo que não foi lançado.</td></tr>
+  <tr><td>Um voucher não é um recebimento: use "Lançar crédito do profissional".</td><td>A forma Voucher não pode ser usada pelo "Registrar Pagamento" comum. Use o botão do voucher.</td></tr>
+  <tr><td>O horário solicitado está fora do horário de atendimento do profissional.</td><td>Regra da Agenda (não é do voucher): escolha um horário dentro do expediente da profissional.</td></tr>
+</table>
+
+<h2>7. Dúvidas frequentes</h2>
+<p><strong>O voucher entra no caixa?</strong> Não. Não gera conta a receber, baixa nem movimento bancário.</p>
+<p><strong>De qual contrato sai o voucher?</strong> Do contrato ativo de permuta da profissional do atendimento, dentro da vigência.</p>
+<p><strong>O saldo zera todo mês?</strong> Não. O saldo acumula até o fim do contrato (total = vouchers por mês × meses de vigência).</p>
+<p><strong>Posso editar o valor do voucher de um contrato em uso?</strong> Sim, mas o novo valor vale só para os próximos usos; os já lançados guardam o valor da época.</p>
+<p><strong>E os vouchers que foram dados antes da #388?</strong> Ficam apenas em Receita Profissionais. O controle novo começou do zero.</p>
+<p><strong>Preciso escolher PERMUTA ou "Permuta (agenda)" no contrato?</strong> Não. A Forma Pagamento do contrato de permuta é opcional e não afeta os vouchers (veja o quadro da seção 4.1).</p>
+<p><strong>Posso dar baixa depois de o paciente ser atendido?</strong> Sim. O status do agendamento não impede o lançamento do voucher.</p>
+
+<h2>8. Registro de verificação</h2>
+<p>Executado em <strong>18/12/2026</strong> no ambiente local de desenvolvimento, com dados fictícios, a partir da versão que contém a #393 (PR #394):</p>
+<table>
+  <tr><th style="width:8mm">#</th><th>Verificação</th><th style="width:20mm">Resultado</th></tr>
+  <tr><td>1</td><td>Agendamento sem valor, da profissional com contrato de permuta (26 × R$ 250,00): o detalhe na Agenda mostra "26 de 26 vouchers disponíveis" e o botão "Dar baixa por voucher"</td><td class="ok">Passou</td></tr>
+  <tr><td>2</td><td>O botão abre o Atendimento Médico direto na aba Pagamento, sem mensagem de erro</td><td class="ok">Passou</td></tr>
+  <tr><td>3</td><td>Forma Voucher esconde o campo de valor e mostra contrato, saldo, valor do voucher e o botão "Lançar crédito do profissional"</td><td class="ok">Passou</td></tr>
+  <tr><td>4</td><td>Lançamento pela API: voucher nº 1 de R$ 250,00, atendimento Pago; estorno devolve ao saldo e o atendimento volta a Não Pago</td><td class="ok">Passou</td></tr>
+  <tr><td>5</td><td>Contrato de permuta: aviso "Opcional… não interfere nos vouchers" sob a Forma Pagamento</td><td class="ok">Passou</td></tr>
+  <tr><td>6</td><td>Testes automatizados do #393 (atalho com saldo, sem contrato, já pago, 403 fora do escopo, sem permissão, inglês, abertura direta da aba Pagamento, aviso no contrato)</td><td class="ok">Passou</td></tr>
+</table>
+<p>O lançamento e o estorno pela tela (itens 6 e 7 do roteiro da #388) foram verificados em 17/12/2026 e não mudaram. Nesta verificação, o lançamento foi exercitado pela API e nada foi gravado pela tela.</p>
+
+<h3>Observações e pontos em aberto</h3>
+<ul>
+  <li><strong>Versão antiga no navegador.</strong> Os vídeos de 18/12 mostravam a tela anterior à #388, mesmo com a versão nova já publicada. Se acontecer de novo, o primeiro passo é Ctrl + F5 (seção 5).</li>
+  <li><strong>Formas "PERMUTA" e "Permuta (agenda)".</strong> Não foi possível confirmar no banco do legado qual delas o contrato da profissional deveria usar (o servidor não respondeu). Pelo mapeamento do backup de 30/11/2026, a primeira é de recebimento por permuta e a segunda é convênio de agendamento. Como a Forma Pagamento não afeta os vouchers, isso não impede o uso.</li>
+  <li><strong>Estoque físico de vouchers.</strong> Hoje o saldo é calculado como total do contrato menos os usados. Se a clínica quiser um controle de estoque além disso (por exemplo, vouchers físicos numerados entregues à profissional), é preciso detalhar a regra antes de evoluir.</li>
+</ul>
+
+</body>
+</html>
