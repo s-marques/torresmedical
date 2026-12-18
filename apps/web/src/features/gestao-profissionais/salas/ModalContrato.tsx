@@ -246,6 +246,7 @@ export function ModalContrato({ contrato, onFechar }: Readonly<ModalContratoProp
           entidade="formas-pagamento"
           filtros={{ finalidade: 'receber' }}
           placeholder="Não informado"
+          descricao={permuta ? t('voucherPermuta.campos.formaOpcional') : undefined}
         />
         <FormField
           name="indiceReajuste"

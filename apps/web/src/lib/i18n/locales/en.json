@@ -3423,7 +3423,12 @@
       "vouchersMensais": "Vouchers per month",
       "valorVoucher": "Voucher value (R$)",
       "ajuda": "The balance accumulates until the end of the contract.",
-      "porMes": "month"
+      "porMes": "month",
+      "formaOpcional": "Optional. On a barter contract the payment method generates no installment and does not affect the vouchers."
+    },
+    "agenda": {
+      "acao": "Pay with voucher",
+      "descricao": "{{saldo}} of {{total}} vouchers available on the professional's barter contract. Payment is registered on the appointment's Payment tab."
     }
   }
 }

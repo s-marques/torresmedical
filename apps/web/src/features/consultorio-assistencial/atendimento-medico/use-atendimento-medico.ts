@@ -189,9 +189,10 @@ export function useCategoriasProtocolos() {
 
 // --- Aba Pagamento ---------------------------------------------------------------------
 
-export function usePagamento(agendamentoId: string) {
+export function usePagamento(agendamentoId: string, habilitado = true) {
   return useQuery({
     queryKey: [CHAVE, 'pagamento', agendamentoId] as const,
+    enabled: habilitado,
     queryFn: ({ signal }) =>
       apiFetch(`${URL_ATENDIMENTO_MEDICO}/${agendamentoId}/pagamento`, {
         schema: pagamentoAtendimentoSchema,

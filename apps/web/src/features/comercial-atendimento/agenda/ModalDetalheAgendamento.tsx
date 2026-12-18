@@ -6,9 +6,10 @@ import {
   type AgendaStatusAlteravel,
   type Agendamento,
 } from '@torres/shared';
-import { PencilIcon, UserIcon, XCircleIcon } from 'lucide-react';
+import { PencilIcon, TicketIcon, UserIcon, XCircleIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { Modal } from '@/components/shared/Modal';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { usePermissao } from '@/lib/auth/use-sessao';
+import { usePagamento } from '@/features/consultorio-assistencial/atendimento-medico/use-atendimento-medico';
 import { formatarData } from '@/lib/formatar';
 import { cn } from '@/lib/utils';
 import { diaLocal, horaLocal } from './agenda-datas';
@@ -151,6 +153,8 @@ export function ModalDetalheAgendamento({
           </div>
         )}
 
+        <AtalhoVoucher agendamento={a} />
+
         {valor > 0 && (
           // Ainda não há recebimentos: tudo é "Pendente" até a tela de Registrar Recebimento existir.
           <div className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950">
@@ -166,6 +170,36 @@ export function ModalDetalheAgendamento({
         )}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * "Dar baixa por voucher" (#393): leva à aba Pagamento do Atendimento Médico, onde se lança o
+ * voucher da permuta. Só aparece para quem tem a permissão daquela aba, com o atendimento ainda
+ * não pago e a profissional com contrato de permuta vigente. Fora do escopo a API responde 403 e
+ * o atalho some.
+ */
+function AtalhoVoucher({ agendamento: a }: Readonly<{ agendamento: Agendamento }>) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const podeLancar = usePermissao('consultorio-assistencial.atendimento-medico.criar');
+  const { data } = usePagamento(a.id, podeLancar && a.status !== 'CANCELADO');
+  const resumo = data?.voucher.resumo;
+  if (!podeLancar || !data || data.pago || !resumo) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+      <p className="text-muted-foreground max-w-md text-sm">
+        {t('voucherPermuta.agenda.descricao', { saldo: resumo.saldo, total: resumo.total })}
+      </p>
+      <Button
+        type="button"
+        disabled={resumo.saldo <= 0}
+        onClick={() => navigate(`/atendimento-medico?agendamento=${a.id}&aba=pagamento`)}
+      >
+        <TicketIcon aria-hidden />
+        {t('voucherPermuta.agenda.acao')}
+      </Button>
+    </div>
   );
 }
 

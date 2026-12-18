@@ -33,7 +33,7 @@ import {
   useIniciarAtendimento,
 } from './use-atendimento-medico';
 
-type IdAba = 'evolucao' | 'receita' | 'orcamento' | 'historico' | 'pagamento' | 'dados';
+export type IdAba = 'evolucao' | 'receita' | 'orcamento' | 'historico' | 'pagamento' | 'dados';
 
 /** Abas na ordem do sistema atual. */
 const ABAS: readonly { id: IdAba; rotulo: string; icone: LucideIcon }[] = [
@@ -48,16 +48,22 @@ const ABAS: readonly { id: IdAba; rotulo: string; icone: LucideIcon }[] = [
 export interface DetalheAtendimentoProps {
   agendamentoId: string;
   onVoltar: () => void;
+  /** Aba aberta de início (`?aba=pagamento` vindo da Agenda, #393); sem ela abre a Evolução. */
+  abaInicial?: IdAba;
 }
 
 /** Detalhe aberto pelo clique na linha ou pelo "Atender". */
-export function DetalheAtendimento({ agendamentoId, onVoltar }: Readonly<DetalheAtendimentoProps>) {
+export function DetalheAtendimento({
+  agendamentoId,
+  onVoltar,
+  abaInicial,
+}: Readonly<DetalheAtendimentoProps>) {
   const { data, isPending, isError } = useDetalheAtendimento(agendamentoId);
   const iniciar = useIniciarAtendimento();
   const finalizar = useFinalizarAtendimento();
   const podeIniciar = usePermissao('consultorio-assistencial.atendimento-medico.criar');
   const podeFinalizar = usePermissao('consultorio-assistencial.atendimento-medico.editar');
-  const [aba, setAba] = useState<IdAba>('evolucao');
+  const [aba, setAba] = useState<IdAba>(abaInicial ?? 'evolucao');
   const [confirmandoFim, setConfirmandoFim] = useState(false);
 
   if (isPending) return <Skeleton className="h-24 w-full" aria-label="Carregando" />;

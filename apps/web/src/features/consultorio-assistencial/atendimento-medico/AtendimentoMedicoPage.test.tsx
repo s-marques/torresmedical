@@ -569,6 +569,29 @@ describe('Atendimento Médico (/atendimento-medico)', () => {
     await user.click(await screen.findByRole('option', { name: nome }));
   }
 
+  it('?aba=pagamento (atalho da Agenda, #393) abre direto a aba Pagamento', async () => {
+    renderTela(
+      `/atendimento-medico?agendamento=${ID_CONFIRMADO}&aba=pagamento`,
+      api({ pagamento: PAGAMENTO_COM_VOUCHER }),
+    );
+
+    expect(await screen.findByText('Registrar Recebimento')).toBeVisible();
+    expect(screen.getByRole('tab', { name: /^Pagamento/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('sem ?aba, o detalhe abre na Evolução', async () => {
+    renderTela(`/atendimento-medico?agendamento=${ID_CONFIRMADO}`);
+
+    expect(await screen.findByRole('tab', { name: /^Evolução/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByText('Registrar Recebimento')).not.toBeInTheDocument();
+  });
+
   describe('Voucher da permuta (#388)', () => {
     it('com a forma Voucher, troca o botão por "Lançar crédito do profissional" e não pede valor', async () => {
       const { user, fetchMock } = await abrirPagamento(PAGAMENTO_COM_VOUCHER);

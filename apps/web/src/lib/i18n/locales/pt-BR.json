@@ -3311,7 +3311,12 @@
       "vouchersMensais": "Vouchers por mês",
       "valorVoucher": "Valor do voucher (R$)",
       "ajuda": "O saldo acumula até o fim do contrato.",
-      "porMes": "mês"
+      "porMes": "mês",
+      "formaOpcional": "Opcional. No contrato de permuta a forma não gera parcela e não interfere nos vouchers."
+    },
+    "agenda": {
+      "acao": "Dar baixa por voucher",
+      "descricao": "{{saldo}} de {{total}} vouchers disponíveis no contrato de permuta da profissional. A baixa é feita na aba Pagamento do atendimento."
     }
   }
 }

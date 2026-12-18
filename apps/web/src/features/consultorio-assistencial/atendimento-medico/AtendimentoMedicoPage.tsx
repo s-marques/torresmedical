@@ -40,7 +40,16 @@ export default function AtendimentoMedicoPage() {
       <DetalheAtendimento
         key={agendamentoId}
         agendamentoId={agendamentoId}
-        onVoltar={() => alterar('agendamento', null)}
+        // A Agenda abre direto na aba Pagamento para a baixa por voucher (#393).
+        abaInicial={params.get('aba') === 'pagamento' ? 'pagamento' : undefined}
+        onVoltar={() =>
+          setParams((atuais) => {
+            const proximos = new URLSearchParams(atuais);
+            proximos.delete('agendamento');
+            proximos.delete('aba');
+            return proximos;
+          })
+        }
       />
     );
   }
