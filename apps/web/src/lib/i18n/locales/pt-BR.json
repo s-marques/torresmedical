@@ -2474,8 +2474,8 @@
       "recusadaPor": "Recusada por",
       "porEm": "{{nome}} em {{data}}",
       "lancadaPor": "Lançada por",
-      "voceLancou": "Você lançou esta conta, ou a editou depois de aprovada, e por isso não pode aprová-la nem recusá-la. Peça a outro usuário com permissão de aprovação.",
-      "avisoEdicao": "Alterar valor, vencimento, beneficiário, documento ou anexos de uma conta já decidida a devolve para aprovação. Quem salva a alteração passa a ser o lançador e não poderá aprová-la: outro usuário com permissão precisará aprovar."
+      "voceLancou": "Você lançou esta conta e por isso não pode aprová-la nem recusá-la. Peça a outro usuário com permissão de aprovação.",
+      "avisoEdicao": "Alterar valor, vencimento, beneficiário, documento ou anexos de uma conta já decidida a devolve para aprovação. Quem criou a conta continua sem poder aprová-la."
     },
     "colunas": {
       "parcela": "Parcela",

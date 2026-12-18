@@ -217,7 +217,6 @@ export class ContasPagarService {
         ...(input.dataEmissao && { dataEmissao: new Date(input.dataEmissao) }),
         ...(reenviar && {
           aprovacao: 'LANCADA' as const,
-          lancadoPorId: this.contexto.getUserId() ?? null,
           aprovadoPorId: null,
           aprovadoEm: null,
           recusadoPorId: null,

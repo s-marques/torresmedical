@@ -243,7 +243,7 @@ export const contaPagarSchema = z.object({
   status: contaPagarStatusSchema,
   aprovacao: contaPagarAprovacaoSchema,
   /** Quem aprovou (nome) e quando; `null` enquanto não aprovada. */
-  /** Quem lançou a conta (ou a devolveu para aprovação ao editá-la): não pode aprová-la. */
+  /** Quem criou a conta (editar não muda): não pode aprová-la nem recusá-la. */
   lancadoPorId: z.uuid().nullable(),
   lancadoPorNome: z.string().nullable(),
   aprovadoPorNome: z.string().nullable(),

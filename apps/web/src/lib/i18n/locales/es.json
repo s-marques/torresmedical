@@ -2586,8 +2586,8 @@
       "recusadaPor": "Rechazada por",
       "porEm": "{{nome}} el {{data}}",
       "lancadaPor": "Registrada por",
-      "voceLancou": "Usted registró esta cuenta, o la editó después de aprobada, por eso no puede aprobarla ni rechazarla. Pida a otro usuario con permiso de aprobación.",
-      "avisoEdicao": "Cambiar el valor, el vencimiento, el beneficiario, el documento o los adjuntos de una cuenta ya decidida la devuelve a aprobación. Quien guarda el cambio pasa a ser quien la registró y no podrá aprobarla: otro usuario con permiso deberá aprobarla."
+      "voceLancou": "Usted registró esta cuenta, por eso no puede aprobarla ni rechazarla. Pida a otro usuario con permiso de aprobación.",
+      "avisoEdicao": "Cambiar el valor, el vencimiento, el beneficiario, el documento o los adjuntos de una cuenta ya decidida la devuelve a aprobación. Quien creó la cuenta sigue sin poder aprobarla."
     },
     "colunas": {
       "parcela": "Cuota",

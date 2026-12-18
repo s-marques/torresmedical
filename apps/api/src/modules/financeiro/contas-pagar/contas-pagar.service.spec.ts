@@ -736,17 +736,15 @@ describe('ContasPagarService: aprovação antes da baixa (#164)', () => {
     expect(contaPagar.update).not.toHaveBeenCalled();
   });
 
-  it('update de conta aprovada que muda o valor devolve a conta para aprovação', async () => {
+  it('update de conta aprovada que muda o valor devolve a conta para aprovação sem trocar o lançador', async () => {
     const { service, contaPagar, contexto } = setup();
-    contexto.getUserId.mockReturnValue(LANCADOR_ID);
+    contexto.getUserId.mockReturnValue(APROVADOR_ID);
     contaPagar.findFirst.mockResolvedValue({ ...CONTA, aprovadoPorId: APROVADOR_ID });
     await service.update(ID, { ...NOVA_CONTA, valor: 450 });
-    expect(contaPagar.update.mock.calls[0][0].data).toMatchObject({
-      aprovacao: 'LANCADA',
-      lancadoPorId: LANCADOR_ID,
-      aprovadoPorId: null,
-      aprovadoEm: null,
-    });
+    const data = contaPagar.update.mock.calls[0][0].data;
+    expect(data).toMatchObject({ aprovacao: 'LANCADA', aprovadoPorId: null, aprovadoEm: null });
+    // Quem edita não vira o lançador: só quem criou a conta fica impedido de aprová-la.
+    expect(data).not.toHaveProperty('lancadoPorId');
   });
 
   it('update de conta aprovada que não muda o que foi aprovado mantém a aprovação', async () => {
