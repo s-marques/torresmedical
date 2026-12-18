@@ -122,8 +122,8 @@
   <figcaption>Figura 6: forma Voucher escolhida. O quadro mostra o contrato, o saldo (26 de 26) e o botão "Lançar crédito do profissional".</figcaption>
 </figure>
 <figure>
-  <img src="img/orig-07-p6.jpg" alt="Voucher lançado, atendimento pago">
-  <figcaption>Figura 7: crédito lançado. O atendimento está Pago com o voucher nº 1 (R$ 250,00).</figcaption>
+  <img src="img/novo-05-voucher-pago.jpg" alt="Voucher lançado, atendimento pago">
+  <figcaption>Figura 7: crédito lançado. Aparece o aviso "Crédito lançado: voucher nº 1" e o atendimento fica Pago com o voucher nº 1 (R$ 250,00), com o botão "Estornar voucher".</figcaption>
 </figure>
 
 <div class="caixa">
@@ -145,12 +145,12 @@
 </ol>
 <p>O mesmo estorno acontece sozinho quando o atendimento é cancelado, marcado como falta ou reagendado.</p>
 <figure>
-  <img src="img/orig-08-p7.jpg" alt="Confirmação do estorno">
+  <img src="img/novo-06-confirma-estorno.jpg" alt="Confirmação do estorno">
   <figcaption>Figura 9: confirmação do estorno.</figcaption>
 </figure>
 <figure>
-  <img src="img/orig-09-p7.jpg" alt="Voucher estornado">
-  <figcaption>Figura 10: voucher estornado, atendimento de volta a "Não Pago".</figcaption>
+  <img src="img/novo-07-estornado.jpg" alt="Voucher estornado">
+  <figcaption>Figura 10: aviso "Voucher estornado." e atendimento de volta a "Não Pago", pronto para nova baixa.</figcaption>
 </figure>
 
 <h3>4.7 Acompanhar o indicador</h3>
@@ -199,11 +199,13 @@
   <tr><td>1</td><td>Agendamento sem valor, da profissional com contrato de permuta (26 × R$ 250,00): o detalhe na Agenda mostra "26 de 26 vouchers disponíveis" e o botão "Dar baixa por voucher"</td><td class="ok">Passou</td></tr>
   <tr><td>2</td><td>O botão abre o Atendimento Médico direto na aba Pagamento, sem mensagem de erro</td><td class="ok">Passou</td></tr>
   <tr><td>3</td><td>Forma Voucher esconde o campo de valor e mostra contrato, saldo, valor do voucher e o botão "Lançar crédito do profissional"</td><td class="ok">Passou</td></tr>
-  <tr><td>4</td><td>Lançamento pela API: voucher nº 1 de R$ 250,00, atendimento Pago; estorno devolve ao saldo e o atendimento volta a Não Pago</td><td class="ok">Passou</td></tr>
+  <tr><td>4</td><td>Lançamento <strong>pela tela</strong>: "Crédito lançado: voucher nº 1", atendimento Pago, R$ 250,00, sem movimento no caixa</td><td class="ok">Passou</td></tr>
+  <tr><td>4b</td><td>Estorno <strong>pela tela</strong> (confirmação, "Voucher estornado."): o atendimento volta a Não Pago e o voucher volta ao saldo (0 vouchers ativos no banco ao final)</td><td class="ok">Passou</td></tr>
+  <tr><td>4c</td><td>Auditoria: o lançamento gravou CREATE em ContratoSalaVoucherUso e UPDATE no Agendamento; o estorno gravou UPDATE nos dois</td><td class="ok">Passou</td></tr>
   <tr><td>5</td><td>Contrato de permuta: aviso "Opcional… não interfere nos vouchers" sob a Forma Pagamento</td><td class="ok">Passou</td></tr>
   <tr><td>6</td><td>Testes automatizados do #393 (atalho com saldo, sem contrato, já pago, 403 fora do escopo, sem permissão, inglês, abertura direta da aba Pagamento, aviso no contrato)</td><td class="ok">Passou</td></tr>
 </table>
-<p>O lançamento e o estorno pela tela (itens 6 e 7 do roteiro da #388) foram verificados em 17/12/2026 e não mudaram. Nesta verificação, o lançamento foi exercitado pela API e nada foi gravado pela tela.</p>
+<p>O lançamento e o estorno também foram verificados pela tela em 17/12/2026 (#388). Nesta rodada foram repetidos com as figuras 7, 9 e 10, e o ambiente local foi devolvido ao estado inicial.</p>
 
 <h3>Observações e pontos em aberto</h3>
 <ul>
