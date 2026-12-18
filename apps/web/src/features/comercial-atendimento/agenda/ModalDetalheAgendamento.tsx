@@ -173,6 +173,12 @@ export function ModalDetalheAgendamento({
   );
 }
 
+/** Cancelado e Faltou devolvem o voucher sozinhos: não há baixa a dar (#393, #396). */
+const STATUS_SEM_ATALHO_VOUCHER: ReadonlySet<Agendamento['status']> = new Set([
+  'CANCELADO',
+  'FALTOU',
+]);
+
 /**
  * "Dar baixa por voucher" (#393): leva à aba Pagamento do Atendimento Médico, onde se lança o
  * voucher da permuta. Só aparece para quem tem a permissão daquela aba, com o atendimento ainda
@@ -183,9 +189,11 @@ function AtalhoVoucher({ agendamento: a }: Readonly<{ agendamento: Agendamento }
   const { t } = useTranslation();
   const navigate = useNavigate();
   const podeLancar = usePermissao('consultorio-assistencial.atendimento-medico.criar');
-  const { data } = usePagamento(a.id, podeLancar && a.status !== 'CANCELADO');
+  const { data } = usePagamento(a.id, podeLancar && !STATUS_SEM_ATALHO_VOUCHER.has(a.status));
   const resumo = data?.voucher.resumo;
-  if (!podeLancar || !data || data.pago || !resumo) return null;
+  if (!podeLancar || !data || data.pago || !resumo || STATUS_SEM_ATALHO_VOUCHER.has(a.status)) {
+    return null;
+  }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
       <p className="text-muted-foreground max-w-md text-sm">

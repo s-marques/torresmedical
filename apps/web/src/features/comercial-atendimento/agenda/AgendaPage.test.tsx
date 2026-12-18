@@ -1305,6 +1305,19 @@ describe('Agenda: atalho "Dar baixa por voucher" no detalhe (#393)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('agendamento Faltou, não mostra o atalho nem consulta o pagamento (#396)', async () => {
+    const faltou = { ...AGENDAMENTOS[0], status: 'FALTOU' as const };
+    const fetchMock = api({
+      rotas: { [API]: () => json({ data: [faltou] }), [ROTA_PAGAMENTO]: () => pagamento() },
+    });
+    const { modal } = await abrirDetalhe(fetchMock);
+
+    expect(
+      within(modal).queryByRole('button', { name: 'Dar baixa por voucher' }),
+    ).not.toBeInTheDocument();
+    expect(chamadasPara(fetchMock, ROTA_PAGAMENTO)).toHaveLength(0);
+  });
+
   it('fora do escopo (403), o atalho some', async () => {
     const fetchMock = api({
       rotas: {
