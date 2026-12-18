@@ -619,6 +619,7 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
       // Vouchers só valem na permuta (#388).
       vouchersMensais: input.permuta ? input.vouchersMensais : null,
       valorVoucher: input.permuta ? input.valorVoucher : null,
+      vouchersAnteriores: input.permuta ? input.vouchersAnteriores : 0,
       tipoReceita: input.tipoReceita,
       diaVencimento: input.diaVencimento,
       formaPagamentoId: input.formaPagamentoId,
@@ -726,6 +727,7 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
       permuta: contrato.permuta,
       vouchersMensais: contrato.vouchersMensais,
       valorVoucher: contrato.valorVoucher === null ? null : Number(contrato.valorVoucher),
+      vouchersAnteriores: contrato.vouchersAnteriores,
       tipoReceita: contrato.tipoReceita,
       diaVencimento: contrato.diaVencimento,
       formaPagamentoId: contrato.formaPagamentoId,

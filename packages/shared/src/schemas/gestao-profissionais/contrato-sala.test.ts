@@ -98,6 +98,7 @@ describe('contratoSalaInputSchema', () => {
       permuta: false,
       vouchersMensais: null,
       valorVoucher: null,
+      vouchersAnteriores: 0,
       tipoReceita: 'FIXO',
       diaVencimento: 10,
       formaPagamentoId: null,

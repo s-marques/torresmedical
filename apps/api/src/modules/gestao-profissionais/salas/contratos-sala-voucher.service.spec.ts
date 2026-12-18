@@ -20,6 +20,7 @@ const CONTRATO = {
   valorVoucher: 250,
   dataInicio: primeiroDiaDoMes(),
   dataFim: null as Date | null,
+  vouchersAnteriores: 0,
 };
 
 function setup(usados: number[] = [], contrato: typeof CONTRATO | null = CONTRATO) {
@@ -69,6 +70,7 @@ describe('ContratosSalaVoucherService (#388)', () => {
       valorVoucher: 250,
       total: 26,
       usados: 3,
+      anteriores: 0,
       saldo: 23,
       valorTotal: 6500,
       valorConsumido: 750,
@@ -117,6 +119,27 @@ describe('ContratosSalaVoucherService (#388)', () => {
   it('usar: 422 quando o saldo acabou', async () => {
     const todos = Array.from({ length: 26 }, (_, i) => i + 1);
     const { service, uso } = setup(todos);
+    await expect(service.usar(ID_AGENDAMENTO, ID_PROF, null)).rejects.toMatchObject({
+      status: 422,
+      code: 'VOUCHER_SEM_SALDO',
+    });
+    expect(uso.create).not.toHaveBeenCalled();
+  });
+
+  it('anteriores ao sistema abatem o saldo sem mudar o valor consumido (#398)', async () => {
+    const { service } = setup([1, 2], { ...CONTRATO, vouchersAnteriores: 20 });
+    const resumo = await service.resumoDaProfissional(ID_PROF);
+    expect(resumo).toMatchObject({
+      total: 26,
+      usados: 2,
+      anteriores: 20,
+      saldo: 4,
+      valorConsumido: 500,
+    });
+  });
+
+  it('usar: 422 quando os anteriores ao sistema já esgotaram o saldo (#398)', async () => {
+    const { service, uso } = setup([], { ...CONTRATO, vouchersAnteriores: 26 });
     await expect(service.usar(ID_AGENDAMENTO, ID_PROF, null)).rejects.toMatchObject({
       status: 422,
       code: 'VOUCHER_SEM_SALDO',

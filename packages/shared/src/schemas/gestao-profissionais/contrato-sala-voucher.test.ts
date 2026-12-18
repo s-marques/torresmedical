@@ -51,6 +51,7 @@ describe('montarResumoVouchers', () => {
       valorVoucher: 250,
       total: 208,
       usados: 8,
+      anteriores: 0,
       saldo: 200,
       valorTotal: 52000,
       valorConsumido: 2000,
@@ -65,5 +66,39 @@ describe('montarResumoVouchers', () => {
     const resumo = montarResumoVouchers({ ...base, valorVoucher: 33.33, usados: 3 });
     expect(resumo.valorConsumido).toBe(99.99);
     expect(resumo.valorTotal).toBe(6932.64);
+  });
+});
+
+describe('montarResumoVouchers: vouchers anteriores ao sistema (#398)', () => {
+  const base = {
+    contratoId: 'c1',
+    contratoNumero: 7,
+    vouchersMensais: 26,
+    valorVoucher: 250,
+    dataInicio: '2026-01-01',
+    dataFim: '2026-08-31',
+    hoje: '2026-03-10',
+  };
+
+  it('abatem o saldo, mas não entram no valor consumido', () => {
+    const resumo = montarResumoVouchers({ ...base, usados: 2, anteriores: 10 });
+    expect(resumo).toMatchObject({
+      total: 208,
+      usados: 2,
+      anteriores: 10,
+      saldo: 196,
+      valorConsumido: 500,
+    });
+  });
+
+  it('sem informar, valem 0 e o resultado não muda', () => {
+    expect(montarResumoVouchers({ ...base, usados: 2 })).toMatchObject({
+      anteriores: 0,
+      saldo: 206,
+    });
+  });
+
+  it('o saldo nunca fica negativo', () => {
+    expect(montarResumoVouchers({ ...base, usados: 5, anteriores: 500 }).saldo).toBe(0);
   });
 });

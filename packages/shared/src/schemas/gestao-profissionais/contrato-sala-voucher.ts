@@ -7,6 +7,9 @@ import { z } from 'zod';
  */
 export const VOUCHERS_MENSAIS_MAX = 999;
 
+/** Máximo de vouchers já usados antes do sistema, informados no contrato (#398). */
+export const VOUCHERS_ANTERIORES_MAX = 99_999;
+
 /** Código do 422 ao lançar voucher sem saldo. */
 export const VOUCHER_SEM_SALDO = 'VOUCHER_SEM_SALDO';
 /** Código do 422 ao lançar voucher quando a profissional não tem contrato de permuta vigente. */
@@ -66,6 +69,8 @@ export const resumoVouchersSchema = z.object({
   /** Vouchers do contrato até hoje (mensais × meses de vigência). */
   total: z.number().int(),
   usados: z.number().int(),
+  /** Usados antes do sistema (#398): abatem o saldo, mas não entram no valor consumido. */
+  anteriores: z.number().int(),
   saldo: z.number().int(),
   /** Valor equivalente: total × valor do voucher. */
   valorTotal: z.number(),
@@ -84,7 +89,10 @@ export function montarResumoVouchers(entrada: {
   dataFim: string | null;
   hoje: string;
   usados: number;
+  /** Vouchers usados antes do sistema (#398); padrão 0. */
+  anteriores?: number;
 }): ResumoVouchers {
+  const anteriores = entrada.anteriores ?? 0;
   const total = totalVouchersContrato(
     entrada.vouchersMensais,
     entrada.dataInicio,
@@ -98,7 +106,8 @@ export function montarResumoVouchers(entrada: {
     valorVoucher: entrada.valorVoucher,
     total,
     usados: entrada.usados,
-    saldo: Math.max(total - entrada.usados, 0),
+    anteriores,
+    saldo: Math.max(total - entrada.usados - anteriores, 0),
     valorTotal: arredondar(total * entrada.valorVoucher),
     valorConsumido: arredondar(entrada.usados * entrada.valorVoucher),
   };

@@ -121,6 +121,7 @@ const RESUMO_VOUCHERS = {
   saldo: 200,
   valorTotal: 52000,
   valorConsumido: 2000,
+  anteriores: 0,
 };
 const USO_VOUCHER = {
   id: '00000000-0000-4000-8000-0000000000f4',
