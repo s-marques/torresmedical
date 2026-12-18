@@ -54,6 +54,7 @@ function contrato(parcial: Partial<ContratoSala>): ContratoSala {
     permuta: false,
     vouchersMensais: null,
     valorVoucher: null,
+    vouchersAnteriores: 0,
     tipoReceita: 'FIXO',
     diaVencimento: 5,
     formaPagamentoId: null,
@@ -283,10 +284,12 @@ describe('Gestão de Salas: aba Contratos', () => {
       valorVoucher: 250,
       total: 26,
       usados: 1,
+      anteriores: 0,
       saldo: 25,
       valorTotal: 6500,
       valorConsumido: 250,
     };
+    const RESUMO_COM_ANTERIORES = { ...RESUMO, anteriores: 10, saldo: 15 };
     const EXTRATO = [
       {
         id: '00000000-0000-4000-8000-0000000000e2',
@@ -306,12 +309,12 @@ describe('Gestão de Salas: aba Contratos', () => {
       },
     ];
 
-    async function abrirDetalhes(extrato: typeof EXTRATO) {
+    async function abrirDetalhes(extrato: typeof EXTRATO, resumo: typeof RESUMO = RESUMO) {
       const fetchMock = api({
         rotas: {
           [API]: () =>
             pagina([contrato({ permuta: true, vouchersMensais: 26, valorVoucher: 250 })]),
-          [ROTA_VOUCHERS]: () => json({ resumo: RESUMO, extrato }),
+          [ROTA_VOUCHERS]: () => json({ resumo, extrato }),
         },
       });
       const { user } = await renderAba(fetchMock);
@@ -338,6 +341,11 @@ describe('Gestão de Salas: aba Contratos', () => {
       expect(ativo).toHaveTextContent('Ativo');
     });
 
+    it('mostra os usados antes do sistema só quando há (#398)', async () => {
+      const com = await abrirDetalhes(EXTRATO, RESUMO_COM_ANTERIORES);
+      expect(await within(com).findByText('Usados antes do sistema')).toBeVisible();
+    });
+
     it('sem vouchers usados, mostra o estado vazio', async () => {
       const modal = await abrirDetalhes([]);
 
@@ -355,6 +363,20 @@ describe('Gestão de Salas: aba Contratos', () => {
       expect(within(modal).getByText('Active')).toBeVisible();
       expect(within(modal).getByText(/Reversed on/)).toBeVisible();
     });
+  });
+
+  it('Novo Contrato: na permuta, informa os vouchers usados antes do sistema (#398)', async () => {
+    const { user } = await renderAba(api());
+    await screen.findByText('Dra. Ana Teste');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Contrato' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Contrato' });
+    expect(within(modal).queryByLabelText('Vouchers usados antes do sistema')).toBeNull();
+
+    await user.click(within(modal).getByLabelText(/Permuta \/ sem cobrança/));
+    const campo = await within(modal).findByLabelText('Vouchers usados antes do sistema');
+    expect(campo).toHaveValue(0);
+    expect(within(modal).getByText(/não entram no valor consumido/)).toBeVisible();
   });
 
   it('Novo Contrato: marcar permuta avisa que a Forma Pagamento é opcional e não afeta os vouchers (#393)', async () => {

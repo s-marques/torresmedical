@@ -18,6 +18,14 @@ export function SecaoVouchers({ contrato }: Readonly<{ contrato: ContratoSala }>
   const linhas = [
     { rotulo: t('voucherPermuta.resumoContrato.total'), valor: String(resumo.total) },
     { rotulo: t('voucherPermuta.resumoContrato.usados'), valor: String(resumo.usados) },
+    ...(resumo.anteriores > 0
+      ? [
+          {
+            rotulo: t('voucherPermuta.resumoContrato.anteriores'),
+            valor: String(resumo.anteriores),
+          },
+        ]
+      : []),
     { rotulo: t('voucherPermuta.resumoContrato.saldo'), valor: String(resumo.saldo) },
     {
       rotulo: t('voucherPermuta.resumoContrato.valorConsumido'),

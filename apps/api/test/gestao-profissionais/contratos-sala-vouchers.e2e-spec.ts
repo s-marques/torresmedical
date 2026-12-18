@@ -82,6 +82,60 @@ describe('Contratos de salas: vouchers da permuta (e2e, #388)', () => {
     });
   });
 
+  it('POST grava os vouchers usados antes do sistema e audita (#398)', async () => {
+    const res = await http()
+      .post(BASE)
+      .send(corpo({ vouchersAnteriores: 12 }))
+      .expect(201);
+    expect(res.body.vouchersAnteriores).toBe(12);
+    await expectAudit(prisma, {
+      action: 'CREATE',
+      entity: 'ContratoSala',
+      entityId: res.body.id,
+      before: null,
+      after: { vouchersAnteriores: 12 },
+      userId: usuario.id,
+    });
+    const semInformar = await http().post(BASE).send(corpo()).expect(201);
+    expect(semInformar.body.vouchersAnteriores).toBe(0);
+  });
+
+  it('POST 400 com vouchers anteriores negativos ou fracionados (#398)', async () => {
+    const negativo = await http()
+      .post(BASE)
+      .send(corpo({ vouchersAnteriores: -1 }))
+      .expect(400);
+    expect(negativo.body.details).toEqual([
+      expect.objectContaining({ field: 'vouchersAnteriores' }),
+    ]);
+    await http()
+      .post(BASE)
+      .send(corpo({ vouchersAnteriores: 1.5 }))
+      .expect(400);
+  });
+
+  it('PATCH altera os anteriores e a permuta desmarcada zera (#398)', async () => {
+    const criado = await http().post(BASE).send(corpo()).expect(201);
+    const alterado = await http()
+      .patch(`${BASE}/${criado.body.id}`)
+      .send(corpo({ vouchersAnteriores: 30 }))
+      .expect(200);
+    expect(alterado.body.vouchersAnteriores).toBe(30);
+    await expectAudit(prisma, {
+      action: 'UPDATE',
+      entity: 'ContratoSala',
+      entityId: criado.body.id,
+      before: { vouchersAnteriores: 0 },
+      after: { vouchersAnteriores: 30 },
+      userId: usuario.id,
+    });
+    const sem = await http()
+      .patch(`${BASE}/${criado.body.id}`)
+      .send(corpo({ permuta: false, vouchersAnteriores: 30 }))
+      .expect(200);
+    expect(sem.body.vouchersAnteriores).toBe(0);
+  });
+
   it('POST fora da permuta ignora os campos de voucher', async () => {
     const res = await http()
       .post(BASE)
@@ -208,6 +262,21 @@ describe('Contratos de salas: vouchers da permuta (e2e, #388)', () => {
         expect.objectContaining({ numero: 1, estornadoEm: null, agendamentoNumero: a1.numero }),
       ]);
       expect(JSON.stringify(res.body)).not.toContain('Paciente Fictício');
+    });
+
+    it('o saldo desconta os anteriores ao sistema, sem mudar o valor consumido (#398)', async () => {
+      const criado = await http()
+        .post(BASE)
+        .send(corpo({ vouchersAnteriores: 8 }))
+        .expect(201);
+      const res = await http().get(`${BASE}/${criado.body.id}/vouchers`).expect(200);
+      expect(resumoVouchersContratoSchema.parse(res.body).resumo).toMatchObject({
+        total: 208,
+        usados: 0,
+        anteriores: 8,
+        saldo: 200,
+        valorConsumido: 0,
+      });
     });
 
     it('200 nulo fora da permuta, 404 inexistente e 403 sem permissão', async () => {

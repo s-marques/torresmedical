@@ -5,7 +5,7 @@ import { cancelarComMotivoSchema } from '../configuracoes-gestao/cancelamento';
 import { erroObrigatorio, mensagemObrigatoria } from '../common/obrigatorio';
 import { paginatedResponseSchema } from '../common/pagination';
 import { DIAS_SEMANA } from './profissional-agenda';
-import { VOUCHERS_MENSAIS_MAX } from './contrato-sala-voucher';
+import { VOUCHERS_ANTERIORES_MAX, VOUCHERS_MENSAIS_MAX } from './contrato-sala-voucher';
 
 export const CONTRATO_ESPECIALIDADE_MAX = 200;
 export const CONTRATO_OBSERVACOES_MAX = 2000;
@@ -218,6 +218,14 @@ function montarContratoSalaSchema<S extends z.ZodType<string | null>>(skuIdSchem
         .max(CONTRATO_VALOR_MAX, { error: 'Valor inválido' })
         .nullish()
         .transform((valor) => valor ?? null),
+      /** Vouchers já usados antes do sistema (#398); reduz o saldo, sem entrar nos indicadores. */
+      vouchersAnteriores: z
+        .number({ error: 'Informe a quantidade de vouchers' })
+        .int({ error: 'Os vouchers usados antes do sistema devem ser um número inteiro' })
+        .min(0, { error: 'Os vouchers usados antes do sistema não podem ser negativos' })
+        .max(VOUCHERS_ANTERIORES_MAX, { error: 'Quantidade inválida' })
+        .nullish()
+        .transform((valor) => valor ?? 0),
       tipoReceita: contratoTipoReceitaSchema.default('FIXO'),
       diaVencimento: z
         .number({ error: 'Informe o dia de vencimento' })
@@ -432,6 +440,8 @@ export const contratoSalaSchema = z.object({
   /** Vouchers por mês e valor de cada um (permuta, issue #388); `null` fora da permuta. */
   vouchersMensais: z.number().int().nullable(),
   valorVoucher: z.number().nullable(),
+  /** Vouchers usados antes do sistema (#398); 0 fora da permuta. */
+  vouchersAnteriores: z.number().int(),
   tipoReceita: contratoTipoReceitaSchema,
   diaVencimento: z.number().int(),
   formaPagamentoId: z.uuid().nullable(),
