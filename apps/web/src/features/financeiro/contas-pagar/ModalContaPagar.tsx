@@ -7,6 +7,7 @@ import {
   type ContaPagarPossivelDuplicada,
   type CreateContaPagarInput,
 } from '@torres/shared';
+import { useTranslation } from 'react-i18next';
 import { useId, useRef, useState } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -116,6 +117,7 @@ export interface ModalContaPagarProps {
 
 /** Modal "Nova Conta a Pagar" e "Editar Conta a Pagar" (`/pagar`). */
 export function ModalContaPagar({ conta, onFechar }: Readonly<ModalContaPagarProps>) {
+  const { t } = useTranslation();
   const criar = useCriarContaPagar();
   const editar = useEditarContaPagar(conta?.id ?? '');
   const form = useFormulario(contaPagarInputSchema, { defaultValues: valoresIniciais(conta) });
@@ -204,15 +206,22 @@ export function ModalContaPagar({ conta, onFechar }: Readonly<ModalContaPagarPro
         opcoesStatus={OPCOES_STATUS}
         pessoa={<CampoBeneficiario />}
         aposStatus={
-          <CamposAjusteContaPagar
-            novos={novos}
-            onNovos={setNovos}
-            existentes={existentes}
-            onRemoverExistente={(id) =>
-              setExistentes((atuais) => atuais.filter((a) => a.id !== id))
-            }
-            avisarReenvio={conta?.aprovacao === 'APROVADA'}
-          />
+          <>
+            {conta && conta.status === 'PENDENTE' && conta.aprovacao !== 'LANCADA' && (
+              <p className="text-sm text-amber-700 sm:col-span-2">
+                {t('contasPagar.aprovacao.avisoEdicao')}
+              </p>
+            )}
+            <CamposAjusteContaPagar
+              novos={novos}
+              onNovos={setNovos}
+              existentes={existentes}
+              onRemoverExistente={(id) =>
+                setExistentes((atuais) => atuais.filter((a) => a.id !== id))
+              }
+              avisarReenvio={conta?.aprovacao === 'APROVADA'}
+            />
+          </>
         }
       />
       {alerta && (

@@ -48,6 +48,7 @@ import {
   useCancelarBaixaContaPagar,
   URL_CONTAS_PAGAR,
   useExcluirContaPagar,
+  useIdUsuarioLogado,
 } from './use-contas-pagar';
 
 const STATUS = filtroStatusContaFinanceira(CONTA_PAGAR_ROTULO_FILTRO_STATUS);
@@ -166,6 +167,7 @@ function AbaContas({ abas }: Readonly<{ abas: ReactNode }>) {
   const aprovar = useAprovarContaPagar();
   const cancelarBaixa = useCancelarBaixaContaPagar();
 
+  const meuId = useIdUsuarioLogado();
   const aguardandoAprovacao = (conta: ContaPagar) =>
     conta.status === 'PENDENTE' && conta.aprovacao === 'LANCADA';
 
@@ -186,14 +188,14 @@ function AbaContas({ abas }: Readonly<{ abas: ReactNode }>) {
           rotulo: t('contasPagar.aprovacao.aprovar'),
           icone: CheckCircle2Icon,
           permissao: 'financeiro.contas-pagar.aprovar',
-          desabilitada: !aguardandoAprovacao(conta),
+          desabilitada: !aguardandoAprovacao(conta) || conta.lancadoPorId === meuId,
           onSelect: () => setAprovando(conta),
         },
         {
           rotulo: t('contasPagar.aprovacao.recusar'),
           icone: BanIcon,
           permissao: 'financeiro.contas-pagar.aprovar',
-          desabilitada: !aguardandoAprovacao(conta),
+          desabilitada: !aguardandoAprovacao(conta) || conta.lancadoPorId === meuId,
           onSelect: () => setRecusando(conta),
         },
         {

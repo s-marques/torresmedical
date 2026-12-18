@@ -2509,7 +2509,8 @@
     },
     "baixa": {
       "justificativa": "Reason for the discrepancy",
-      "justificativaAjuda": "The amount paid differs from the bill balance ({{esperado}}). Enter the reason to record the payment."
+      "justificativaAjuda": "The amount paid differs from what is left to settle the bill ({{esperado}}), considering interest and discount. Enter the reason to record the payment.",
+      "abate": "Settles from the bill: {{valor}} (amount paid − interest + discount)"
     },
     "detalhe": {
       "competencia": "Accounting period",
@@ -2583,7 +2584,10 @@
       "motivoPlaceholder": "E.g. duplicate bill",
       "aprovadaPor": "Approved by",
       "recusadaPor": "Rejected by",
-      "porEm": "{{nome}} on {{data}}"
+      "porEm": "{{nome}} on {{data}}",
+      "lancadaPor": "Entered by",
+      "voceLancou": "You entered this payable, or edited it after approval, so you cannot approve or reject it. Ask another user with approval permission.",
+      "avisoEdicao": "Changing the amount, due date, payee, document or attachments of a payable that was already decided sends it back for approval. Whoever saves the change becomes the one who entered it and cannot approve it: another user with permission will have to approve."
     },
     "colunas": {
       "parcela": "Installment",

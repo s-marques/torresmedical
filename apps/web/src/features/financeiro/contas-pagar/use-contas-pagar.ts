@@ -4,6 +4,7 @@ import {
   contaPagarSchema,
   verificacaoDuplicidadeContaPagarSchema,
   type BaixarContaPagarInput,
+  type ContaPagar,
   type CancelarSemReagendamentoInput,
   type ContaPagarPossivelDuplicada,
   type CreateContaPagarInput,
@@ -13,10 +14,23 @@ import {
 } from '@torres/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/client';
+import { useSessao } from '@/lib/auth/use-sessao';
 import { i18next } from '@/lib/i18n';
 import { useMutationContaFinanceira } from '../contas-financeiras/use-mutation-conta';
 
 export const URL_CONTAS_PAGAR = '/api/financeiro/contas-pagar';
+
+/** Id do usuário logado; `null` sem sessão. */
+export function useIdUsuarioLogado(): string | null {
+  const sessao = useSessao();
+  return sessao.status === 'autenticado' ? sessao.usuario.id : null;
+}
+
+/** Quem lançou (ou devolveu para aprovação ao editar) a conta não pode aprová-la nem recusá-la. */
+export function useLancouAConta(conta: ContaPagar): boolean {
+  const meuId = useIdUsuarioLogado();
+  return meuId !== null && conta.lancadoPorId === meuId;
+}
 export { URL_CONTAS_BANCARIAS, useContasBancarias } from '../contas-bancarias/use-contas-bancarias';
 
 function chamar(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) {

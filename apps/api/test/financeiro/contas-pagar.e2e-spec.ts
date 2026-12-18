@@ -624,6 +624,24 @@ describe('Contas a Pagar (e2e)', () => {
       ]);
     });
 
+    it('desconto abate o título: 400 com desconto de 18,60 quita pagando 381,40', async () => {
+      const conta = await criarNoBanco('Monitoramento', { valor: '400.00' });
+      const res = await http()
+        .post(`${BASE}/${conta.id}/baixar`)
+        .send({ dataPagamento: '2026-12-17', valorPago: 381.4, desconto: 18.6 })
+        .expect(200);
+      expect(res.body).toMatchObject({ status: 'PAGO', valorPago: '381.4', saldo: '0' });
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: conta.id,
+        before: { status: 'PENDENTE' },
+        after: { status: 'PAGO' },
+        userId: usuario.id,
+      });
+      expect((await http().get(`${BASE}/divergencias`).expect(200)).body.data).toEqual([]);
+    });
+
     it('baixa sem diferença não entra no relatório; juros e desconto não geram divergência', async () => {
       const exata = await criarNoBanco('Exata', { valor: '100.00' });
       await http()
@@ -633,7 +651,7 @@ describe('Contas a Pagar (e2e)', () => {
       const comJuros = await criarNoBanco('Com juros', { valor: '100.00' });
       await http()
         .post(`${BASE}/${comJuros.id}/baixar`)
-        .send({ dataPagamento: '2026-11-04', valorPago: 100, juros: 10, desconto: 2 })
+        .send({ dataPagamento: '2026-11-04', valorPago: 108, juros: 10, desconto: 2 })
         .expect(200);
       const relatorio = await http().get(`${BASE}/divergencias`).expect(200);
       expect(relatorio.body.data).toEqual([]);

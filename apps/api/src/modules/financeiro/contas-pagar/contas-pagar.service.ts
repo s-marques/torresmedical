@@ -55,7 +55,7 @@ import {
 const INCLUDE = {
   ...INCLUDE_CONTA_FINANCEIRA,
   centroCusto: { select: { nome: true } },
-  baixas: { where: { deletedAt: null }, select: { valorPago: true } },
+  baixas: { where: { deletedAt: null }, select: { valorPago: true, juros: true, desconto: true } },
   anexos: INCLUDE_ANEXOS,
 } as const;
 
@@ -70,8 +70,19 @@ type ContaPagarBaixaComRelacoes = Prisma.ContaPagarBaixaGetPayload<{
   include: typeof INCLUDE_BAIXA;
 }>;
 
-function somaBaixas(baixas: readonly { valorPago: Prisma.Decimal }[]): Prisma.Decimal {
+type BaixaDoTitulo = { valorPago: Prisma.Decimal; juros: Prisma.Decimal; desconto: Prisma.Decimal };
+
+/** O que saiu do caixa: soma dos valores pagos. */
+function somaBaixas(baixas: readonly Pick<BaixaDoTitulo, 'valorPago'>[]): Prisma.Decimal {
   return baixas.reduce((total, b) => total.add(b.valorPago), new Prisma.Decimal(0));
+}
+
+/** Quanto as baixas abatem do título: pago sem os juros, mais o desconto (base do saldo e do status). */
+function abatimentoBaixas(baixas: readonly BaixaDoTitulo[]): Prisma.Decimal {
+  return baixas.reduce(
+    (total, b) => total.add(b.valorPago).sub(b.juros).add(b.desconto),
+    new Prisma.Decimal(0),
+  );
 }
 
 export function toContaPagarBaixa(baixa: ContaPagarBaixaComRelacoes): ContaPagarBaixa {
@@ -456,9 +467,15 @@ export class ContasPagarService {
 
   /** `id → nome` de quem aprovou ou recusou as contas, numa consulta só. */
   private nomesDecisores(
-    contas: readonly { aprovadoPorId?: string | null; recusadoPorId?: string | null }[],
+    contas: readonly {
+      lancadoPorId?: string | null;
+      aprovadoPorId?: string | null;
+      recusadoPorId?: string | null;
+    }[],
   ): Promise<ReadonlyMap<string, string>> {
-    const ids = contas.flatMap((c) => [c.aprovadoPorId, c.recusadoPorId]).filter((id) => !!id);
+    const ids = contas
+      .flatMap((c) => [c.lancadoPorId, c.aprovadoPorId, c.recusadoPorId])
+      .filter((id) => !!id);
     return this.usuarios.nomesPorIds(ids as string[]);
   }
 
@@ -467,10 +484,10 @@ export class ContasPagarService {
     const conta = await this.buscarAtiva(id);
     const baixas = await this.txHost.tx.contaPagarBaixa.findMany({
       where: { contaPagarId: id, deletedAt: null },
-      select: { valorPago: true },
+      select: { valorPago: true, juros: true, desconto: true },
     });
-    const totalPago = somaBaixas(baixas);
-    const status = totalPago.greaterThanOrEqualTo(conta.valor) ? 'PAGO' : 'PENDENTE';
+    const totalAbatido = abatimentoBaixas(baixas);
+    const status = totalAbatido.greaterThanOrEqualTo(conta.valor) ? 'PAGO' : 'PENDENTE';
     const atualizada = await this.txHost.tx.contaPagar.update({
       where: { id },
       data: { status },
@@ -554,8 +571,8 @@ export class ContasPagarService {
   }
 
   /**
-   * Divergência da baixa: valor pago menos o saldo do título (juros e desconto são campos à
-   * parte e não entram na conta). Qualquer diferença exige justificativa e entra no relatório.
+   * Divergência da baixa: o que ela abate (pago − juros + desconto) menos o saldo do título.
+   * Qualquer diferença exige justificativa e entra no relatório.
    */
   private async divergenciaDaBaixa(
     conta: ContaPagarComRelacoes,
@@ -563,10 +580,11 @@ export class ContasPagarService {
   ): Promise<{ divergencia: Prisma.Decimal | null; justificativaDivergencia: string | null }> {
     const anteriores = await this.txHost.tx.contaPagarBaixa.findMany({
       where: { contaPagarId: conta.id, deletedAt: null },
-      select: { valorPago: true },
+      select: { valorPago: true, juros: true, desconto: true },
     });
-    const saldo = conta.valor.sub(somaBaixas(anteriores));
-    const diferenca = new Prisma.Decimal(input.valorPago).sub(saldo);
+    const saldo = conta.valor.sub(abatimentoBaixas(anteriores));
+    const abate = new Prisma.Decimal(input.valorPago).sub(input.juros).add(input.desconto);
+    const diferenca = abate.sub(saldo);
     // Pagar menos de propósito (checkbox "Pagamento parcial") não é divergência.
     const parcialIntencional = input.pagamentoParcial && diferenca.isNegative();
     if (diferenca.isZero() || parcialIntencional)
@@ -604,12 +622,15 @@ export class ContasPagarService {
       beneficiarioNome: await this.nomeBeneficiario(conta.beneficiarioTipo, beneficiarioId),
       status: conta.status,
       aprovacao: conta.aprovacao,
+      lancadoPorId: conta.lancadoPorId,
+      lancadoPorNome: (conta.lancadoPorId && nomes.get(conta.lancadoPorId)) || null,
       aprovadoPorNome: (conta.aprovadoPorId && nomes.get(conta.aprovadoPorId)) || null,
       aprovadoEm: conta.aprovadoEm?.toISOString() ?? null,
       recusadoPorNome: (conta.recusadoPorId && nomes.get(conta.recusadoPorId)) || null,
       recusadoEm: conta.recusadoEm?.toISOString() ?? null,
       motivoRecusa: conta.motivoRecusa,
       valorPago: somaBaixas(conta.baixas).toString(),
+      saldo: Prisma.Decimal.max(conta.valor.sub(abatimentoBaixas(conta.baixas)), 0).toString(),
       competencia: conta.competencia,
       numeroParcela: conta.numeroParcela,
       grupoParcelaId: conta.grupoParcelaId,

@@ -30,6 +30,8 @@ function conta(parcial: Partial<ContaPagar>): ContaPagar {
     totalParcelas: 1,
     status: 'PENDENTE',
     aprovacao: 'LANCADA',
+    lancadoPorId: null,
+    lancadoPorNome: null,
     aprovadoPorNome: null,
     aprovadoEm: null,
     recusadoPorNome: null,
@@ -37,6 +39,7 @@ function conta(parcial: Partial<ContaPagar>): ContaPagar {
     motivoRecusa: null,
     observacoes: null,
     valorPago: '0',
+    saldo: '150.50',
     competencia: null,
     numeroParcela: null,
     grupoParcelaId: null,
@@ -114,6 +117,36 @@ describe('Contas a Pagar: aprovação antes da baixa (#164)', () => {
     expect(within(aprovada).getByText('Aprovada')).toBeVisible();
     const recusada = screen.getByText('Internet').closest('tr') as HTMLElement;
     expect(within(recusada).getByText('Recusada')).toBeVisible();
+  });
+
+  it('quem lançou a conta não consegue aprovar nem recusar: itens desabilitados e aviso no detalhe', async () => {
+    const minha = conta({
+      lancadoPorId: USUARIO_TESTE.id,
+      lancadoPorNome: USUARIO_TESTE.nome,
+    });
+    const { user } = renderTela(
+      api({
+        rotas: {
+          [API]: () =>
+            json({ data: [minha], meta: { page: 1, pageSize: 10, total: 1, totalPages: 1 } }),
+        },
+      }),
+    );
+
+    await abrirMenu(user, 'Água Cuiaba');
+    for (const nome of ['Aprovar', 'Recusar']) {
+      expect(await screen.findByRole('menuitem', { name: nome })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    }
+    await user.keyboard('{Escape}');
+
+    await abrirMenu(user, 'Água Cuiaba', 'Ações');
+    await user.click(await screen.findByRole('menuitem', { name: 'Detalhar' }));
+    const detalhe = await screen.findByRole('dialog', { name: 'Água Cuiaba' });
+    expect(within(detalhe).getByText(/Você lançou esta conta/)).toBeVisible();
+    expect(within(detalhe).getByRole('button', { name: 'Aprovar' })).toBeDisabled();
   });
 
   it('Editar Baixa só vale para conta aprovada', async () => {

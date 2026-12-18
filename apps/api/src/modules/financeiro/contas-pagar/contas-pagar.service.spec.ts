@@ -229,9 +229,13 @@ describe('ContasPagarService', () => {
 
   it('baixar cria a baixa e quita a conta quando a soma atinge o valor', async () => {
     const { service, contaPagarBaixa, contaPagar } = setup();
-    contaPagarBaixa.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ valorPago: new Prisma.Decimal('300.00') }]);
+    contaPagarBaixa.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      {
+        valorPago: new Prisma.Decimal('300.00'),
+        juros: new Prisma.Decimal(0),
+        desconto: new Prisma.Decimal(0),
+      },
+    ]);
     await service.baixar(ID, {
       dataPagamento: '2026-11-04',
       valorPago: 300,
@@ -273,9 +277,13 @@ describe('ContasPagarService', () => {
 
   it('baixar com saldo parcial mantém a conta Pendente', async () => {
     const { service, contaPagarBaixa, contaPagar } = setup();
-    contaPagarBaixa.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ valorPago: new Prisma.Decimal('100.00') }]);
+    contaPagarBaixa.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      {
+        valorPago: new Prisma.Decimal('100.00'),
+        juros: new Prisma.Decimal(0),
+        desconto: new Prisma.Decimal(0),
+      },
+    ]);
     await service.baixar(ID, {
       dataPagamento: '2026-11-04',
       valorPago: 100,
@@ -420,17 +428,53 @@ describe('ContasPagarService: divergência na baixa (#163)', () => {
     expect(data).not.toHaveProperty('pagamentoParcial');
   });
 
-  it('juros e desconto são campos à parte: não geram divergência', async () => {
+  it('o desconto abate o título: pagar o valor menos o desconto não gera divergência', async () => {
     const { service, contaPagarBaixa } = setup();
-    await service.baixar(ID, { ...BAIXA, valorPago: 300, juros: 15, desconto: 5 });
+    // 300 − 18,60 de desconto = 281,40 pago quita o título.
+    await service.baixar(ID, { ...BAIXA, valorPago: 281.4, desconto: 18.6 });
     const data = contaPagarBaixa.create.mock.calls[0][0].data;
     expect(data.divergencia).toBeNull();
     expect(data.justificativaDivergencia).toBeNull();
   });
 
+  it('pagar o valor cheio com desconto informado é divergência (passa do que o título pede)', async () => {
+    const { service, contaPagarBaixa } = setup();
+    await expect(
+      service.baixar(ID, { ...BAIXA, valorPago: 300, desconto: 18.6 }),
+    ).rejects.toMatchObject({ code: 'CONTA_PAGAR_BAIXA_DIVERGENTE' });
+    expect(contaPagarBaixa.create).not.toHaveBeenCalled();
+  });
+
+  it('os juros não abatem o título: pago com juros fecha o saldo', async () => {
+    const { service, contaPagarBaixa } = setup();
+    await service.baixar(ID, { ...BAIXA, valorPago: 315, juros: 15 });
+    expect(contaPagarBaixa.create.mock.calls[0][0].data.divergencia).toBeNull();
+  });
+
+  it('baixa com desconto quita a conta (status Pago)', async () => {
+    const { service, contaPagarBaixa, contaPagar } = setup();
+    contaPagarBaixa.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      {
+        valorPago: new Prisma.Decimal('281.40'),
+        juros: new Prisma.Decimal(0),
+        desconto: new Prisma.Decimal('18.60'),
+      },
+    ]);
+    await service.baixar(ID, { ...BAIXA, valorPago: 281.4, desconto: 18.6 });
+    expect(contaPagar.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'PAGO' } }),
+    );
+  });
+
   it('o saldo desconta as baixas anteriores', async () => {
     const { service, contaPagarBaixa } = setup();
-    contaPagarBaixa.findMany.mockResolvedValue([{ valorPago: new Prisma.Decimal('100.00') }]);
+    contaPagarBaixa.findMany.mockResolvedValue([
+      {
+        valorPago: new Prisma.Decimal('100.00'),
+        juros: new Prisma.Decimal(0),
+        desconto: new Prisma.Decimal(0),
+      },
+    ]);
     await service.baixar(ID, { ...BAIXA, valorPago: 200 });
     expect(contaPagarBaixa.create.mock.calls[0][0].data.divergencia).toBeNull();
   });
