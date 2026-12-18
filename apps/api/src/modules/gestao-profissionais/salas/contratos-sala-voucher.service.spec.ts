@@ -138,6 +138,16 @@ describe('ContratosSalaVoucherService (#388)', () => {
     });
   });
 
+  it('usar: a numeração continua depois dos vouchers anteriores ao sistema (#398)', async () => {
+    const { service, uso } = setup([21], { ...CONTRATO, vouchersAnteriores: 20 });
+    const { uso: criado } = await service.usar(ID_AGENDAMENTO, ID_PROF, ID_USUARIO);
+
+    expect(criado.numero).toBe(22);
+    expect(uso.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ numero: 22 }),
+    });
+  });
+
   it('usar: 422 quando os anteriores ao sistema já esgotaram o saldo (#398)', async () => {
     const { service, uso } = setup([], { ...CONTRATO, vouchersAnteriores: 26 });
     await expect(service.usar(ID_AGENDAMENTO, ID_PROF, null)).rejects.toMatchObject({
