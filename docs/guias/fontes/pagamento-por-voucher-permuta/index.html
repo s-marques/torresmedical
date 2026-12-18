@@ -54,6 +54,7 @@
   <tr><td>17/12/2026</td><td><strong>Pedido da clínica</strong> (vídeo e áudio): a recepção não sabia dar baixa em paciente de voucher. Na aba Pagamento tudo aparecia em R$ 0,00 e o sistema respondia "O valor a receber deve ser maior que zero". A clínica explicou que o voucher não pode ser caixa: é um crédito para a profissional, por causa da permuta do aluguel.</td></tr>
   <tr><td>17/12/2026</td><td><strong>Entrega #388</strong>: forma Voucher como forma de sistema; contrato de permuta com vouchers por mês e valor do voucher; botão "Lançar crédito do profissional"; estorno; indicadores no contrato, em Indicadores e no Painel. A aba Pagamento deixou de abrir com erro quando a consulta não tem valor. Correção complementar no Painel (card duplicado de Valor de Permutas).</td></tr>
   <tr><td>18/12/2026</td><td><strong>Novos vídeos da clínica</strong>: dúvida sobre qual das duas "permutas" usar no contrato da profissional e sobre <em>onde</em> dar a baixa de um atendimento já atendido, pois o botão Editar da Agenda não oferece essa opção. A tela que a recepção viu ainda era a anterior à #388 (versão antiga carregada no navegador).</td></tr>
+  <tr><td>18/12/2026</td><td><strong>Decisões da clínica</strong>: ao fim do contrato, faz-se um novo contrato ou renova-se o atual; a permuta a usar é a "PERMUTA" normal; estoque de vouchers e vouchers anteriores à #388 em avaliação (seção 9).</td></tr>
   <tr><td>18/12/2026</td><td><strong>Ajuste #393</strong>: a Agenda ganhou o atalho <strong>"Dar baixa por voucher"</strong> e o contrato ganhou um aviso sobre a Forma Pagamento. Este manual foi atualizado.</td></tr>
 </table>
 
@@ -83,7 +84,7 @@
   <figcaption>Figura 1: contrato com Permuta marcada, os campos de voucher e o aviso sobre a Forma Pagamento.</figcaption>
 </figure>
 <div class="caixa">
-  <strong>Qual "Forma Pagamento" escolher? Nenhuma delas é necessária.</strong> Em um contrato de permuta, a Forma Pagamento é <strong>opcional</strong> e <strong>não interfere nos vouchers</strong>: quem habilita o voucher é a caixa <em>Permuta / sem cobrança</em> com os dois campos preenchidos. A tela mostra esse aviso logo abaixo do campo. As formas parecidas da lista têm usos diferentes: <strong>PERMUTA</strong> é a forma de sistema para recebimento por permuta, e <strong>Permuta (agenda)</strong> veio do legado como convênio do agendamento.
+  <strong>Qual "Forma Pagamento" escolher? Nenhuma delas é necessária.</strong> Em um contrato de permuta, a Forma Pagamento é <strong>opcional</strong> e <strong>não interfere nos vouchers</strong>: quem habilita o voucher é a caixa <em>Permuta / sem cobrança</em> com os dois campos preenchidos. A tela mostra esse aviso logo abaixo do campo. As formas parecidas da lista têm usos diferentes: <strong>PERMUTA</strong> é a forma de sistema para recebimento por permuta, e <strong>Permuta (agenda)</strong> veio do legado como convênio do agendamento. <strong>Se for preencher, use a PERMUTA</strong> (decisão da equipe, 18/12/2026, a confirmar com o cliente).
 </div>
 
 <h3>4.2 Conferir o saldo no contrato</h3>
@@ -96,6 +97,16 @@
   <img src="img/orig-03-p4.jpg" alt="Detalhe do contrato com os vouchers">
   <figcaption>Figura 3: contrato novo, com 26 vouchers disponíveis (R$ 250,00 × 26 = R$ 6.500,00).</figcaption>
 </figure>
+<p>A cada baixa o saldo diminui e o valor consumido aumenta. No estorno, tudo volta ao que era:</p>
+<figure>
+  <img src="img/novo-08-contrato-saldo25.jpg" alt="Contrato com 1 voucher usado e saldo 25">
+  <figcaption>Figura 3a: depois de uma baixa. Total 26, Usados 1, Saldo 25, Valor consumido R$ 250,00.</figcaption>
+</figure>
+<figure>
+  <img src="img/novo-12-contrato-saldo26.jpg" alt="Contrato com saldo 26 depois do estorno">
+  <figcaption>Figura 3b: depois do estorno. Usados 0, Saldo 26, Valor consumido R$ 0,00.</figcaption>
+</figure>
+<div class="caixa"><strong>Como o total é calculado.</strong> Total = vouchers por mês × meses de vigência até hoje. Por isso o saldo <em>acumula</em> mês a mês (no primeiro mês, 26; no segundo, 52 menos os usados) e para de crescer na data de fim do contrato.</div>
 
 <h3>4.3 Agendar o atendimento</h3>
 <p>Agende em <strong>Comercial / Atendimento → Agenda</strong> como qualquer outro atendimento, escolhendo a profissional que tem o contrato de permuta. O valor da consulta pode ficar vazio ou em 0,00. A baixa do voucher pode ser feita antes ou depois de o paciente ser atendido: o status do agendamento (Agendado, Atendido…) não impede.</p>
@@ -156,9 +167,51 @@
 <h3>4.7 Acompanhar o indicador</h3>
 <p>O valor dos vouchers usados no mês (sem os estornados) aparece em <strong>Financeiro → Indicadores</strong>, no card <strong>Permutas</strong>, e no <strong>Painel</strong> (aba Financeiro, card <em>Valor de Permutas</em>; aba Executivo, <em>Valor de Permutas Geradas</em>). Faturamento e receita não mudam, porque é um indicador gerencial.</p>
 <figure>
-  <img src="img/orig-10-p8.jpg" alt="Card Permutas em Indicadores">
-  <figcaption>Figura 11: card Permutas com R$ 250,00, enquanto Faturamento e Receita seguem em R$ 0,00.</figcaption>
+  <img src="img/novo-09-indicadores-permutas.jpg" alt="Card Permutas em Indicadores">
+  <figcaption>Figura 11: Financeiro → Indicadores, card Permutas com R$ 250,00 (um voucher usado no mês). Faturamento e Receita seguem em R$ 0,00.</figcaption>
 </figure>
+<figure>
+  <img src="img/novo-10-painel-executivo.jpg" alt="Painel, aba Executivo">
+  <figcaption>Figura 12: Painel, aba Executivo, linha "Valor de Permutas Geradas" com R$ 250,00.</figcaption>
+</figure>
+<figure>
+  <img src="img/novo-11-painel-financeiro.jpg" alt="Painel, bloco Financeiro">
+  <figcaption>Figura 13: Painel, visão Financeiro, card "Valor de Permutas" (vouchers usados no período).</figcaption>
+</figure>
+<p>Depois de um estorno, o valor sai dos três indicadores. Eles contam só os vouchers não estornados do período escolhido.</p>
+
+<h3>4.8 Cancelamento, falta e reagendamento (estorno automático)</h3>
+<p>Quando o atendimento que usou voucher é <strong>cancelado</strong>, marcado como <strong>Faltou</strong> ou colocado em <strong>Reagendar</strong>, o sistema devolve o voucher ao saldo sozinho, sem ninguém clicar em estornar. O voucher volta com o mesmo número e o atendimento deixa de constar como pago.</p>
+<ol>
+  <li>Na <strong>Agenda</strong>, abra o agendamento e troque o <strong>Status</strong> (por exemplo, para Faltou), ou use o cancelamento.</li>
+  <li>Confira em <strong>Salas → Contratos → Detalhes</strong>: o saldo volta a subir.</li>
+</ol>
+<figure>
+  <img src="img/novo-13-faltou-estorno-automatico.jpg" alt="Agendamento com status Faltou e saldo 26 de 26">
+  <figcaption>Figura 14: agendamento marcado como Faltou, depois de ter usado um voucher. O quadro mostra "26 de 26 vouchers disponíveis": o voucher voltou sozinho.</figcaption>
+</figure>
+<p>Se o paciente comparecer depois e o atendimento voltar a Agendado, a baixa é feita de novo normalmente (item 4.4).</p>
+
+<h3>4.9 Quando o saldo acaba</h3>
+<p>Com todos os vouchers usados, a aba Pagamento mostra a mensagem <strong>"O contrato de permuta não tem mais vouchers disponíveis."</strong> e o botão <strong>Lançar crédito do profissional</strong> fica desabilitado. O mesmo vale para o botão da Agenda. Opções:</p>
+<ul>
+  <li>aguardar o próximo mês, quando o saldo acumulado aumenta;</li>
+  <li>estornar um voucher lançado por engano;</li>
+  <li>combinar com a gestão a renovação ou um novo contrato (item 4.10).</li>
+</ul>
+<figure>
+  <img src="img/novo-14-saldo-esgotado.jpg" alt="Botão desabilitado e mensagem de saldo esgotado">
+  <figcaption>Figura 15: contrato sem saldo. Mensagem de aviso e botão desabilitado. O atendimento pode ser pago por outra forma de pagamento.</figcaption>
+</figure>
+
+<h3>4.10 Fim do contrato: renovar ou fazer um novo</h3>
+<p>Decisão da clínica: quando o contrato de permuta termina, <strong>faz-se um novo contrato ou renova-se o atual</strong>. O sistema trata cada caso assim:</p>
+<table>
+  <tr><th style="width:38mm">Caminho</th><th>Como fazer</th><th>Efeito nos vouchers</th></tr>
+  <tr><td><strong>Renovar</strong> o mesmo contrato</td><td>Em Salas → Contratos, editar o contrato e ampliar a <em>data de fim</em> (ou deixá-la em branco, indeterminado).</td><td>O contrato continua o mesmo, com a mesma numeração. O total passa a contar os meses novos e o saldo que sobrou continua disponível.</td></tr>
+  <tr><td><strong>Novo contrato</strong></td><td>Criar um contrato novo para a profissional, com a marca Permuta, os vouchers por mês e o valor do voucher.</td><td>Começa com saldo e numeração próprios (voucher nº 1 de novo). O contrato vigente mais recente é o que recebe as baixas.</td></tr>
+</table>
+<div class="alerta"><strong>Atenção.</strong> O saldo que sobrou de um contrato encerrado <strong>não passa sozinho</strong> para o contrato novo, e um contrato fora da vigência não recebe mais baixas. Se a clínica quiser aproveitar o saldo antigo, prefira <strong>renovar</strong> o contrato em vez de criar outro.</div>
 
 <h2>5. Não aparece o botão? Confira nesta ordem</h2>
 <table>
@@ -189,7 +242,9 @@
 <p><strong>O saldo zera todo mês?</strong> Não. O saldo acumula até o fim do contrato (total = vouchers por mês × meses de vigência).</p>
 <p><strong>Posso editar o valor do voucher de um contrato em uso?</strong> Sim, mas o novo valor vale só para os próximos usos; os já lançados guardam o valor da época.</p>
 <p><strong>E os vouchers que foram dados antes da #388?</strong> Ficam apenas em Receita Profissionais. O controle novo começou do zero.</p>
-<p><strong>Preciso escolher PERMUTA ou "Permuta (agenda)" no contrato?</strong> Não. A Forma Pagamento do contrato de permuta é opcional e não afeta os vouchers (veja o quadro da seção 4.1).</p>
+<p><strong>Preciso escolher PERMUTA ou "Permuta (agenda)" no contrato?</strong> Não é obrigatório: a Forma Pagamento do contrato de permuta é opcional e não afeta os vouchers. Se quiser preencher, use a <strong>PERMUTA</strong> (quadro da seção 4.1).</p>
+<p><strong>O contrato acabou. O que faço?</strong> Renove o contrato atual (ampliando a data de fim) ou crie um novo. O saldo antigo não passa sozinho para o novo (item 4.10).</p>
+<p><strong>E se o paciente faltar ou cancelar?</strong> O voucher volta ao saldo sozinho (item 4.8).</p>
 <p><strong>Posso dar baixa depois de o paciente ser atendido?</strong> Sim. O status do agendamento não impede o lançamento do voucher.</p>
 
 <h2>8. Registro de verificação</h2>
@@ -202,17 +257,28 @@
   <tr><td>4</td><td>Lançamento <strong>pela tela</strong>: "Crédito lançado: voucher nº 1", atendimento Pago, R$ 250,00, sem movimento no caixa</td><td class="ok">Passou</td></tr>
   <tr><td>4b</td><td>Estorno <strong>pela tela</strong> (confirmação, "Voucher estornado."): o atendimento volta a Não Pago e o voucher volta ao saldo (0 vouchers ativos no banco ao final)</td><td class="ok">Passou</td></tr>
   <tr><td>4c</td><td>Auditoria: o lançamento gravou CREATE em ContratoSalaVoucherUso e UPDATE no Agendamento; o estorno gravou UPDATE nos dois</td><td class="ok">Passou</td></tr>
+  <tr><td>4d</td><td>Contrato depois de uma baixa: Usados 1, Saldo 25, Valor consumido R$ 250,00; depois do estorno: Usados 0, Saldo 26</td><td class="ok">Passou</td></tr>
+  <tr><td>4e</td><td>Indicadores (card Permutas), Painel Executivo (Valor de Permutas Geradas) e Painel Financeiro (Valor de Permutas) mostram R$ 250,00 com um voucher ativo</td><td class="ok">Passou</td></tr>
+  <tr><td>4f</td><td>Status Faltou num atendimento com voucher: o voucher volta sozinho (0 ativos no banco; Agenda mostra 26 de 26)</td><td class="ok">Passou</td></tr>
+  <tr><td>4g</td><td>Saldo esgotado (contrato temporário de 1 voucher): mensagem "não tem mais vouchers disponíveis", botão desabilitado e a API recusa com 422 VOUCHER_SEM_SALDO</td><td class="ok">Passou</td></tr>
   <tr><td>5</td><td>Contrato de permuta: aviso "Opcional… não interfere nos vouchers" sob a Forma Pagamento</td><td class="ok">Passou</td></tr>
   <tr><td>6</td><td>Testes automatizados do #393 (atalho com saldo, sem contrato, já pago, 403 fora do escopo, sem permissão, inglês, abertura direta da aba Pagamento, aviso no contrato)</td><td class="ok">Passou</td></tr>
 </table>
-<p>O lançamento e o estorno também foram verificados pela tela em 17/12/2026 (#388). Nesta rodada foram repetidos com as figuras 7, 9 e 10, e o ambiente local foi devolvido ao estado inicial.</p>
+<p>O lançamento e o estorno também foram verificados pela tela em 17/12/2026 (#388). Nesta rodada foram repetidos com as figuras 7, 9 e 10, e o ambiente local foi devolvido ao estado inicial. Os itens 4d a 4g montaram o cenário pela API local (lançar, estornar, trocar status) e conferiram o resultado nas telas. Para simular o saldo esgotado, o contrato local foi ajustado para 1 voucher por mês e depois restaurado para 26.</p>
 
-<h3>Observações e pontos em aberto</h3>
+<h3>Observações</h3>
 <ul>
   <li><strong>Versão antiga no navegador.</strong> Os vídeos de 18/12 mostravam a tela anterior à #388, mesmo com a versão nova já publicada. Se acontecer de novo, o primeiro passo é Ctrl + F5 (seção 5).</li>
-  <li><strong>Formas "PERMUTA" e "Permuta (agenda)".</strong> Não foi possível confirmar no banco do legado qual delas o contrato da profissional deveria usar (o servidor não respondeu). Pelo mapeamento do backup de 30/11/2026, a primeira é de recebimento por permuta e a segunda é convênio de agendamento. Como a Forma Pagamento não afeta os vouchers, isso não impede o uso.</li>
-  <li><strong>Estoque físico de vouchers.</strong> Hoje o saldo é calculado como total do contrato menos os usados. Se a clínica quiser um controle de estoque além disso (por exemplo, vouchers físicos numerados entregues à profissional), é preciso detalhar a regra antes de evoluir.</li>
+  <li><strong>Atalho e status Faltou.</strong> O botão "Dar baixa por voucher" também aparece em atendimento marcado como Faltou (só some em cancelado e pago). Isso permite a baixa depois que o paciente comparece, mas pode ser revisto se a clínica preferir esconder.</li>
+  <li><strong>Aba Financeiro do Painel.</strong> Nesta instalação os botões de aba mostram Hoje, Executivo, Comercial e Ocupação; a visão Financeiro abre pelo endereço (<code>?aba=financeiro</code>). O valor de permutas está nas duas visões.</li>
+  <li><strong>Banco do legado.</strong> Não foi possível consultar (servidor fora do ar). A escolha da PERMUTA se apoia no mapeamento do backup de 30/11/2026: PERMUTA é a forma de recebimento por permuta, e "Permuta (agenda)" é convênio de agendamento (5 agendamentos).</li>
 </ul>
 
+<h2>9. Pontos em avaliação com o cliente</h2>
+<table>
+  <tr><th style="width:42mm">Assunto</th><th>Situação e recomendação</th></tr>
+  <tr><td>Estoque de vouchers</td><td>Hoje o saldo é calculado (total do contrato menos os usados) e os números são automáticos. A clínica pediu para a equipe escolher a melhor forma. Recomendação: manter o saldo calculado, sem estoque físico à parte, e acrescentar no detalhe do contrato um <strong>extrato</strong> dos vouchers (número, data, valor, situação), para conferir com qualquer controle em papel.</td></tr>
+  <tr><td>Vouchers anteriores à #388</td><td>Ficam só em Receita Profissionais e não abatem o saldo. A clínica pediu para a equipe escolher a melhor forma. Recomendação: campo opcional no contrato, <strong>"vouchers já usados antes do sistema"</strong>, que reduz o saldo sem entrar no valor consumido dos indicadores do mês. Evita criar registros históricos sem conferência, já que o legado não pôde ser consultado.</td></tr>
+</table>
 </body>
 </html>
