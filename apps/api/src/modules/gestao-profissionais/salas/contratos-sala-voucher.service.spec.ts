@@ -137,6 +137,53 @@ describe('ContratosSalaVoucherService (#388)', () => {
     });
   });
 
+  it('extratoDoContrato lista ativos e estornados, do mais recente ao mais antigo (#397)', async () => {
+    const { service, uso } = setup();
+    uso.findMany.mockResolvedValue([
+      {
+        id: 'uso-2',
+        numero: 2,
+        valor: 250,
+        usadoEm: new Date('2026-12-03T12:00:00.000Z'),
+        estornadoEm: new Date('2026-12-04T12:00:00.000Z'),
+        agendamento: { numero: 1225 },
+      },
+      {
+        id: 'uso-1',
+        numero: 1,
+        valor: 250,
+        usadoEm: new Date('2026-12-02T12:00:00.000Z'),
+        estornadoEm: null,
+        agendamento: { numero: 1224 },
+      },
+    ]);
+
+    expect(await service.extratoDoContrato(ID_CONTRATO)).toEqual([
+      {
+        id: 'uso-2',
+        numero: 2,
+        valor: 250,
+        usadoEm: '2026-12-03T12:00:00.000Z',
+        estornadoEm: '2026-12-04T12:00:00.000Z',
+        agendamentoNumero: 1225,
+      },
+      {
+        id: 'uso-1',
+        numero: 1,
+        valor: 250,
+        usadoEm: '2026-12-02T12:00:00.000Z',
+        estornadoEm: null,
+        agendamentoNumero: 1224,
+      },
+    ]);
+    expect(uso.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { contratoSalaId: ID_CONTRATO },
+        orderBy: [{ usadoEm: 'desc' }, { numero: 'desc' }],
+      }),
+    );
+  });
+
   it('usoDoAgendamento só considera o voucher não estornado', async () => {
     const { service, uso, criarUso } = setup();
     uso.findFirst.mockResolvedValue(criarUso(2));

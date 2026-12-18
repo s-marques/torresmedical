@@ -3411,6 +3411,17 @@
     "estornarTitulo": "Reverse voucher no. {{numero}}?",
     "estornarDescricao": "The voucher returns to the contract balance and the appointment is no longer marked as paid.",
     "estornado": "Voucher reversed.",
+    "extrato": {
+      "titulo": "Voucher statement",
+      "vazio": "No vouchers used on this contract.",
+      "numero": "Voucher",
+      "data": "Used on",
+      "valor": "Value",
+      "atendimento": "Appointment",
+      "situacao": "Status",
+      "ativo": "Active",
+      "estornado": "Reversed on {{data}}"
+    },
     "resumoContrato": {
       "titulo": "Barter vouchers",
       "total": "Total",

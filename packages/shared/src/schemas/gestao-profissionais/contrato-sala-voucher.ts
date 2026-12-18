@@ -129,6 +129,23 @@ export const pagamentoVoucherSchema = z.object({
 });
 export type PagamentoVoucher = z.infer<typeof pagamentoVoucherSchema>;
 
-/** `GET /api/gestao-profissionais/contratos-sala/:id/vouchers`. */
-export const resumoVouchersContratoSchema = z.object({ resumo: resumoVouchersSchema.nullable() });
+/** Linha do extrato de vouchers do contrato (#397): ativo ou estornado, sem dados do paciente. */
+export const extratoVoucherSchema = z.object({
+  id: z.uuid(),
+  numero: z.number().int().positive(),
+  valor: z.number(),
+  usadoEm: z.iso.datetime(),
+  /** Preenchido quando o voucher foi estornado e voltou ao saldo. */
+  estornadoEm: z.iso.datetime().nullable(),
+  /** Número do agendamento ("Agendamento #1224") que usou o voucher. */
+  agendamentoNumero: z.number().int(),
+});
+export type ExtratoVoucher = z.infer<typeof extratoVoucherSchema>;
+
+/** `GET /api/gestao-profissionais/contratos-sala/:id/vouchers`: resumo e extrato do contrato. */
+export const resumoVouchersContratoSchema = z.object({
+  resumo: resumoVouchersSchema.nullable(),
+  /** Do mais recente ao mais antigo; vazio fora da permuta. */
+  extrato: z.array(extratoVoucherSchema),
+});
 export type ResumoVouchersContrato = z.infer<typeof resumoVouchersContratoSchema>;
