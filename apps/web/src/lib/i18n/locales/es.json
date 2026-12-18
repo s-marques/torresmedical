@@ -3426,6 +3426,7 @@
       "titulo": "Vouchers de la permuta",
       "total": "Total",
       "usados": "Usados",
+      "anteriores": "Usados antes del sistema",
       "saldo": "Saldo",
       "valorConsumido": "Valor consumido",
       "valorTotal": "Valor equivalente"
@@ -3434,6 +3435,8 @@
       "vouchersMensais": "Vouchers por mes",
       "valorVoucher": "Valor del voucher (R$)",
       "ajuda": "El saldo se acumula hasta el final del contrato.",
+      "vouchersAnteriores": "Vouchers usados antes del sistema",
+      "vouchersAnterioresAjuda": "Opcional. Informe los vouchers ya usados antes del sistema; reducen el saldo, pero no entran en el valor consumido de los indicadores.",
       "porMes": "mes",
       "formaOpcional": "Opcional. En el contrato de permuta la forma no genera cuota ni interfiere en los vouchers."
     },

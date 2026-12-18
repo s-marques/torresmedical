@@ -51,6 +51,7 @@ function valoresIniciais(contrato?: ContratoSala): ContratoSalaFormulario {
     permuta: contrato?.permuta ?? false,
     vouchersMensais: contrato?.vouchersMensais ?? null,
     valorVoucher: contrato?.valorVoucher ?? null,
+    vouchersAnteriores: contrato?.vouchersAnteriores ?? 0,
     tipoReceita: contrato?.tipoReceita ?? 'FIXO',
     diaVencimento: contrato?.diaVencimento ?? CONTRATO_DIA_VENCIMENTO_PADRAO,
     formaPagamentoId: contrato?.formaPagamentoId ?? null,
@@ -235,6 +236,12 @@ export function ModalContrato({ contrato, onFechar }: Readonly<ModalContratoProp
               name="valorVoucher"
               label={t('voucherPermuta.campos.valorVoucher')}
               tipo="moeda"
+            />
+            <FormField
+              name="vouchersAnteriores"
+              label={t('voucherPermuta.campos.vouchersAnteriores')}
+              tipo="numero"
+              descricao={t('voucherPermuta.campos.vouchersAnterioresAjuda')}
             />
           </>
         )}

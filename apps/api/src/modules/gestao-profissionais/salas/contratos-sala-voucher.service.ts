@@ -21,6 +21,7 @@ type ContratoDePermuta = Prisma.ContratoSalaGetPayload<{
     numero: true;
     vouchersMensais: true;
     valorVoucher: true;
+    vouchersAnteriores: true;
     dataInicio: true;
     dataFim: true;
   };
@@ -31,6 +32,7 @@ const SELECT_CONTRATO = {
   numero: true,
   vouchersMensais: true,
   valorVoucher: true,
+  vouchersAnteriores: true,
   dataInicio: true,
   dataFim: true,
 } as const;
@@ -230,6 +232,7 @@ export class ContratosSalaVoucherService {
       dataFim: contrato.dataFim ? diaISO(contrato.dataFim) : null,
       hoje: hojeNaClinica(),
       usados,
+      anteriores: contrato.vouchersAnteriores,
     });
   }
 }

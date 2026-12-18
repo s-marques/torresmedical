@@ -2394,6 +2394,8 @@ model ContratoSala {
   /// fim do contrato. Nulos fora da permuta.
   vouchersMensais    Int?                       @map("vouchers_mensais")
   valorVoucher       Decimal?                   @map("valor_voucher") @db.Decimal(12, 2)
+  /// Vouchers já usados antes do sistema (#398): reduzem o saldo, sem entrar no valor consumido.
+  vouchersAnteriores Int                        @default(0) @map("vouchers_anteriores")
   tipoReceita        ContratoSalaTipoReceita    @default(FIXO) @map("tipo_receita")
   diaVencimento      Int                        @default(10) @map("dia_vencimento")
   /// Forma de pagamento (módulo financeiro, sem FK).
