@@ -273,6 +273,19 @@ describe('Gestão de Salas: aba Contratos', () => {
     expect(await screen.findByRole('dialog', { name: 'Editar Contrato' })).toBeVisible();
   });
 
+  it('Novo Contrato: marcar permuta avisa que a Forma Pagamento é opcional e não afeta os vouchers (#393)', async () => {
+    const { user } = await renderAba(api());
+    await screen.findByText('Dra. Ana Teste');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Contrato' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Contrato' });
+    const aviso = /não gera parcela e não interfere nos vouchers/;
+    expect(within(modal).queryByText(aviso)).not.toBeInTheDocument();
+
+    await user.click(within(modal).getByLabelText(/Permuta \/ sem cobrança/));
+    expect(await within(modal).findByText(aviso)).toBeVisible();
+  });
+
   it('Novo Contrato: valida os obrigatórios sem enviar', async () => {
     const fetchMock = api();
     const { user } = await renderAba(fetchMock);

@@ -1236,3 +1236,114 @@ describe('Agenda: pedidos da cliente (cores, status e novo paciente)', { timeout
     );
   });
 });
+
+describe('Agenda: atalho "Dar baixa por voucher" no detalhe (#393)', () => {
+  const ROTA_PAGAMENTO = `/api/consultorio-assistencial/atendimento-medico/${ID_AG}/pagamento`;
+  const RESUMO = {
+    contratoId: '00000000-0000-4000-8000-0000000000e1',
+    contratoNumero: 3,
+    vouchersMensais: 26,
+    valorVoucher: 250,
+    total: 208,
+    usados: 8,
+    saldo: 200,
+    valorTotal: 52000,
+    valorConsumido: 2000,
+  };
+  const pagamento = (parcial: Record<string, unknown> = {}, resumo: unknown = RESUMO) =>
+    json({
+      valorConsulta: null,
+      recebido: 0,
+      saldo: null,
+      pago: false,
+      recebimentos: [],
+      formasPagamento: [],
+      voucher: { formaId: null, uso: null, resumo },
+      ...parcial,
+    });
+
+  async function abrirDetalhe(fetchMock: ReturnType<typeof api>) {
+    const { user } = renderTela(fetchMock);
+    await user.click(await screen.findByRole('button', { name: /Ana Paciente Teste/ }));
+    return { user, modal: await screen.findByRole('dialog', { name: 'Agendamento #1224' }) };
+  }
+
+  it('com contrato de permuta e atendimento não pago, mostra o atalho e abre a aba Pagamento', async () => {
+    const { user, modal } = await abrirDetalhe(
+      api({ rotas: { [ROTA_PAGAMENTO]: () => pagamento() } }),
+    );
+
+    expect(await within(modal).findByText(/200 de 208 vouchers disponíveis/)).toBeVisible();
+    await user.click(within(modal).getByRole('button', { name: 'Dar baixa por voucher' }));
+
+    // Vai para o Atendimento Médico do agendamento (o detalhe não é mockado: mostra o erro de carga).
+    expect(
+      await screen.findByText('Não foi possível carregar este atendimento.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Agendamento #1224' })).not.toBeInTheDocument();
+    // A página do Atendimento Médico é carregada sob demanda: a 1ª navegação é mais lenta.
+  }, 20_000);
+
+  it('sem contrato de permuta, não mostra o atalho', async () => {
+    const fetchMock = api({ rotas: { [ROTA_PAGAMENTO]: () => pagamento({}, null) } });
+    const { modal } = await abrirDetalhe(fetchMock);
+
+    await waitFor(() => expect(chamadasPara(fetchMock, ROTA_PAGAMENTO)).toHaveLength(1));
+    expect(
+      within(modal).queryByRole('button', { name: 'Dar baixa por voucher' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('atendimento já pago, não mostra o atalho', async () => {
+    const fetchMock = api({ rotas: { [ROTA_PAGAMENTO]: () => pagamento({ pago: true }) } });
+    const { modal } = await abrirDetalhe(fetchMock);
+
+    await waitFor(() => expect(chamadasPara(fetchMock, ROTA_PAGAMENTO)).toHaveLength(1));
+    expect(
+      within(modal).queryByRole('button', { name: 'Dar baixa por voucher' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('fora do escopo (403), o atalho some', async () => {
+    const fetchMock = api({
+      rotas: {
+        [ROTA_PAGAMENTO]: () =>
+          json({ statusCode: 403, code: 'FORBIDDEN', message: 'Sem permissão' }, 403),
+      },
+    });
+    const { modal } = await abrirDetalhe(fetchMock);
+
+    await waitFor(() => expect(chamadasPara(fetchMock, ROTA_PAGAMENTO)).toHaveLength(1));
+    expect(
+      within(modal).queryByRole('button', { name: 'Dar baixa por voucher' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('sem a permissão do Atendimento Médico, nem consulta o pagamento', async () => {
+    const semPermissao = PERMISSOES.filter(
+      (p) => p !== 'consultorio-assistencial.atendimento-medico.criar',
+    );
+    const fetchMock = api({
+      usuario: { ...USUARIO_TESTE, permissoes: semPermissao },
+      rotas: { [ROTA_PAGAMENTO]: () => pagamento() },
+    });
+    const { modal } = await abrirDetalhe(fetchMock);
+
+    expect(
+      within(modal).queryByRole('button', { name: 'Dar baixa por voucher' }),
+    ).not.toBeInTheDocument();
+    expect(chamadasPara(fetchMock, ROTA_PAGAMENTO)).toHaveLength(0);
+  });
+
+  it('em inglês, mostra o atalho traduzido', async () => {
+    const { modal } = await abrirDetalhe(
+      api({
+        usuario: { ...USUARIO_TESTE, preferencias: { ...PREFERENCIAS_PADRAO, idioma: 'en' } },
+        rotas: { [ROTA_PAGAMENTO]: () => pagamento() },
+      }),
+    );
+
+    expect(await within(modal).findByRole('button', { name: 'Pay with voucher' })).toBeVisible();
+    expect(within(modal).getByText(/200 of 208 vouchers available/)).toBeVisible();
+  });
+});
