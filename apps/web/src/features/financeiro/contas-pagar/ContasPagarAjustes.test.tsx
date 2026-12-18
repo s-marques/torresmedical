@@ -10,7 +10,11 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
-import { divergenciaEmCentavos, formatarCompetencia } from './regras-conta-pagar';
+import {
+  divergenciaEmCentavos,
+  formatarCompetencia,
+  valorIntegralDaBaixa,
+} from './regras-conta-pagar';
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -48,6 +52,8 @@ function conta(parcial: Partial<ContaPagar> = {}): ContaPagar {
     totalParcelas: 1,
     status: 'PENDENTE',
     aprovacao: 'APROVADA',
+    lancadoPorId: null,
+    lancadoPorNome: null,
     aprovadoPorNome: null,
     aprovadoEm: null,
     recusadoPorNome: null,
@@ -55,6 +61,7 @@ function conta(parcial: Partial<ContaPagar> = {}): ContaPagar {
     motivoRecusa: null,
     observacoes: null,
     valorPago: '0',
+    saldo: '150.50',
     competencia: null,
     numeroParcela: null,
     grupoParcelaId: null,
@@ -560,7 +567,9 @@ describe('Contas a Pagar: divergência na baixa (#163)', () => {
 
     expect(await within(modal).findByLabelText(/Justificativa da divergência/)).toBeVisible();
     expect(
-      within(modal).getByText(/O valor pago é diferente do saldo do título \(R\$ 150,50\)/),
+      within(modal).getByText(
+        /O valor pago é diferente do que falta para quitar o título \(R\$ 150,50\)/,
+      ),
     ).toBeVisible();
 
     await user.click(within(modal).getByRole('button', { name: 'Confirmar Baixa' }));
@@ -594,6 +603,47 @@ describe('Contas a Pagar: divergência na baixa (#163)', () => {
       pagamentoParcial: true,
       justificativaDivergencia: 'Multa por atraso',
     });
+  });
+
+  it('desconto abate o valor pago em pagamento integral e não gera divergência', async () => {
+    let corpo: Corpo = {};
+    const { user } = renderTela(
+      api({
+        [`${API}/${ID_1}/baixar`]: (init) => {
+          corpo = corpoDe(init);
+          return json(conta({ status: 'PAGO', valorPago: '131.9', saldo: '0' }));
+        },
+      }),
+    );
+    const modal = await abrirBaixa(user);
+    await user.type(within(modal).getByLabelText('Desconto (R$)'), '1860');
+
+    // 150,50 − 18,60 = 131,90
+    expect((within(modal).getByLabelText(/^Valor Pago/) as HTMLInputElement).value).toMatch(
+      /131,90/,
+    );
+    expect(within(modal).queryByLabelText(/Justificativa da divergência/)).toBeNull();
+    await user.click(within(modal).getByRole('button', { name: 'Confirmar Baixa' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({ valorPago: 131.9, desconto: 18.6, pagamentoParcial: false });
+  });
+
+  it('juros somam ao valor pago em pagamento integral', async () => {
+    const { user } = renderTela();
+    const modal = await abrirBaixa(user);
+    await user.type(within(modal).getByLabelText('Juros (R$)'), '250');
+    expect((within(modal).getByLabelText(/^Valor Pago/) as HTMLInputElement).value).toMatch(
+      /153,00/,
+    );
+  });
+
+  it('regras: valorIntegralDaBaixa e divergência consideram juros e desconto', () => {
+    expect(valorIntegralDaBaixa(400, 0, 18.6)).toBe(381.4);
+    expect(valorIntegralDaBaixa(400, 5, 18.6)).toBe(386.4);
+    expect(divergenciaEmCentavos(400, 381.4, false, 0, 18.6)).toBe(0);
+    expect(divergenciaEmCentavos(400, 400, false, 0, 18.6)).toBe(1860);
+    expect(divergenciaEmCentavos(400, 405, false, 5, 0)).toBe(0);
   });
 
   it('pagamento parcial abaixo do saldo não pede justificativa e envia pagamentoParcial', async () => {

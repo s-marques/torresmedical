@@ -222,6 +222,27 @@ describe('Contas a Pagar: aprovação antes da baixa (e2e)', () => {
     });
   });
 
+  describe('quem edita não vira o lançador', () => {
+    it('só quem criou fica impedido: outro administrador edita, e o criador segue sem aprovar', async () => {
+      const criador = await criarUsuarioTeste(app, {
+        permissoes: [...PERMISSOES_LANCADOR, 'financeiro.contas-pagar.aprovar'],
+      });
+      const res = await comUsuario(app, criador).post(BASE).send(NOVA_CONTA).expect(201);
+      const id = res.body.id as string;
+      await comUsuario(app, aprovador).post(`${BASE}/${id}/aprovar`).expect(200);
+
+      const editada = await comUsuario(app, aprovador)
+        .patch(`${BASE}/${id}`)
+        .send({ ...NOVA_CONTA, valor: 381.4 })
+        .expect(200);
+      expect(editada.body).toMatchObject({ aprovacao: 'LANCADA', lancadoPorId: criador.id });
+
+      const barrado = await comUsuario(app, criador).post(`${BASE}/${id}/aprovar`).expect(422);
+      expect(barrado.body.code).toBe('CONTA_PAGAR_APROVADOR_IGUAL_LANCADOR');
+      await comUsuario(app, aprovador).post(`${BASE}/${id}/aprovar`).expect(200);
+    });
+  });
+
   describe('GET (listagem)', () => {
     it('filtra por situação de aprovação', async () => {
       const aguardando = await lancar();

@@ -2397,7 +2397,8 @@
     },
     "baixa": {
       "justificativa": "Justificativa da divergência",
-      "justificativaAjuda": "O valor pago é diferente do saldo do título ({{esperado}}). Informe o motivo para registrar a baixa."
+      "justificativaAjuda": "O valor pago é diferente do que falta para quitar o título ({{esperado}}), considerando juros e desconto. Informe o motivo para registrar a baixa.",
+      "abate": "Abate do título: {{valor}} (valor pago − juros + desconto)"
     },
     "detalhe": {
       "competencia": "Competência",
@@ -2471,7 +2472,10 @@
       "motivoPlaceholder": "Ex.: boleto em duplicidade",
       "aprovadaPor": "Aprovada por",
       "recusadaPor": "Recusada por",
-      "porEm": "{{nome}} em {{data}}"
+      "porEm": "{{nome}} em {{data}}",
+      "lancadaPor": "Lançada por",
+      "voceLancou": "Você lançou esta conta e por isso não pode aprová-la nem recusá-la. Peça a outro usuário com permissão de aprovação.",
+      "avisoEdicao": "Alterar valor, vencimento, beneficiário, documento ou anexos de uma conta já decidida a devolve para aprovação. Quem criou a conta continua sem poder aprová-la."
     },
     "colunas": {
       "parcela": "Parcela",

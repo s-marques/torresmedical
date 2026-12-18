@@ -243,13 +243,18 @@ export const contaPagarSchema = z.object({
   status: contaPagarStatusSchema,
   aprovacao: contaPagarAprovacaoSchema,
   /** Quem aprovou (nome) e quando; `null` enquanto não aprovada. */
+  /** Quem criou a conta (editar não muda): não pode aprová-la nem recusá-la. */
+  lancadoPorId: z.uuid().nullable(),
+  lancadoPorNome: z.string().nullable(),
   aprovadoPorNome: z.string().nullable(),
   aprovadoEm: z.iso.datetime().nullable(),
   recusadoPorNome: z.string().nullable(),
   recusadoEm: z.iso.datetime().nullable(),
   motivoRecusa: z.string().nullable(),
-  /** Soma das baixas não canceladas. */
+  /** Soma do que saiu do caixa nas baixas não canceladas. */
   valorPago: decimal,
+  /** Quanto falta para quitar: valor menos o abatimento das baixas (pago − juros + desconto). */
+  saldo: decimal,
   /** Competência contábil (`AAAA-MM`). */
   competencia: z.string().nullable(),
   /** Posição da parcela (3 em "3/12"); `totalParcelas` vem dos campos comuns. */

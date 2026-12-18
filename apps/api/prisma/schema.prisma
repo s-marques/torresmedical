@@ -3236,7 +3236,7 @@ model ContaPagar {
   compraId           String?                    @map("compra_id") @db.Uuid
   status             ContaPagarStatus           @default(PENDENTE)
   aprovacao          ContaPagarAprovacao        @default(LANCADA)
-  /// Usuário que lançou (sem FK). Não pode aprovar nem recusar a própria conta.
+  /// Usuário que criou a conta (sem FK; editar não muda). Não pode aprovar nem recusar a própria conta.
   lancadoPorId       String?                    @map("lancado_por_id") @db.Uuid
   aprovadoPorId      String?                    @map("aprovado_por_id") @db.Uuid
   aprovadoEm         DateTime?                  @map("aprovado_em") @db.Timestamptz(3)

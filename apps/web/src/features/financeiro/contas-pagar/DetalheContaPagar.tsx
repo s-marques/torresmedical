@@ -15,7 +15,11 @@ import { ParcelasDoGrupo } from '../contas-financeiras/ParcelasDoGrupo';
 import { ListaAnexosContaPagar } from './ListaAnexosContaPagar';
 import { formatarCompetencia } from './regras-conta-pagar';
 import { SituacaoAprovacao } from './SituacaoAprovacao';
-import { useBaixasContaPagar, useParcelasDoGrupoContaPagar } from './use-contas-pagar';
+import {
+  useBaixasContaPagar,
+  useLancouAConta,
+  useParcelasDoGrupoContaPagar,
+} from './use-contas-pagar';
 
 export interface DetalheContaPagarProps {
   conta: ContaPagar;
@@ -40,6 +44,7 @@ export function DetalheContaPagar({
   const { t } = useTranslation();
   const baixas = useBaixasContaPagar(conta.id);
   const temBaixa = (baixas.data?.length ?? 0) > 0;
+  const lancouEla = useLancouAConta(conta);
 
   return (
     <DetalheContaFinanceira
@@ -53,6 +58,11 @@ export function DetalheContaPagar({
           <ItemDetalhe rotulo={t('contasPagar.aprovacao.coluna')}>
             <SituacaoAprovacao aprovacao={conta.aprovacao} />
           </ItemDetalhe>
+          {conta.lancadoPorNome && (
+            <ItemDetalhe rotulo={t('contasPagar.aprovacao.lancadaPor')}>
+              {conta.lancadoPorNome}
+            </ItemDetalhe>
+          )}
           {conta.aprovadoPorNome && conta.aprovadoEm && (
             <ItemDetalhe rotulo={t('contasPagar.aprovacao.aprovadaPor')}>
               {t('contasPagar.aprovacao.porEm', {
@@ -105,11 +115,16 @@ export function DetalheContaPagar({
           )}
           {conta.status === 'PENDENTE' && conta.aprovacao === 'LANCADA' && (
             <SePermitido permissao="financeiro.contas-pagar.aprovar">
-              <Button type="button" variant="outline" onClick={onRecusar}>
+              {lancouEla && (
+                <p className="text-sm text-muted-foreground">
+                  {t('contasPagar.aprovacao.voceLancou')}
+                </p>
+              )}
+              <Button type="button" variant="outline" disabled={lancouEla} onClick={onRecusar}>
                 <BanIcon aria-hidden />
                 {t('contasPagar.aprovacao.recusar')}
               </Button>
-              <Button type="button" variant="outline" onClick={onAprovar}>
+              <Button type="button" variant="outline" disabled={lancouEla} onClick={onAprovar}>
                 <CheckCircle2Icon aria-hidden />
                 {t('contasPagar.aprovacao.aprovar')}
               </Button>

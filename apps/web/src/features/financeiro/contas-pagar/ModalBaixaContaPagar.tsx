@@ -5,7 +5,7 @@ import {
   validarArquivo,
   type ContaPagar,
 } from '@torres/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -18,14 +18,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import { mensagemDoErroDeUpload, uploadArquivo } from '@/lib/api/upload-arquivo';
-import { divergenciaEmCentavos } from './regras-conta-pagar';
+import { divergenciaEmCentavos, valorIntegralDaBaixa } from './regras-conta-pagar';
 import { useBaixarContaPagar, useContasBancarias } from './use-contas-pagar';
 
 const ID_FORMULARIO = 'form-baixar-conta-pagar';
 const USO_COMPROVANTE = 'comprovante-conta-pagar';
 
 function saldoPendente(conta: ContaPagar): number {
-  return Math.max(0, Number(conta.valor) - Number(conta.valorPago));
+  return Number(conta.saldo);
 }
 
 export interface ModalBaixaContaPagarProps {
@@ -56,8 +56,16 @@ export function ModalBaixaContaPagar({ conta, onFechar }: Readonly<ModalBaixaCon
       justificativaDivergencia: '',
     },
   });
-  const valorPago = useWatch({ control: form.control, name: 'valorPago' });
-  const divergente = divergenciaEmCentavos(saldo, valorPago, parcial) !== 0;
+  const [valorPago, juros, desconto] = useWatch({
+    control: form.control,
+    name: ['valorPago', 'juros', 'desconto'],
+  });
+  const divergente = divergenciaEmCentavos(saldo, valorPago, parcial, juros, desconto) !== 0;
+
+  // Pagamento integral: o valor pago acompanha juros e desconto (ex.: 400 − 18,60 = 381,40).
+  useEffect(() => {
+    if (!parcial) form.setValue('valorPago', valorIntegralDaBaixa(saldo, juros, desconto));
+  }, [parcial, saldo, juros, desconto, form]);
   const opcoesContasBancarias = (contasBancarias.data?.data ?? []).map((c) => ({
     valor: c.id,
     rotulo: c.banco ? `${c.nome} - ${c.banco}` : c.nome,
@@ -134,7 +142,9 @@ export function ModalBaixaContaPagar({ conta, onFechar }: Readonly<ModalBaixaCon
             onCheckedChange={(marcado) => {
               const marcadoBool = marcado === true;
               setParcial(marcadoBool);
-              if (!marcadoBool) form.setValue('valorPago', saldo);
+              if (!marcadoBool) {
+                form.setValue('valorPago', valorIntegralDaBaixa(saldo, juros, desconto));
+              }
             }}
           />
           <Label htmlFor="pagamento-parcial" className="font-normal">
@@ -164,6 +174,13 @@ export function ModalBaixaContaPagar({ conta, onFechar }: Readonly<ModalBaixaCon
         )}
         <FormField name="juros" label="Juros (R$)" tipo="moeda" />
         <FormField name="desconto" label="Desconto (R$)" tipo="moeda" />
+        <p className="text-sm text-muted-foreground sm:col-span-2">
+          {t('contasPagar.baixa.abate', {
+            valor: formatarMoeda(
+              (Number(valorPago) || 0) - (Number(juros) || 0) + (Number(desconto) || 0),
+            ),
+          })}
+        </p>
         <FormField
           name="formaPagamentoId"
           label="Forma de Pagamento"
