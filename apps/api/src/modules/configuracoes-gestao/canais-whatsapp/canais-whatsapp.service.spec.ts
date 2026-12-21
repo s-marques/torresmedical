@@ -80,6 +80,18 @@ describe('CanaisWhatsappService', () => {
     );
   });
 
+  it('conectados: só canais conectados, não excluídos e com acesso do usuário', async () => {
+    const { service, canalWhatsapp } = setup();
+
+    await service.conectados();
+
+    expect(canalWhatsapp.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { AND: [{ deletedAt: null, status: 'CONECTADO' }, service.filtroAcesso()] },
+      }),
+    );
+  });
+
   it('findById (lookup): aplica o filtro de acesso, então canal sem acesso dá 404', async () => {
     const { service, canalWhatsapp } = setup();
     canalWhatsapp.findFirst.mockResolvedValueOnce(null);

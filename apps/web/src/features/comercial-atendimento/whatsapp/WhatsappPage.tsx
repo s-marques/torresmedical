@@ -6,7 +6,8 @@ import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
 import { ChipsCanal } from './ChipsCanal';
 import { FormNovaConversa } from './FormNovaConversa';
-import type { FiltroStatusConversa } from './filtros-status';
+import { filtroDoStatus, type FiltroStatusConversa } from './filtros-status';
+import type { ConversaParaAbrir } from './IniciarConversa';
 import { ChipsStatusConversa, ListaConversas } from './ListaConversas';
 import { ModalAnuncios } from './ModalAnuncios';
 import { ModalBuscarConversas } from './ModalBuscarConversas';
@@ -31,6 +32,13 @@ export default function WhatsappPage() {
 
   function alterarModal(alvo: Exclude<ModalAberto, null>) {
     return (aberto: boolean) => setModal(aberto ? alvo : null);
+  }
+
+  /** Mostra a conversa iniciada (#404): painel, chip do status e, se preciso, todos os canais. */
+  function abrirConversa(conversa: ConversaParaAbrir) {
+    setSelecionadaId(conversa.id);
+    setStatus(filtroDoStatus(conversa.status));
+    setCanalId((atual) => (atual === conversa.canalId ? atual : undefined));
   }
 
   return (
@@ -90,7 +98,11 @@ export default function WhatsappPage() {
           </div>
         </aside>
         {selecionadaId ? (
-          <PainelConversa key={selecionadaId} conversaId={selecionadaId} />
+          <PainelConversa
+            key={selecionadaId}
+            conversaId={selecionadaId}
+            onAbrirConversa={abrirConversa}
+          />
         ) : (
           <section aria-label="Conversa" className="flex items-center justify-center p-6">
             <EmptyState

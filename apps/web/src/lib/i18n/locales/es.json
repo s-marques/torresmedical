@@ -3284,6 +3284,20 @@
   "tiposAgendamento": {
     "agendavelIa": "Agendable por la IA de WhatsApp (ofrecido al paciente)"
   },
+  "whatsappIniciar": {
+    "iniciar": "Iniciar conversación",
+    "iniciada": "Conversación iniciada.",
+    "abrir": "Abrir conversación",
+    "canal": "Canal:",
+    "finalizada": "Conversación finalizada.",
+    "avisoFinalizada": "Conversación finalizada. Haga clic en \"Iniciar conversación\" para enviar mensajes.",
+    "dicaFinalizada": "Conversación finalizada",
+    "emAndamentoTitulo": "Ya existe una conversación en curso",
+    "emAndamentoDescricao": "Este contacto ya tiene una conversación en curso en el canal {{canal}}. ¿Desea abrirla?",
+    "outroCanalDescricao": "El canal {{canal}} no está conectado. Elija por qué canal hablar con el contacto. Esta conversación permanece en el historial.",
+    "abertaNoCanal": "Este contacto ya tiene una conversación en curso en este canal.",
+    "semCanal": "Ningún canal de WhatsApp está conectado."
+  },
   "whatsappTransferencia": {
     "semResposta": "Sin respuesta",
     "alertaTitulo": "Conversación sin respuesta",

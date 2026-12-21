@@ -19,6 +19,11 @@ export const FILTROS_STATUS = [
 
 export type FiltroStatusConversa = (typeof FILTROS_STATUS)[number]['valor'];
 
+/** Chip que lista as conversas do status. */
+export function filtroDoStatus(status: ConversaWhatsappStatus): FiltroStatusConversa {
+  return FILTROS_STATUS.find(({ contador }) => contador === status)?.valor ?? 'aguardando';
+}
+
 /** Cor da badge de status da conversa (lista e cabeçalho do painel). */
 export const TOM_STATUS: Readonly<Record<ConversaWhatsappStatus, TomStatus>> = {
   BOT: 'destaque',

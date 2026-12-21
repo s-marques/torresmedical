@@ -432,11 +432,16 @@ describe('Painel da conversa (/atendimento)', () => {
     });
   });
 
-  it('Finalizada: só o aviso, sem Assumir, Transferir nem Encerrar', async () => {
+  it('Finalizada: aviso e Iniciar conversa, sem Assumir, Transferir nem Encerrar', async () => {
     await abrir(api({ conversa: { status: 'FINALIZADA' } }), 'FINALIZADA');
 
     const painel = screen.getByRole('region', { name: 'Conversa aberta' });
-    expect(within(painel).getByText('Conversa finalizada.')).toBeVisible();
+    expect(
+      within(painel).getByText(
+        'Conversa finalizada. Clique em "Iniciar conversa" para enviar mensagens.',
+      ),
+    ).toBeVisible();
+    expect(within(painel).getByRole('button', { name: 'Iniciar conversa' })).toBeVisible();
     for (const nome of ['Assumir', 'Transferir', 'Encerrar', 'Devolver à IA']) {
       expect(within(painel).queryByRole('button', { name: nome })).not.toBeInTheDocument();
     }

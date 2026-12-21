@@ -3284,6 +3284,20 @@
   "tiposAgendamento": {
     "agendavelIa": "Bookable by the WhatsApp AI (offered to the patient)"
   },
+  "whatsappIniciar": {
+    "iniciar": "Start conversation",
+    "iniciada": "Conversation started.",
+    "abrir": "Open conversation",
+    "canal": "Channel:",
+    "finalizada": "Conversation closed.",
+    "avisoFinalizada": "Conversation closed. Click \"Start conversation\" to send messages.",
+    "dicaFinalizada": "Conversation closed",
+    "emAndamentoTitulo": "There is already an ongoing conversation",
+    "emAndamentoDescricao": "This contact already has an ongoing conversation on the {{canal}} channel. Do you want to open it?",
+    "outroCanalDescricao": "The {{canal}} channel is not connected. Choose which channel to use to talk to the contact. This conversation stays in the history.",
+    "abertaNoCanal": "This contact already has an ongoing conversation on this channel.",
+    "semCanal": "No WhatsApp channel is connected."
+  },
   "whatsappTransferencia": {
     "semResposta": "No reply",
     "alertaTitulo": "Conversation without a reply",

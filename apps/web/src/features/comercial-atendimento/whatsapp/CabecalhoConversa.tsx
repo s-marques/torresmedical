@@ -19,6 +19,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { AvatarContato } from './AvatarContato';
 import { TOM_STATUS } from './filtros-status';
+import { IniciarConversa, type ConversaParaAbrir } from './IniciarConversa';
 import { SeletorTags } from './SeletorTags';
 import { useAssumirConversa } from './use-whatsapp';
 
@@ -33,12 +34,13 @@ export interface CabecalhoConversaProps {
   onTransferir: () => void;
   onEncerrar: () => void;
   onDevolver: () => void;
+  onAbrirConversa: (conversa: ConversaParaAbrir) => void;
 }
 
 /**
  * Cabeçalho do painel: contato, canal, status e a origem do anúncio. Aguardando tem Assumir,
- * Devolver à IA e Encerrar; Em Atendimento, Transferir, Devolver à IA e Encerrar; Finalizada, só
- * as tags.
+ * Devolver à IA e Encerrar; Em Atendimento, Transferir, Devolver à IA e Encerrar; Finalizada,
+ * Iniciar conversa. Todas têm as tags.
  */
 export function CabecalhoConversa({
   conversa,
@@ -46,6 +48,7 @@ export function CabecalhoConversa({
   onTransferir,
   onEncerrar,
   onDevolver,
+  onAbrirConversa,
 }: Readonly<CabecalhoConversaProps>) {
   const { t } = useTranslation();
   const { contato, canal, anuncio, status } = conversa;
@@ -87,6 +90,11 @@ export function CabecalhoConversa({
         </p>
       )}
       <div className="ml-auto flex items-center gap-2">
+        {status === 'FINALIZADA' && (
+          <SePermitido permissao="comercial-atendimento.whatsapp.criar">
+            <IniciarConversa conversa={conversa} onAbrirConversa={onAbrirConversa} />
+          </SePermitido>
+        )}
         <SePermitido permissao="comercial-atendimento.whatsapp.editar">
           {status === 'AGUARDANDO' && (
             <Button

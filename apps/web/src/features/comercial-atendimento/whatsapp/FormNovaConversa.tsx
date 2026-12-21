@@ -1,10 +1,9 @@
 import { novaConversaWhatsappSchema, type LookupItem } from '@torres/shared';
-import { useController, useFormContext } from 'react-hook-form';
 import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Button } from '@/components/ui/button';
-import { Chip, PontoCanal } from './Chip';
+import { CampoCanal } from './CampoCanal';
 import { useNovaConversa } from './use-whatsapp';
 
 interface ValoresNovaConversa {
@@ -67,32 +66,5 @@ export function FormNovaConversa({ canais, onFechar }: Readonly<FormNovaConversa
         <CampoCanal canais={canais} />
       </FormLayout>
     </section>
-  );
-}
-
-/** Canal da nova conversa, em chips (sem "Todos"). */
-function CampoCanal({ canais }: Readonly<{ canais: readonly LookupItem[] }>) {
-  const { control } = useFormContext<ValoresNovaConversa>();
-  const { field, fieldState } = useController({ name: 'canalId', control });
-  return (
-    <div className="grid gap-2">
-      <div role="group" aria-labelledby="nova-conversa-canal" className="flex flex-wrap gap-1.5">
-        <span id="nova-conversa-canal" className="w-full text-xs text-muted-foreground">
-          Canal:
-        </span>
-        {canais.map((canal) => (
-          <Chip
-            key={canal.id}
-            tamanho="sm"
-            ativo={field.value === canal.id}
-            onClick={() => field.onChange(canal.id)}
-          >
-            <PontoCanal />
-            {canal.label}
-          </Chip>
-        ))}
-      </div>
-      {fieldState.error && <p className="text-sm text-destructive">{fieldState.error.message}</p>}
-    </div>
   );
 }
