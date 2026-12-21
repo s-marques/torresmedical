@@ -1,6 +1,7 @@
 import {
   arquivoLinkSchema,
   BUSCA_CONVERSAS_MIN,
+  canaisParaIniciarConversaSchema,
   contadoresConversasWhatsappSchema,
   conversaWhatsappDetalheSchema,
   conversaWhatsappPageSchema,
@@ -12,6 +13,7 @@ import {
   type ConversaWhatsappStatusFiltro,
   type CreateTagAtendimentoInput,
   type EnviarMensagemWhatsappInput,
+  type IniciarConversaEmOutroCanalInput,
   type NovaConversaWhatsappInput,
   type TransferirConversaWhatsappInput,
 } from '@torres/shared';
@@ -241,6 +243,31 @@ export function useEnviarMensagem(id: string) {
 
 export function useAssumirConversa(id: string) {
   return useMutationConversa(() => acao(id, 'assumir'), { sucesso: 'Conversa assumida.' });
+}
+
+/** Canais conectados para "Iniciar conversa": consultados no clique, sem cache. */
+export function useCanaisParaIniciar(id: string) {
+  return useMutation({
+    mutationFn: () =>
+      apiFetch(`${URL_CONVERSAS}/${id}/canais-para-iniciar`, {
+        schema: canaisParaIniciarConversaSchema,
+      }),
+  });
+}
+
+/** Finalizada → Em Atendimento, na mesma conversa. */
+export function useReabrirConversa(id: string) {
+  return useMutationConversa(() => acao(id, 'reabrir'), {
+    sucesso: i18next.t('whatsappIniciar.iniciada'),
+  });
+}
+
+/** Nova conversa com o contato da finalizada, em outro canal. */
+export function useIniciarEmOutroCanal(id: string) {
+  return useMutationConversa(
+    (dados: IniciarConversaEmOutroCanalInput) => acao(id, 'iniciar-em-outro-canal', dados),
+    { formulario: true, sucesso: i18next.t('whatsappIniciar.iniciada') },
+  );
 }
 
 export function useEncerrarConversa(id: string) {

@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useController, useFormContext } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,6 @@ import { useEnviarMensagem } from './use-whatsapp';
 
 const AVISO_POR_STATUS: Partial<Record<ConversaWhatsappStatus, string>> = {
   AGUARDANDO: 'Conversa aguardando atendimento. Clique em "Assumir" para enviar mensagens.',
-  FINALIZADA: 'Conversa finalizada.',
 };
 
 /** Anexos e respostas rápidas dependem da integração com o provedor (issue própria). */
@@ -45,9 +45,14 @@ export function ComposerMensagem({
   conversaId,
   status,
 }: Readonly<{ conversaId: string; status: ConversaWhatsappStatus }>) {
+  const { t } = useTranslation();
   const podeCriar = usePermissao('comercial-atendimento.whatsapp.criar');
   const habilitado = status === 'EM_ATENDIMENTO' && podeCriar;
-  const aviso = AVISO_POR_STATUS[status];
+  const finalizada = status === 'FINALIZADA';
+  const avisoFinalizada = podeCriar
+    ? t('whatsappIniciar.avisoFinalizada')
+    : t('whatsappIniciar.finalizada');
+  const aviso = finalizada ? avisoFinalizada : AVISO_POR_STATUS[status];
   const form = useFormulario<{ conteudo: string }, EnviarMensagemWhatsappInput>(
     enviarMensagemWhatsappSchema,
     { defaultValues: { conteudo: '' } },
@@ -87,13 +92,21 @@ export function ComposerMensagem({
           form.reset({ conteudo: '' });
         }}
       >
-        <CampoMensagem habilitado={habilitado} />
+        <CampoMensagem
+          habilitado={habilitado}
+          dica={
+            finalizada
+              ? t('whatsappIniciar.dicaFinalizada')
+              : 'Assuma a conversa para enviar mensagens'
+          }
+        />
       </FormLayout>
     </div>
   );
 }
 
-function CampoMensagem({ habilitado }: Readonly<{ habilitado: boolean }>) {
+/** `dica`: o que falta para escrever, no campo desabilitado. */
+function CampoMensagem({ habilitado, dica }: Readonly<{ habilitado: boolean; dica: string }>) {
   const { control, formState } = useFormContext<{ conteudo: string }>();
   const { field, fieldState } = useController({ name: 'conteudo', control });
   return (
@@ -119,9 +132,7 @@ function CampoMensagem({ habilitado }: Readonly<{ habilitado: boolean }>) {
           {...field}
           aria-label="Mensagem"
           aria-invalid={Boolean(fieldState.error)}
-          placeholder={
-            habilitado ? 'Digite uma mensagem…' : 'Assuma a conversa para enviar mensagens'
-          }
+          placeholder={habilitado ? 'Digite uma mensagem…' : dica}
           disabled={!habilitado}
           autoComplete="off"
         />

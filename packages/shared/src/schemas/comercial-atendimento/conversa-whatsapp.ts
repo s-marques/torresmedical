@@ -244,6 +244,34 @@ export const transferirConversaWhatsappSchema = z.strictObject({
 
 export type TransferirConversaWhatsappInput = z.infer<typeof transferirConversaWhatsappSchema>;
 
+/** `POST /api/comercial-atendimento/conversas-whatsapp/:id/iniciar-em-outro-canal`. */
+export const iniciarConversaEmOutroCanalSchema = z.strictObject({
+  canalId: z.uuid({ error: erroObrigatorio('Canal') }),
+});
+
+export type IniciarConversaEmOutroCanalInput = z.infer<typeof iniciarConversaEmOutroCanalSchema>;
+
+/**
+ * `GET /api/comercial-atendimento/conversas-whatsapp/:id/canais-para-iniciar`: canais conectados
+ * a que o usuário tem acesso, com a conversa não finalizada do mesmo contato em cada um. Se o
+ * canal da própria conversa não estiver na lista, ele está desconectado (ex.: "Legado").
+ */
+export const canaisParaIniciarConversaSchema = z.object({
+  canais: z.array(
+    z.object({
+      id: z.uuid(),
+      nome: z.string(),
+      numero: z.string(),
+      conversaAberta: z
+        .object({ id: z.uuid(), status: z.enum(CONVERSA_WHATSAPP_STATUS) })
+        .nullable(),
+    }),
+  ),
+});
+
+export type CanaisParaIniciarConversa = z.infer<typeof canaisParaIniciarConversaSchema>;
+export type CanalParaIniciarConversa = CanaisParaIniciarConversa['canais'][number];
+
 export const MENSAGENS_WHATSAPP_SORT_FIELDS = ['enviadaEm'] as const;
 
 /** `GET /api/comercial-atendimento/conversas-whatsapp/:id/mensagens`: as mais recentes primeiro. */

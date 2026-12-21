@@ -7,6 +7,9 @@ import { matchMediaStub } from '@/test/match-media';
 import { MOTIVO_ID, rotaMotivosCancelamento } from '@/test/motivos-cancelamento';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
+// Página inteira e modais por teste: no CI, com cobertura, vários passam perto dos 5 s do padrão.
+vi.setConfig({ testTimeout: 20_000 });
+
 const API = '/api/comercial-atendimento/agendamentos';
 const PROFISSIONAIS = `${API}/profissionais`;
 const ID_AG = '00000000-0000-4000-8000-0000000000a1';

@@ -100,6 +100,15 @@ export class CanaisWhatsappService extends EntidadeLookupService<
     return (conectados.find((c) => c.profissionalId !== null) ?? conectados[0])?.id ?? null;
   }
 
+  /** Canais conectados a que o usuário da requisição tem acesso, por nome. */
+  conectados(): Promise<Pick<CanalWhatsapp, 'id' | 'nome' | 'numero'>[]> {
+    return this.txHost.tx.canalWhatsapp.findMany({
+      where: { AND: [{ deletedAt: null, status: 'CONECTADO' }, this.filtroAcesso()] },
+      select: { id: true, nome: true, numero: true },
+      orderBy: [{ nome: 'asc' }, { id: 'asc' }],
+    });
+  }
+
   // --- Tela Agentes IA (gestão dos canais, sem o filtro de acesso) ---
 
   list(query: ListCanaisWhatsappQuery): Promise<Page<CanalWhatsappDto>> {

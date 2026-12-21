@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { CabecalhoConversa } from './CabecalhoConversa';
 import { ComposerMensagem } from './ComposerMensagem';
+import type { ConversaParaAbrir } from './IniciarConversa';
 import { ListaMensagens } from './ListaMensagens';
 import { ModalTransferir } from './ModalTransferir';
 import { PainelContato } from './PainelContato';
@@ -13,7 +14,10 @@ import { useConversa, useDevolverParaIa, useEncerrarConversa, useMensagens } fro
  * Painel da conversa aberta: cabeçalho, mensagens, rodapé e, à direita, o contato. O pai usa
  * `key={conversaId}` para o rascunho e a rolagem não vazarem de uma conversa para outra.
  */
-export function PainelConversa({ conversaId }: Readonly<{ conversaId: string }>) {
+export function PainelConversa({
+  conversaId,
+  onAbrirConversa,
+}: Readonly<{ conversaId: string; onAbrirConversa: (conversa: ConversaParaAbrir) => void }>) {
   const conversa = useConversa(conversaId);
   const mensagens = useMensagens(conversaId);
   const { t } = useTranslation();
@@ -49,6 +53,7 @@ export function PainelConversa({ conversaId }: Readonly<{ conversaId: string }>)
           onTransferir={() => setTransferindo(true)}
           onEncerrar={() => setEncerrando(true)}
           onDevolver={() => setDevolvendo(true)}
+          onAbrirConversa={onAbrirConversa}
         />
         {detalhe.semResposta && (
           <p
