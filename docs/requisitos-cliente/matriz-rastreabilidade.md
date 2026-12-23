@@ -45,7 +45,7 @@ continua sendo a referência das telas; os documentos acrescentam regras de neg�
 | Agenda matricial Sala × Dia × Horário × Profissional, filtros e cores/status | R §2; MV p.2 | [#137], [#1], [#110] |
 | Impedir dupla ocupação da sala; agenda do médico ≠ agenda da sala | R §2, §3; MV p.2 | [#136] |
 | Bloqueios, manutenção, reserva, cortesia e uso avulso de sala | R §2; MV p.1-2 | [#138] |
-| Dashboard de ocupação (capacidade, contratado, utilizado, vago, por sala/dia/turno/profissional) | R §4; IA p.1 (C2) | [#139], [#60], [#50] |
+| Dashboard de ocupação (capacidade, contratado, utilizado, vago, por sala/dia/turno/profissional) | R §4; IA p.1 (C2) | [#139], [#60], [#50], [#409] |
 
 ### Profissionais
 
@@ -92,7 +92,7 @@ continua sendo a referência das telas; os documentos acrescentam regras de neg�
 | Inadimplência: painel e alertas −3, 0, +3, +7 dias | R §18 | [#166] |
 | Reajustes (índice, periodicidade, próxima data, percentual, histórico, aviso de 30 dias) | R §20 | [#168] |
 | Catálogo do coworking por SKU e receita por SKU | IA p.1 (C8), p.3; R §27 item 3 | [#169] |
-| Dashboard financeiro (saldo previsto, receita contratada/recebida/pendente, inadimplência, contas a pagar, resultado) | R §28 | [#50] |
+| Dashboard financeiro (saldo previsto, receita contratada/recebida/pendente, inadimplência, contas a pagar, resultado) | R §28 | [#50], [#409] |
 | Relatórios financeiros: receita total, DRE, conta contábil, semanal de contas a pagar | R §16; IA p.1 (C1, C6, C9) | [#52] |
 | Estoque e compras de insumos do coworking, com previsão de compras | R §16, §30; IA p.1 (C7) | [#20], [#17], [#22], [#23], [#25], [#203] |
 
@@ -101,17 +101,17 @@ continua sendo a referência das telas; os documentos acrescentam regras de neg�
 | Requisito | Fonte | Cards |
 |---|---|---|
 | Pipeline do Torres dentro do sistema; lead do WhatsApp gera negócio | R §21 | [#13], [#174] |
-| Ficha do lead médico, indicação (Top indicadores) e prospecção ativa (data da visita) | R §22 | [#7], [#14] |
-| Follow-up obrigatório: próxima ação + data + responsável | R §23 | [#2], [#7] |
+| Ficha do lead médico, indicação (Top indicadores) e prospecção ativa (data da visita) | R §22 | [#7], [#14], [#406], [#408] |
+| Follow-up obrigatório: próxima ação + data + responsável | R §23 | [#2], [#7], [#407] |
 | Metas comerciais projetadas × realizadas | R §24 | [#172] |
 
 ### Gestão, painéis e relatórios
 
 | Requisito | Fonte | Cards |
 |---|---|---|
-| Dashboard da gerência e relatório mensal de apresentação (10 indicadores) | R §27 | [#171], [#34], [#14] |
+| Dashboard da gerência e relatório mensal de apresentação (10 indicadores) | R §27 | [#171], [#34], [#14], [#408], [#409], [#410] |
 | Dashboard da operação (diário) e painel principal "Hoje" com alertas | R §29, §45; IA p.1 (C3, C5) | [#170] |
-| NPS dos pacientes | R §27 item 10; IA p.1 (C3) | [#12] |
+| NPS dos pacientes | R §27 item 10; IA p.1 (C3) | [#12], [#410] |
 | Cancelamentos rastreáveis e motivos padronizados | R §34, §35; IA p.1 (C4) | [#162] |
 | Central de notificações e tarefas | R §33, §45 | [#160] |
 | Busca global por dados | R §32 | [#159], [#59] |
@@ -159,105 +159,124 @@ Vieram do inventário do DrIntelli e os documentos não falam deles. Ficam no bo
 - Não atribuir ao DrIntelli falhas ou limitações sem evidência (MV p.3).
 - A IA não faz diagnóstico, prescrição nem decisões clínicas (IA p.2).
 
-## Situação dos cards em 19/11/2026
+## Revisão de 23/12/2026
+Comparação do documento R com as entregas. Ficaram lacunas em cards já concluídos, abertas como ajustes
+(cada card tem a sua seção **Precisa de confirmação**):
+
+- [#406]: ficha completa do lead médico, "quem indicou" obrigatório e data da visita (R §22).
+- [#407]: negócio aberto exige próxima ação, data e responsável (R §23).
+- [#408]: relatórios Top indicadores e visitas (R §22, §27).
+- [#409]: Taxa de Ocupação e Vacância no Executivo e no Financeiro (R §4, §27, §45).
+- [#410]: visitas recebidas e NPS da recepção na apresentação mensal (R §27, itens 8 e 10).
+
+## Situação dos cards em 23/12/2026
 
 | Card | Título | Fase | Status no board |
 |---|---|---|---|
 | [#1] | [Comercial / Atendimento] Agenda | — | Concluído |
 | [#2] | [Comercial / Atendimento] Atividades | Fase 2 — Gestão | Concluído |
 | [#4] | [Comercial / Atendimento] Confirmações | Fase 3 — Automação | Concluído |
-| [#5] | [Comercial / Atendimento] Grupos WhatsApp | — | Em revisão |
-| [#6] | [Comercial / Atendimento] Mensalidades | — | Em revisão |
-| [#7] | [Comercial / Atendimento] Negócios | Fase 2 — Gestão | Em revisão |
+| [#5] | [Comercial / Atendimento] Grupos WhatsApp | — | Concluído |
+| [#6] | [Comercial / Atendimento] Mensalidades | — | Concluído |
+| [#7] | [Comercial / Atendimento] Negócios | Fase 2 — Gestão | Concluído |
 | [#10] | [Comercial / Atendimento] Pacientes | — | Concluído |
 | [#12] | [Comercial / Atendimento] Pesquisa NPS | Fase 3 — Automação | Concluído |
 | [#13] | [Comercial / Atendimento] Pipeline | Fase 2 — Gestão | Concluído |
-| [#14] | [Comercial / Atendimento] Relatórios | Fase 2 — Gestão | Backlog |
+| [#14] | [Comercial / Atendimento] Relatórios | Fase 2 — Gestão | Concluído |
 | [#17] | [Compras / Estoque] Baixa de Insumos | Fase 2 — Gestão | Concluído |
 | [#20] | [Compras / Estoque] Estoque | Fase 2 — Gestão | Concluído |
 | [#22] | [Compras / Estoque] Lotes / Validade | Fase 2 — Gestão | Concluído |
 | [#23] | [Compras / Estoque] Pedidos em Trânsito | Fase 2 — Gestão | Concluído |
-| [#25] | [Compras / Estoque] Relatórios | Fase 2 — Gestão | Backlog |
-| [#26] | [Configurações / Gestão] Agentes IA | Fase 3 — Automação | Em revisão |
-| [#27] | [Configurações / Gestão] AI Growth | — | Em desenvolvimento |
-| [#28] | [Configurações / Gestão] Base de Conhecimento | Fase 3 — Automação | Em revisão |
-| [#29] | [Configurações / Gestão] Bypass Agente | Fase 3 — Automação | Em revisão |
+| [#25] | [Compras / Estoque] Relatórios | Fase 2 — Gestão | Concluído |
+| [#26] | [Configurações / Gestão] Agentes IA | Fase 3 — Automação | Concluído |
+| [#27] | [Configurações / Gestão] AI Growth | — | Concluído |
+| [#28] | [Configurações / Gestão] Base de Conhecimento | Fase 3 — Automação | Concluído |
+| [#29] | [Configurações / Gestão] Bypass Agente | Fase 3 — Automação | Concluído |
 | [#30] | [Configurações / Gestão] Configurações | — | Concluído |
-| [#31] | [Configurações / Gestão] Instruções Agente | Fase 3 — Automação | Em revisão |
-| [#34] | [Configurações / Gestão] Relatórios | Fase 2 — Gestão | Backlog |
+| [#31] | [Configurações / Gestão] Instruções Agente | Fase 3 — Automação | Concluído |
+| [#34] | [Configurações / Gestão] Relatórios | Fase 2 — Gestão | Concluído |
 | [#38] | [Consultório / Assistencial] Atendimento Médico | Fase 1 — Operação essencial | Concluído |
-| [#39] | [Consultório / Assistencial] Evolução por Voz | — | Em revisão |
-| [#40] | [Consultório / Assistencial] Prestadores | — | Em revisão |
-| [#42] | [Consultório / Assistencial] Receituários | Fase 1 — Operação essencial | Em revisão |
-| [#43] | [Consultório / Assistencial] Relatórios | Fase 2 — Gestão | Backlog |
-| [#44] | [Consultório / Assistencial] Soroterapia | — | Backlog |
+| [#39] | [Consultório / Assistencial] Evolução por Voz | — | Concluído |
+| [#40] | [Consultório / Assistencial] Prestadores | — | Concluído |
+| [#42] | [Consultório / Assistencial] Receituários | Fase 1 — Operação essencial | Concluído |
+| [#43] | [Consultório / Assistencial] Relatórios | Fase 2 — Gestão | Concluído |
+| [#44] | [Consultório / Assistencial] Soroterapia | — | Em revisão |
 | [#46] | [Financeiro] Conciliação | — | Em revisão |
-| [#50] | [Financeiro] Indicadores | Fase 2 — Gestão | Backlog |
-| [#52] | [Financeiro] Relatórios | Fase 2 — Gestão | Backlog |
+| [#50] | [Financeiro] Indicadores | Fase 2 — Gestão | Concluído |
+| [#52] | [Financeiro] Relatórios | Fase 2 — Gestão | Concluído |
 | [#53] | [Gestão Profissionais] Profissionais | — | Concluído |
-| [#55] | [Gestão Profissionais] Receita Profissionais | — | Backlog |
-| [#56] | [Gestão Profissionais] Relatórios | Fase 2 — Gestão | Backlog |
-| [#59] | [Painel] Busca Inteligente | Fase 4 — Inteligência | Backlog |
+| [#55] | [Gestão Profissionais] Receita Profissionais | — | Concluído |
+| [#56] | [Gestão Profissionais] Relatórios | Fase 2 — Gestão | Concluído |
+| [#59] | [Painel] Busca Inteligente | Fase 4 — Inteligência | Concluído |
 | [#60] | [Painel] Painel | — | Concluído |
-| [#61] | [Patrimônio & Pessoal] Imóveis | — | Backlog |
-| [#62] | [Patrimônio & Pessoal] Patrimônio | — | Backlog |
-| [#63] | [Patrimônio & Pessoal] Veículos | — | Backlog |
-| [#64] | [Regulatório / Qualidade] Alvarás e Licenças | — | Backlog |
-| [#65] | [Regulatório / Qualidade] Coleta Resíduos | — | Backlog |
-| [#66] | [Regulatório / Qualidade] Fiscal | — | Backlog |
-| [#68] | [Regulatório / Qualidade] Não Conformidades | — | Backlog |
-| [#69] | [Regulatório / Qualidade] Relatórios | — | Backlog |
-| [#70] | [Regulatório / Qualidade] Treinamentos | — | Backlog |
+| [#61] | [Patrimônio & Pessoal] Imóveis | — | Concluído |
+| [#62] | [Patrimônio & Pessoal] Patrimônio | — | Concluído |
+| [#63] | [Patrimônio & Pessoal] Veículos | — | Concluído |
+| [#64] | [Regulatório / Qualidade] Alvarás e Licenças | — | Concluído |
+| [#65] | [Regulatório / Qualidade] Coleta Resíduos | — | Concluído |
+| [#66] | [Regulatório / Qualidade] Fiscal | — | Concluído |
+| [#68] | [Regulatório / Qualidade] Não Conformidades | — | Concluído |
+| [#69] | [Regulatório / Qualidade] Relatórios | — | Concluído |
+| [#70] | [Regulatório / Qualidade] Treinamentos | — | Concluído |
 | [#76] | [Base] Auditoria: audit_log + interceptor | — | Concluído |
 | [#110] | [Gestão Profissionais] Salas: Cobranças e Mapa de Ocupação | — | Concluído |
 | [#115] | [Gestão Profissionais] Salas: Cobranças dos contratos | — | Concluído |
-| [#136] | [Comercial / Atendimento] Agenda: sala no agendamento e bloqueio de dupla ocupação | Fase 1 — Operação essencial | Backlog |
-| [#137] | [Comercial / Atendimento] Agenda matricial: Sala × Dia × Horário × Profissional | Fase 1 — Operação essencial | Backlog |
-| [#138] | [Gestão Profissionais] Salas: bloqueios e reservas (manutenção, reserva, cortesia, uso avulso) | Fase 1 — Operação essencial | Backlog |
-| [#139] | [Painel] Ocupação efetiva: períodos utilizados × contratados × vagos | Fase 2 — Gestão | Backlog |
-| [#140] | [Gestão Profissionais] Profissionais: cadastro operacional, clínico e comercial completo | Fase 1 — Operação essencial | Backlog |
-| [#141] | [Gestão Profissionais] Profissionais: documentos com validade (contrato, CRM, RQE, licenças, certificados) | Fase 2 — Gestão | Backlog |
-| [#142] | [Gestão Profissionais] Onboarding do profissional: checklist automático a partir do contrato | Fase 2 — Gestão | Backlog |
-| [#143] | [Gestão Profissionais] Classificação automática do parceiro: novo, ativo, estratégico, em expansão, em risco, inativo | Fase 4 — Inteligência | Backlog |
-| [#144] | [Gestão Profissionais] Profissionais: linha do tempo do relacionamento (do lead ao primeiro atendimento) | Fase 2 — Gestão | Backlog |
-| [#145] | [Comercial / Atendimento] Pesquisa de experiência do profissional (30 dias de Torres e periódica) | Fase 3 — Automação | Backlog |
-| [#146] | [Consultório / Assistencial] Encaminhamento de pacientes entre profissionais | Fase 2 — Gestão | Backlog |
-| [#147] | [Comercial / Atendimento] Recepção: tela "Atendimentos de hoje" com status rápidos e tempos de espera | Fase 1 — Operação essencial | Backlog |
-| [#148] | [Comercial / Atendimento] Pacientes: origem, indicação, consentimentos e dados de relacionamento | Fase 1 — Operação essencial | Backlog |
-| [#149] | [Comercial / Atendimento] Pacientes: alerta de possível duplicidade (telefone, e-mail, nome + nascimento) | Fase 1 — Operação essencial | Backlog |
-| [#150] | [Consultório / Assistencial] Prontuários: segregação por profissional (cada médico vê só os seus) | Fase 1 — Operação essencial | Backlog |
-| [#151] | [Consultório / Assistencial] Prontuários: exames, anexos, assinatura e histórico de alterações | Fase 1 — Operação essencial | Backlog |
-| [#152] | [Consultório / Assistencial] Prontuários: modelos por profissão e especialidade | Fase 1 — Operação essencial | Backlog |
+| [#135] | [Requisitos do cliente] Matriz de rastreabilidade: documentos de 12/11/2026 × board | — | Concluído |
+| [#136] | [Comercial / Atendimento] Agenda: sala no agendamento e bloqueio de dupla ocupação | Fase 1 — Operação essencial | Concluído |
+| [#137] | [Comercial / Atendimento] Agenda matricial: Sala × Dia × Horário × Profissional | Fase 1 — Operação essencial | Concluído |
+| [#138] | [Gestão Profissionais] Salas: bloqueios e reservas (manutenção, reserva, cortesia, uso avulso) | Fase 1 — Operação essencial | Concluído |
+| [#139] | [Painel] Ocupação efetiva: períodos utilizados × contratados × vagos | Fase 2 — Gestão | Concluído |
+| [#140] | [Gestão Profissionais] Profissionais: cadastro operacional, clínico e comercial completo | Fase 1 — Operação essencial | Concluído |
+| [#141] | [Gestão Profissionais] Profissionais: documentos com validade (contrato, CRM, RQE, licenças, certificados) | Fase 2 — Gestão | Concluído |
+| [#142] | [Gestão Profissionais] Onboarding do profissional: checklist automático a partir do contrato | Fase 2 — Gestão | Concluído |
+| [#143] | [Gestão Profissionais] Classificação automática do parceiro: novo, ativo, estratégico, em expansão, em risco, inativo | Fase 4 — Inteligência | Concluído |
+| [#144] | [Gestão Profissionais] Profissionais: linha do tempo do relacionamento (do lead ao primeiro atendimento) | Fase 2 — Gestão | Concluído |
+| [#145] | [Comercial / Atendimento] Pesquisa de experiência do profissional (30 dias de Torres e periódica) | Fase 3 — Automação | Concluído |
+| [#146] | [Consultório / Assistencial] Encaminhamento de pacientes entre profissionais | Fase 2 — Gestão | Concluído |
+| [#147] | [Comercial / Atendimento] Recepção: tela "Atendimentos de hoje" com status rápidos e tempos de espera | Fase 1 — Operação essencial | Concluído |
+| [#148] | [Comercial / Atendimento] Pacientes: origem, indicação, consentimentos e dados de relacionamento | Fase 1 — Operação essencial | Concluído |
+| [#149] | [Comercial / Atendimento] Pacientes: alerta de possível duplicidade (telefone, e-mail, nome + nascimento) | Fase 1 — Operação essencial | Concluído |
+| [#150] | [Consultório / Assistencial] Prontuários: segregação por profissional (cada médico vê só os seus) | Fase 1 — Operação essencial | Concluído |
+| [#151] | [Consultório / Assistencial] Prontuários: exames, anexos, assinatura e histórico de alterações | Fase 1 — Operação essencial | Concluído |
+| [#152] | [Consultório / Assistencial] Prontuários: modelos por profissão e especialidade | Fase 1 — Operação essencial | Concluído |
 | [#153] | [Configurações / Gestão] Usuários: vínculo do usuário ao profissional e escopo de dados | Fase 1 — Operação essencial | Concluído |
-| [#154] | [Configurações / Gestão] Perfis de acesso padrão: Administrador, Gerência, Recepção, Médico, Financeiro, Comercial | Fase 1 — Operação essencial | Backlog |
-| [#155] | [Configurações / Gestão] Auditoria: tela de consulta da trilha (quem, o quê, quando, antes e depois) | Fase 1 — Operação essencial | Backlog |
-| [#156] | [Base] LGPD e segurança: política de senhas, controle de exportação e encerramento de acesso | Fase 1 — Operação essencial | Backlog |
-| [#157] | [Base] Backup automático, redundância e restauração testada | Fase 1 — Operação essencial | Backlog |
-| [#158] | [Base] Exportação completa de dados (PDF, XLSX e CSV), inclusive prontuários e documentos | Fase 1 — Operação essencial | Backlog |
-| [#159] | [Base] Busca global por dados no ⌘K: paciente, profissional, CPF, telefone, CRM, contrato | Fase 2 — Gestão | Backlog |
-| [#160] | [Base] Central de notificações e tarefas do dia | Fase 3 — Automação | Backlog |
-| [#161] | [Base] Uso pelo celular: responsividade das telas essenciais | Fase 2 — Gestão | Backlog |
-| [#162] | [Base] Cancelamentos rastreáveis com motivos padronizados (consulta, contrato, cobrança, período, proposta) | Fase 2 — Gestão | Backlog |
-| [#163] | [Financeiro] Contas a Pagar: competência, centro de custo, documento anexo, duplicidade e divergência | Fase 2 — Gestão | Backlog |
-| [#164] | [Financeiro] Contas a Pagar: aprovação financeira antes da baixa | Fase 2 — Gestão | Backlog |
-| [#165] | [Financeiro] Contas a Receber: vínculo com contrato e profissional, baixa parcial e renegociação | Fase 1 — Operação essencial | Backlog |
-| [#166] | [Financeiro] Inadimplência: painel e régua de cobrança (3 dias antes, no vencimento, 3 e 7 dias depois) | Fase 2 — Gestão | Backlog |
-| [#167] | [Financeiro] Relatório de provisão de recebimentos (faturamento futuro dos contratos) | Fase 1 — Operação essencial | Backlog |
-| [#168] | [Gestão Profissionais] Contratos de sala: reajuste (periodicidade, percentual, histórico) e aviso de 30 dias | Fase 1 — Operação essencial | Backlog |
-| [#169] | [Compras / Estoque] Catálogo do coworking (SKU): locação mensal, período, hora, mídia indoor e eventos | Fase 2 — Gestão | Em revisão |
-| [#170] | [Painel] Visão "Hoje" da gestão e da operação, com alertas | Fase 1 — Operação essencial | Backlog |
-| [#171] | [Configurações / Gestão] Relatório mensal de apresentação da gestão (indicadores do prédio) | Fase 2 — Gestão | Em revisão |
-| [#172] | [Comercial / Atendimento] Metas comerciais: projetadas × realizadas por período | Fase 2 — Gestão | Em revisão |
-| [#173] | [Configurações / Gestão] WhatsApp multinúmero: viabilidade e autorização do provedor (validação por número) | Fase 3 — Automação | Backlog |
-| [#174] | [Comercial / Atendimento] IA de primeiro atendimento no WhatsApp: conversa, intenção e qualificação | Fase 3 — Automação | Backlog |
-| [#175] | [Comercial / Atendimento] IA: agendamento automático com horários verificados (agenda + sala) | Fase 3 — Automação | Backlog |
-| [#176] | [Comercial / Atendimento] IA: transferência para a recepção com contexto e alerta de conversa sem resposta | Fase 3 — Automação | Backlog |
-| [#177] | [Configurações / Gestão] IA: painel de monitoramento e controles de LGPD (consentimento, opt-out, auditoria) | Fase 3 — Automação | Backlog |
-| [#178] | [Base] Migração de dados do DrIntelli: pacientes, profissionais, agendas futuras, prontuários e documentos | Fase 1 — Operação essencial | Backlog |
-| [#179] | [Base] Checklist de desligamento do DrIntelli: operação em paralelo e aceite final | Fase 1 — Operação essencial | Backlog |
-| [#203] | [Compras / Estoque] Gerar pedido de compra a partir da Sugestão do Estoque | Fase 2 — Gestão | Backlog |
+| [#154] | [Configurações / Gestão] Perfis de acesso padrão: Administrador, Gerência, Recepção, Médico, Financeiro, Comercial | Fase 1 — Operação essencial | Concluído |
+| [#155] | [Configurações / Gestão] Auditoria: tela de consulta da trilha (quem, o quê, quando, antes e depois) | Fase 1 — Operação essencial | Concluído |
+| [#156] | [Base] LGPD e segurança: política de senhas, controle de exportação e encerramento de acesso | Fase 1 — Operação essencial | Concluído |
+| [#157] | [Base] Backup automático, redundância e restauração testada | Fase 1 — Operação essencial | Concluído |
+| [#158] | [Base] Exportação completa de dados (PDF, XLSX e CSV), inclusive prontuários e documentos | Fase 1 — Operação essencial | Concluído |
+| [#159] | [Base] Busca global por dados no ⌘K: paciente, profissional, CPF, telefone, CRM, contrato | Fase 2 — Gestão | Concluído |
+| [#160] | [Base] Central de notificações e tarefas do dia | Fase 3 — Automação | Em revisão |
+| [#161] | [Base] Uso pelo celular: responsividade das telas essenciais | Fase 2 — Gestão | Concluído |
+| [#162] | [Base] Cancelamentos rastreáveis com motivos padronizados (consulta, contrato, cobrança, período, proposta) | Fase 2 — Gestão | Concluído |
+| [#163] | [Financeiro] Contas a Pagar: competência, centro de custo, documento anexo, duplicidade e divergência | Fase 2 — Gestão | Concluído |
+| [#164] | [Financeiro] Contas a Pagar: aprovação financeira antes da baixa | Fase 2 — Gestão | Concluído |
+| [#165] | [Financeiro] Contas a Receber: vínculo com contrato e profissional, baixa parcial e renegociação | Fase 1 — Operação essencial | Concluído |
+| [#166] | [Financeiro] Inadimplência: painel e régua de cobrança (3 dias antes, no vencimento, 3 e 7 dias depois) | Fase 2 — Gestão | Concluído |
+| [#167] | [Financeiro] Relatório de provisão de recebimentos (faturamento futuro dos contratos) | Fase 1 — Operação essencial | Concluído |
+| [#168] | [Gestão Profissionais] Contratos de sala: reajuste (periodicidade, percentual, histórico) e aviso de 30 dias | Fase 1 — Operação essencial | Concluído |
+| [#169] | [Compras / Estoque] Catálogo do coworking (SKU): locação mensal, período, hora, mídia indoor e eventos | Fase 2 — Gestão | Concluído |
+| [#170] | [Painel] Visão "Hoje" da gestão e da operação, com alertas | Fase 1 — Operação essencial | Concluído |
+| [#171] | [Configurações / Gestão] Relatório mensal de apresentação da gestão (indicadores do prédio) | Fase 2 — Gestão | Concluído |
+| [#172] | [Comercial / Atendimento] Metas comerciais: projetadas × realizadas por período | Fase 2 — Gestão | Concluído |
+| [#173] | [Configurações / Gestão] WhatsApp multinúmero: viabilidade e autorização do provedor (validação por número) | Fase 3 — Automação | Em desenvolvimento |
+| [#174] | [Comercial / Atendimento] IA de primeiro atendimento no WhatsApp: conversa, intenção e qualificação | Fase 3 — Automação | Concluído |
+| [#175] | [Comercial / Atendimento] IA: agendamento automático com horários verificados (agenda + sala) | Fase 3 — Automação | Concluído |
+| [#176] | [Comercial / Atendimento] IA: transferência para a recepção com contexto e alerta de conversa sem resposta | Fase 3 — Automação | Concluído |
+| [#177] | [Configurações / Gestão] IA: painel de monitoramento e controles de LGPD (consentimento, opt-out, auditoria) | Fase 3 — Automação | Concluído |
+| [#178] | [Base] Migração de dados do DrIntelli: pacientes, profissionais, agendas futuras, prontuários e documentos | Fase 1 — Operação essencial | Em revisão |
+| [#179] | [Base] Checklist de desligamento do DrIntelli: operação em paralelo e aceite final | Fase 1 — Operação essencial | Em revisão |
+| [#203] | [Compras / Estoque] Gerar pedido de compra a partir da Sugestão do Estoque | Fase 2 — Gestão | Concluído |
+| [#361] | [Comercial / Atendimento] Agenda: cores por profissional, troca de status, novo paciente e almoço sem bloqueio | — | Concluído |
+| [#379] | [Financeiro] Contas a Pagar: vários anexos por conta e tela dedicada de aprovação | — | Concluído |
+| [#388] | [Consultório / Assistencial] Atendimento Médico: pagamento por Voucher (permuta) consome voucher do contrato da profissional | — | Concluído |
+| [#406] | [Comercial / Atendimento] Negócios: ficha completa do lead médico | Fase 2 — Gestão | Backlog |
+| [#407] | [Comercial / Atendimento] Negócios: exigir próxima ação, data e responsável no negócio aberto | Fase 2 — Gestão | Backlog |
+| [#408] | [Comercial / Atendimento] Relatórios: Top indicadores e visitas por nome e especialidade | Fase 2 — Gestão | Backlog |
+| [#409] | [Painel] Indicadores: ligar Taxa de Ocupação e Vacância no Executivo e no Financeiro | Fase 2 — Gestão | Backlog |
+| [#410] | [Configurações / Gestão] Apresentação mensal: visitas recebidas e NPS da recepção | Fase 2 — Gestão | Backlog |
 
-Total: 93 cards — Concluído: 18; Em revisão: 11; Em desenvolvimento: 1; Backlog: 63.
+Total: 102 cards — Concluído: 91; Em revisão: 5; Em desenvolvimento: 1; Backlog: 5.
 
 [#1]: https://github.com/s-marques/torresmedical/issues/1
 [#2]: https://github.com/s-marques/torresmedical/issues/2
@@ -354,3 +373,11 @@ Total: 93 cards — Concluído: 18; Em revisão: 11; Em desenvolvimento: 1; Back
 [#179]: https://github.com/s-marques/torresmedical/issues/179
 [#180]: https://github.com/s-marques/torresmedical/pull/180
 [#203]: https://github.com/s-marques/torresmedical/issues/203
+[#361]: https://github.com/s-marques/torresmedical/issues/361
+[#379]: https://github.com/s-marques/torresmedical/issues/379
+[#388]: https://github.com/s-marques/torresmedical/issues/388
+[#406]: https://github.com/s-marques/torresmedical/issues/406
+[#407]: https://github.com/s-marques/torresmedical/issues/407
+[#408]: https://github.com/s-marques/torresmedical/issues/408
+[#409]: https://github.com/s-marques/torresmedical/issues/409
+[#410]: https://github.com/s-marques/torresmedical/issues/410
