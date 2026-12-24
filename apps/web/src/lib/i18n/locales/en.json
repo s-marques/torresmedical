@@ -1357,7 +1357,7 @@
   },
   "relatoriosComercial": {
     "titulo": "Commercial Reports",
-    "descricao": "Conversion rate, patients without a return visit, packages and loss reasons.",
+    "descricao": "Conversion, patients without a return visit, packages, loss reasons, referrers and visits.",
     "painel": "Dashboard",
     "modulo": "Commercial",
     "relatorios": "Reports"

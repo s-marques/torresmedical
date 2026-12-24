@@ -197,7 +197,8 @@ const FUNCIONARIO = telas(
 export const LOOKUP_PERMISSOES: Readonly<Record<LookupEntidade, PermissoesLookup>> = {
   pacientes: PACIENTE,
   profissionais: PROFISSIONAL,
-  especialidades: PROFISSIONAL,
+  // Filtro "Especialidade" do relatório de visitas (#408).
+  especialidades: [...PROFISSIONAL, 'comercial-atendimento.relatorios.ver'],
   empresas: EMPRESA,
   unidades: EMPRESA,
   fornecedores: FORNECEDOR,
@@ -243,7 +244,12 @@ export const LOOKUP_PERMISSOES: Readonly<Record<LookupEntidade, PermissoesLookup
     'configuracoes-gestao.agentes-ia',
     'comercial-atendimento.campanhas',
   ),
-  usuarios: telas('comercial-atendimento.whatsapp', 'configuracoes-gestao.usuarios'),
+  // Filtro "Responsável" do relatório de visitas (#408).
+  usuarios: telas(
+    'comercial-atendimento.whatsapp',
+    'configuracoes-gestao.usuarios',
+    'comercial-atendimento.relatorios',
+  ),
   /** Negócios abertos do CRM: campo "Negócio" da Nova Atividade. */
   negocios: telas('comercial-atendimento.atividades'),
   /** Pacote do agendamento (#287). */
