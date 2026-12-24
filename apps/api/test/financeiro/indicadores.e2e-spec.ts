@@ -174,10 +174,14 @@ describe('Financeiro: Indicadores (e2e)', () => {
   it('GET: 403 sem permissão', async () => {
     const semPermissao = await criarUsuarioTeste(app, { permissoes: [] });
 
-    await http(semPermissao).get(BASE).expect(403);
+    const res = await http(semPermissao).get(BASE);
+
+    expect(res.status).toBe(403);
   });
 
   it('GET: 401 sem autenticação', async () => {
-    await request(app.getHttpServer()).get(BASE).expect(401);
+    const res = await request(app.getHttpServer()).get(BASE);
+
+    expect(res.status).toBe(401);
   });
 });
