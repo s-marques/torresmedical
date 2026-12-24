@@ -8,6 +8,7 @@ import { ComercialAtendimentoModule } from '../comercial-atendimento/comercial-a
 import { ComprasEstoqueModule } from '../compras-estoque/compras-estoque.module';
 import { ConfiguracoesGestaoModule } from '../configuracoes-gestao/configuracoes-gestao.module';
 import { GestaoProfissionaisModule } from '../gestao-profissionais/gestao-profissionais.module';
+import { OcupacaoModule } from '../painel/ocupacao/ocupacao.module';
 import { RegulatorioQualidadeModule } from '../regulatorio-qualidade/regulatorio-qualidade.module';
 import { BandeirasController } from './bandeiras/bandeiras.controller';
 import { BandeirasService } from './bandeiras/bandeiras.service';
@@ -45,6 +46,7 @@ import { RelatoriosFinanceiro } from './relatorios/relatorios-financeiro';
     forwardRef(() => GestaoProfissionaisModule),
     forwardRef(() => ConfiguracoesGestaoModule),
     forwardRef(() => ComercialAtendimentoModule),
+    forwardRef(() => OcupacaoModule),
     RegulatorioQualidadeModule,
   ],
   controllers: [

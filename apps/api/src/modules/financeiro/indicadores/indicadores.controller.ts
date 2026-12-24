@@ -6,7 +6,8 @@ import {
   type IndicadoresFinanceiros,
   type IndicadoresFinanceirosQuery,
 } from '@torres/shared';
-import { RequirePermission } from '../../../common/auth/auth.decorators';
+import { CurrentUser, RequirePermission } from '../../../common/auth/auth.decorators';
+import type { UsuarioAutenticado } from '../../../common/auth/usuario-autenticado';
 import {
   ApiErrorResponses,
   ApiZodQuery,
@@ -30,7 +31,8 @@ export class IndicadoresFinanceirosController {
   obter(
     @Query(new ZodValidationPipe(indicadoresFinanceirosQuerySchema))
     query: IndicadoresFinanceirosQuery,
+    @CurrentUser() usuario: UsuarioAutenticado,
   ): Promise<IndicadoresFinanceiros> {
-    return this.indicadores.obter(query);
+    return this.indicadores.obter(query, usuario.empresaId);
   }
 }

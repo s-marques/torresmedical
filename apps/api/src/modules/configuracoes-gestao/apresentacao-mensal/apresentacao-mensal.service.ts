@@ -10,7 +10,7 @@ import {
   type PontoIndicador,
 } from '@torres/shared';
 import { EscopoDadosService, semPermissao } from '../../../common/auth/escopo-dados.service';
-import { percentual } from '../../../common/ocupacao/calculo-ocupacao';
+import { taxaOcupacao, taxaVacancia } from '../../../common/ocupacao/calculo-ocupacao';
 import { intervaloDoPeriodo } from '../../../common/relatorios/periodo';
 import type { ConsultaRelatorio } from '../../../common/relatorios/relatorio.types';
 import { IndicadoresGestaoService } from '../../comercial-atendimento/indicadores-gestao/indicadores-gestao.service';
@@ -355,11 +355,10 @@ export class ApresentacaoMensalService {
       return this.ocupacao.calcular(filtros, periodo, empresaId);
     };
     const [atual, seguinte] = await Promise.all([calcular(mes), calcular(somarMesesDe(mes, 1))]);
-    const taxa = (parte: number, total: number) => percentual(parte, total);
     const { total } = atual.atual;
     const ant = atual.anterior.total;
-    const ocupacao = taxa(total.ocupados, total.capacidade);
-    const ocupacaoAnterior = taxa(ant.ocupados, ant.capacidade);
+    const ocupacao = taxaOcupacao(total);
+    const ocupacaoAnterior = taxaOcupacao(ant);
     const previsto = seguinte.atual.total;
     return indicador({
       id: 'ocupacao',
@@ -379,13 +378,13 @@ export class ApresentacaoMensalService {
         {
           rotulo: 'Vacância',
           chave: 'vacancia',
-          valor: taxa(total.vagos, total.capacidade),
-          anterior: taxa(ant.vagos, ant.capacidade),
+          valor: taxaVacancia(total),
+          anterior: taxaVacancia(ant),
         },
         {
           rotulo: 'Ocupação prevista (mês seguinte)',
           chave: 'ocupacao-prevista',
-          valor: taxa(previsto.ocupados, previsto.capacidade),
+          valor: taxaOcupacao(previsto),
           anterior: null,
         },
       ],

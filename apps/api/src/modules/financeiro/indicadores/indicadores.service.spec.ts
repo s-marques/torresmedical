@@ -1,5 +1,6 @@
 import type { TransactionHost } from '@nestjs-cls/transactional';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import type { OcupacaoService } from '../../painel/ocupacao/ocupacao.service';
 import type { ContratosSalaVoucherService } from '../../gestao-profissionais/salas/contratos-sala-voucher.service';
 import type { ContratosSalaCobrancaService } from '../../gestao-profissionais/salas/contratos-sala-cobranca.service';
 import {
@@ -39,12 +40,27 @@ function setup(somas: { receber: number[]; baixas?: number[]; pagar: number }) {
   } as unknown as TransactionHost<PrismaAdapter>;
   const cobrancas = { idsContasReceberDasCobrancas: jest.fn().mockResolvedValue([ID_RECORRENTE]) };
   const vouchers = { valorConsumidoNoPeriodo: jest.fn().mockResolvedValue(500) };
+  const semSalas = { capacidade: 0, ocupados: 0, vagos: 0 };
+  const ocupacao = {
+    calcular: jest
+      .fn()
+      .mockResolvedValue({ atual: { total: semSalas }, anterior: { total: semSalas } }),
+  };
   const service = new IndicadoresFinanceirosService(
     txHost,
     cobrancas as unknown as ContratosSalaCobrancaService,
     vouchers as unknown as ContratosSalaVoucherService,
+    ocupacao as unknown as OcupacaoService,
   );
-  return { service, contaReceber, contaReceberBaixa, contaPagarBaixa, cobrancas, vouchers };
+  return {
+    service,
+    contaReceber,
+    contaReceberBaixa,
+    contaPagarBaixa,
+    cobrancas,
+    vouchers,
+    ocupacao,
+  };
 }
 
 describe('IndicadoresFinanceirosService', () => {
@@ -130,6 +146,7 @@ describe('IndicadoresFinanceirosService', () => {
       formato: 'moeda',
       valor: 9070,
     });
+    // Sem salas cadastradas, ocupação e vacância também saem sem valor.
     for (const id of ['taxa-ocupacao', 'vacancia', 'novos-clientes', 'contratos-cancelados']) {
       expect(r.indicadores.find((i) => i.id === id)).toMatchObject({
         valor: null,
@@ -137,6 +154,32 @@ describe('IndicadoresFinanceirosService', () => {
         variacao: null,
       });
     }
+  });
+
+  it('obter: ocupação e vacância do mês e do anterior, pelo cálculo do Painel (#409)', async () => {
+    const { service, ocupacao } = setup({ receber: [], baixas: [], pagar: 0 });
+    ocupacao.calcular.mockResolvedValue({
+      atual: { total: { capacidade: 40, ocupados: 30, vagos: 10 } },
+      anterior: { total: { capacidade: 40, ocupados: 20, vagos: 20 } },
+    });
+
+    const r = await service.obter({ mes: '2026-10' }, 'empresa-1');
+
+    expect(ocupacao.calcular).toHaveBeenCalledWith(
+      { modo: 'mes', mes: '2026-10', base: 'competencia' },
+      { de: '2026-10-01', ate: '2026-10-31' },
+      'empresa-1',
+    );
+    expect(r.indicadores.find((i) => i.id === 'taxa-ocupacao')).toMatchObject({
+      valor: 75,
+      anterior: 50,
+      variacao: 50,
+    });
+    expect(r.indicadores.find((i) => i.id === 'vacancia')).toMatchObject({
+      valor: 25,
+      anterior: 50,
+      variacao: -50,
+    });
   });
 
   it('obter: permutas vêm dos vouchers usados no mês e no mês anterior (#388)', async () => {
