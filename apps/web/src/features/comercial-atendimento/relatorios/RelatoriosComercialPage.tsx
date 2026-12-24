@@ -3,7 +3,7 @@ import { ReportPage } from '@/components/shared/report-page/ReportPage';
 
 /**
  * Relatórios Comerciais (`/crm/relatorios`, docs/inventario/telas/comercial-atendimento-relatorios.md).
- * Os relatórios COM-01 a COM-04 vêm da API (`RelatoriosComercial`).
+ * Os relatórios COM-01 a COM-06 vêm da API (`RelatoriosComercial`).
  */
 export default function RelatoriosComercialPage() {
   const { t } = useTranslation();

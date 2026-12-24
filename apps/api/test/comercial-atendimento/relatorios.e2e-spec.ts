@@ -62,7 +62,7 @@ describe('Relatórios Comerciais (e2e)', () => {
   }
 
   describe('GET /relatorios (catálogo)', () => {
-    it('lista COM-01 a COM-04 com colunas e filtros', async () => {
+    it('lista COM-01 a COM-06 com colunas e filtros', async () => {
       const res = await http().get(BASE).expect(200);
 
       const { data } = catalogoRelatoriosSchema.parse(res.body);
@@ -71,6 +71,8 @@ describe('Relatórios Comerciais (e2e)', () => {
         ['COM-02', 'Pacientes Sem Retorno'],
         ['COM-03', 'Pacotes Acabando'],
         ['COM-04', 'Motivo de Perda'],
+        ['COM-05', 'Top Indicadores'],
+        ['COM-06', 'Visitas a Médicos'],
       ]);
       expect(data[1]?.filtros[0]?.parametro).toBe('dias');
       expect(data[2]?.filtros[0]?.parametro).toBe('saldo');
@@ -83,7 +85,12 @@ describe('Relatórios Comerciais (e2e)', () => {
 
       const res = await http(soNegocios).get(BASE).expect(200);
 
-      expect(res.body.data.map((r: { id: string }) => r.id)).toEqual(['COM-01', 'COM-04']);
+      expect(res.body.data.map((r: { id: string }) => r.id)).toEqual([
+        'COM-01',
+        'COM-04',
+        'COM-05',
+        'COM-06',
+      ]);
     });
 
     it('403 sem a permissão da tela', async () => {
@@ -271,6 +278,108 @@ describe('Relatórios Comerciais (e2e)', () => {
         { motivo: 'Preço', quantidade: 2, valorPerdido: 150.5, participacao: 66.7 },
         { motivo: 'Sem motivo informado', quantidade: 1, valorPerdido: 10, participacao: 33.3 },
       ]);
+    });
+  });
+
+  describe('COM-05: top indicadores', () => {
+    it('agrupa por quem indicou, com contratos fechados e conversão', async () => {
+      await negocio({ indicadoPor: 'Dr. João', status: 'GANHO' });
+      await negocio({ indicadoPor: 'dr.  joao' });
+      await negocio({ indicadoPor: 'Dr. João' });
+      await negocio({ indicadoPor: 'Ana' });
+      await negocio();
+      await negocio({ indicadoPor: 'Ana', deletedAt: new Date() });
+      await negocio({ indicadoPor: 'Ana', createdAt: new Date(Date.now() - 800 * DIA_MS) });
+
+      const res = await http().get(`${BASE}/COM-05`).query(PERIODO).expect(200);
+
+      expect(paginaRelatorioSchema.parse(res.body).data).toEqual([
+        { indicador: 'Dr. João', leads: 3, ganhos: 1, taxa: 33.3 },
+        { indicador: 'Ana', leads: 1, ganhos: 0, taxa: 0 },
+      ]);
+    });
+  });
+
+  describe('COM-06: visitas a médicos', () => {
+    const atividade = (negocioId: string, diasAtras: number, extra = {}) =>
+      prisma.atividadeNegocio.create({
+        data: {
+          negocioId,
+          tipo: 'VISITA',
+          titulo: 'Visita',
+          status: 'CONCLUIDA',
+          dataHora: new Date(Date.now() - diasAtras * DIA_MS),
+          ...extra,
+        },
+      });
+
+    it('soma atividades concluídas e datas da ficha, sem duplicar o mesmo dia', async () => {
+      const especialidade = await prisma.especialidade.create({ data: { nome: 'Cardiologia' } });
+      const medico = await prisma.profissional.create({
+        data: { nome: 'Dra. Teste', especialidadeId: especialidade.id },
+      });
+      const cadastrado = await negocio({
+        contatoTipo: 'PROFISSIONAL',
+        contatoId: medico.id,
+        cidade: 'Campinas',
+        responsavelId: usuario.id,
+        marcoVisitaEm: new Date(Date.now() - 10 * DIA_MS),
+      });
+      await atividade(cadastrado.id, 10);
+      await atividade(cadastrado.id, 3);
+      await atividade(cadastrado.id, 2, { status: 'PENDENTE' });
+      await atividade(cadastrado.id, 1, { status: 'CANCELADA' });
+      await negocio({
+        leadNome: 'Dr. Lead',
+        marcoVisitaEm: new Date(Date.now() - 5 * DIA_MS),
+      });
+      await negocio({ leadNome: 'Dr. Futuro', marcoVisitaEm: new Date(Date.now() + DIA_MS / 2) });
+
+      const res = await http().get(`${BASE}/COM-06`).query(PERIODO).expect(200);
+
+      const { data } = paginaRelatorioSchema.parse(res.body);
+      expect(data).toHaveLength(2);
+      expect(data[0]).toMatchObject({
+        nome: 'Dra. Teste',
+        especialidade: 'Cardiologia',
+        cidade: 'Campinas',
+        visitas: 2,
+      });
+      expect(data[0]?.responsavel).toEqual(expect.any(String));
+      expect(data[1]).toMatchObject({ nome: 'Dr. Lead', visitas: 1, responsavel: null });
+
+      for (const filtro of [{ especialidadeId: especialidade.id }, { responsavelId: usuario.id }]) {
+        const filtrado = await http()
+          .get(`${BASE}/COM-06`)
+          .query({ ...PERIODO, ...filtro })
+          .expect(200);
+        expect(filtrado.body.data.map((l: { nome: string }) => l.nome)).toEqual(['Dra. Teste']);
+      }
+    });
+
+    it('400 com filtro inválido; 403 sem ver negócios', async () => {
+      await http()
+        .get(`${BASE}/COM-06`)
+        .query({ ...PERIODO, especialidadeId: 'x' })
+        .expect(400);
+      const soTela = await criarUsuarioTeste(app, { permissoes: [TELA_VER] });
+      await http(soTela).get(`${BASE}/COM-06`).query(PERIODO).expect(403);
+      await http(soTela).get(`${BASE}/COM-05`).query(PERIODO).expect(403);
+    });
+
+    it('exporta e grava a ação EXPORT dos dois relatórios', async () => {
+      for (const id of ['COM-05', 'COM-06']) {
+        await http()
+          .get(`${BASE}/${id}/export`)
+          .query({ ...PERIODO, format: 'pdf' })
+          .expect(200);
+        await expectAudit(prisma, {
+          action: 'EXPORT',
+          entity: ENTIDADE_RELATORIO,
+          entityId: id,
+          userId: usuario.id,
+        });
+      }
     });
   });
 

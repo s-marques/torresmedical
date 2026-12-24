@@ -15,7 +15,15 @@ function criar(ultimos: { pacienteId: string; ultimoEm: Date }[] = []) {
   const findMany = jest.fn().mockResolvedValue([]);
   const txHost = { tx: { paciente: { findMany } } } as unknown as TransactionHost<PrismaAdapter>;
   const vinculados = { ultimosAtendimentos } as unknown as PacientesVinculadosService;
-  return { service: new RelatoriosComercial(txHost, vinculados), ultimosAtendimentos, findMany };
+  const service = new RelatoriosComercial(
+    txHost,
+    vinculados,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  return { service, ultimosAtendimentos, findMany };
 }
 
 describe('ordenarEPaginar', () => {
@@ -43,7 +51,7 @@ describe('ordenarEPaginar', () => {
 });
 
 describe('RelatoriosComercial', () => {
-  it('registra COM-01 a COM-04, cada um com a permissão da tela dona dos dados', () => {
+  it('registra COM-01 a COM-06, cada um com a permissão da tela dona dos dados', () => {
     const { service } = criar();
 
     expect(service.relatorios.map((r) => [r.id, r.permissao])).toEqual([
@@ -51,6 +59,8 @@ describe('RelatoriosComercial', () => {
       ['COM-02', 'comercial-atendimento.pacientes.ver'],
       ['COM-03', 'comercial-atendimento.pacotes.ver'],
       ['COM-04', 'comercial-atendimento.negocios.ver'],
+      ['COM-05', 'comercial-atendimento.negocios.ver'],
+      ['COM-06', 'comercial-atendimento.negocios.ver'],
     ]);
   });
 

@@ -9,8 +9,21 @@ import {
   type ReportDefinition,
 } from '../../../common/relatorios/relatorio.types';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import { UsuariosService } from '../../configuracoes-gestao/usuarios/usuarios.service';
+import { EspecialidadesService } from '../../gestao-profissionais/especialidades/especialidades.service';
+import { ProfissionaisService } from '../../gestao-profissionais/profissionais/profissionais.service';
 import { PacientesVinculadosService } from '../../consultorio-assistencial/pacientes-vinculados/pacientes-vinculados.service';
 import { hojeNaClinica } from '../pacotes/pacotes.service';
+import { PacientesService } from '../pacientes/pacientes.service';
+import {
+  agruparIndicadores,
+  agruparVisitas,
+  normalizarNome,
+  SEM_MEDICO,
+  type LinhaIndicador,
+  type LinhaVisita,
+  type Visita,
+} from './indicadores-visitas';
 
 export const SEM_ORIGEM = 'Sem origem';
 export const SEM_MOTIVO = 'Sem motivo informado';
@@ -36,6 +49,20 @@ const FILTRO_SALDO: FiltroRelatorio = {
     valor: String(s),
     rotulo: s === 1 ? '1 sessão' : `${s} sessões`,
   })),
+};
+
+const FILTRO_ESPECIALIDADE: FiltroRelatorio = {
+  tipo: 'entidade',
+  parametro: 'especialidadeId',
+  rotulo: 'Especialidade',
+  entidade: 'especialidades',
+};
+
+const FILTRO_RESPONSAVEL: FiltroRelatorio = {
+  tipo: 'entidade',
+  parametro: 'responsavelId',
+  rotulo: 'Responsável',
+  entidade: 'usuarios',
 };
 
 export interface LinhaConversao {
@@ -73,6 +100,31 @@ export interface LinhaMotivoPerda {
   participacao: number;
 }
 
+/** Contato profissional ou paciente; sem contato, o "Nome do lead" ou o título do negócio. */
+function identificarMedico(
+  negocio: {
+    id: string;
+    titulo: string;
+    leadNome: string | null;
+    contatoTipo: 'PACIENTE' | 'PROFISSIONAL' | null;
+    contatoId: string | null;
+  } | null,
+  nomes: {
+    pacientes: ReadonlyMap<string, string>;
+    profissionais: ReadonlyMap<string, string>;
+  },
+): { chaveMedico: string; nome: string } {
+  if (!negocio) return { chaveMedico: 'sem', nome: SEM_MEDICO };
+  const { contatoTipo, contatoId, leadNome } = negocio;
+  if (contatoTipo && contatoId) {
+    const mapa = contatoTipo === 'PACIENTE' ? nomes.pacientes : nomes.profissionais;
+    const nome = mapa.get(contatoId);
+    if (nome) return { chaveMedico: `${contatoTipo}:${contatoId}`, nome };
+  }
+  if (leadNome) return { chaveMedico: `lead:${normalizarNome(leadNome)}`, nome: leadNome };
+  return { chaveMedico: `negocio:${negocio.id}`, nome: negocio.titulo };
+}
+
 const percentual = (parte: number, total: number): number =>
   total === 0 ? 0 : Math.round((parte / total) * 1000) / 10;
 
@@ -101,7 +153,7 @@ export function ordenarEPaginar<T extends object>(
 }
 
 /**
- * Relatórios da tela Relatórios Comerciais (`/crm/relatorios`): COM-01 a COM-04. Cada um usa a
+ * Relatórios da tela Relatórios Comerciais (`/crm/relatorios`): COM-01 a COM-06. Cada um usa a
  * consulta do dono dos dados (negócios, pacotes, pacientes) e respeita o período De/Até.
  */
 @Injectable()
@@ -111,12 +163,18 @@ export class RelatoriosComercial implements ProvedorRelatorios {
   constructor(
     private readonly txHost: TransactionHost<PrismaAdapter>,
     private readonly vinculados: PacientesVinculadosService,
+    private readonly pacientes: PacientesService,
+    private readonly profissionais: ProfissionaisService,
+    private readonly especialidades: EspecialidadesService,
+    private readonly usuarios: UsuariosService,
   ) {
     this.relatorios = [
       this.conversaoPorOrigem(),
       this.pacientesSemRetorno(),
       this.pacotesAcabando(),
       this.motivosDePerda(),
+      this.topIndicadores(),
+      this.visitas(),
     ];
   }
 
@@ -228,6 +286,106 @@ export class RelatoriosComercial implements ProvedorRelatorios {
       valorPerdido: Number(g._sum.valor ?? 0),
       participacao: percentual(g._count._all, total),
     }));
+  }
+
+  /** COM-05: quem indicou os negócios criados no período (`indicadoPor`). */
+  async linhasIndicadores({ intervalo }: ConsultaRelatorio): Promise<LinhaIndicador[]> {
+    const negocios = await this.txHost.tx.negocio.findMany({
+      where: { deletedAt: null, createdAt: intervalo, indicadoPor: { not: null } },
+      select: { indicadoPor: true, status: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return agruparIndicadores(negocios);
+  }
+
+  /**
+   * COM-06: visitas feitas no período, por médico. Soma as atividades Visita concluídas e a data
+   * da visita da ficha do lead (até agora: data futura ainda não é visita feita).
+   */
+  async linhasVisitas(
+    { intervalo, filtros }: ConsultaRelatorio,
+    agora = new Date(),
+  ): Promise<LinhaVisita[]> {
+    const ate = agora < intervalo.lt ? agora : intervalo.lt;
+    const campos = {
+      id: true,
+      titulo: true,
+      leadNome: true,
+      contatoTipo: true,
+      contatoId: true,
+      especialidadeId: true,
+      cidade: true,
+      responsavelId: true,
+    } as const;
+    const [atividades, fichas] = await Promise.all([
+      this.txHost.tx.atividadeNegocio.findMany({
+        where: {
+          deletedAt: null,
+          tipo: 'VISITA',
+          status: 'CONCLUIDA',
+          dataHora: intervalo,
+          OR: [{ negocioId: null }, { negocio: { deletedAt: null } }],
+        },
+        select: { id: true, dataHora: true, responsavelId: true, negocio: { select: campos } },
+      }),
+      this.txHost.tx.negocio.findMany({
+        where: { deletedAt: null, marcoVisitaEm: { gte: intervalo.gte, lt: ate } },
+        select: { ...campos, marcoVisitaEm: true },
+      }),
+    ]);
+
+    const registros = [
+      ...atividades.map((a) => ({
+        negocio: a.negocio,
+        origem: a.negocio?.id ?? a.id,
+        em: a.dataHora,
+        responsavelId: a.responsavelId ?? a.negocio?.responsavelId ?? null,
+      })),
+      ...fichas.flatMap((n) =>
+        n.marcoVisitaEm
+          ? [{ negocio: n, origem: n.id, em: n.marcoVisitaEm, responsavelId: n.responsavelId }]
+          : [],
+      ),
+    ];
+
+    const negocios = registros.flatMap((r) => (r.negocio ? [r.negocio] : []));
+    const ids = (tipo: 'PACIENTE' | 'PROFISSIONAL') =>
+      negocios.flatMap((n) => (n.contatoTipo === tipo && n.contatoId ? [n.contatoId] : []));
+    const [pacientes, profissionais, cadastros, usuarios] = await Promise.all([
+      this.pacientes.nomesPorIds(ids('PACIENTE')),
+      this.profissionais.nomesPorIds(ids('PROFISSIONAL')),
+      this.profissionais.fichasPorIds(ids('PROFISSIONAL')),
+      this.usuarios.nomesPorIds(
+        registros.flatMap((r) => (r.responsavelId ? [r.responsavelId] : [])),
+      ),
+    ]);
+    const especialidades = await this.especialidades.nomesPorIds(
+      negocios.flatMap((n) => (n.especialidadeId ? [n.especialidadeId] : [])),
+    );
+
+    const visitas = registros.map(({ negocio, origem, em, responsavelId }): Visita => {
+      const medico = identificarMedico(negocio, { pacientes, profissionais });
+      // Com contato profissional, a especialidade é a do cadastro (como na ficha, #406).
+      const cadastro =
+        negocio?.contatoTipo === 'PROFISSIONAL' && negocio.contatoId
+          ? cadastros.get(negocio.contatoId)
+          : undefined;
+      const especialidadeId = cadastro?.especialidadeId ?? negocio?.especialidadeId ?? null;
+      return {
+        origem,
+        dia: hojeNaClinica(em),
+        em,
+        ...medico,
+        especialidadeId,
+        especialidade:
+          cadastro?.especialidade ??
+          (especialidadeId ? (especialidades.get(especialidadeId) ?? null) : null),
+        cidade: negocio?.cidade ?? null,
+        responsavelId,
+        responsavel: responsavelId ? (usuarios.get(responsavelId) ?? null) : null,
+      };
+    });
+    return agruparVisitas(visitas, filtros);
   }
 
   private async nomesOrigens(ids: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -387,6 +545,93 @@ export class RelatoriosComercial implements ProvedorRelatorios {
       buscar: async (consulta, pagina) =>
         ordenarEPaginar(await this.linhasMotivosPerda(consulta), consulta.sort, pagina),
       contar: async (consulta) => (await this.linhasMotivosPerda(consulta)).length,
+    });
+  }
+
+  private topIndicadores(): ReportDefinition {
+    return definirRelatorio<LinhaIndicador>({
+      id: 'COM-05',
+      nome: 'Top Indicadores',
+      permissao: 'comercial-atendimento.negocios.ver',
+      colunas: [
+        {
+          key: 'indicador',
+          header: 'Indicador',
+          value: (l) => l.indicador,
+          width: 3,
+          ordenavel: true,
+        },
+        {
+          key: 'leads',
+          header: 'Leads indicados',
+          type: 'number',
+          value: (l) => l.leads,
+          ordenavel: true,
+        },
+        {
+          key: 'ganhos',
+          header: 'Contratos fechados',
+          type: 'number',
+          value: (l) => l.ganhos,
+          ordenavel: true,
+        },
+        {
+          key: 'taxa',
+          header: 'Conversão (%)',
+          type: 'number',
+          value: (l) => l.taxa,
+          ordenavel: true,
+        },
+      ],
+      ordenacaoPadrao: 'leads:desc',
+      buscar: async (consulta, pagina) =>
+        ordenarEPaginar(await this.linhasIndicadores(consulta), consulta.sort, pagina),
+      contar: async (consulta) => (await this.linhasIndicadores(consulta)).length,
+    });
+  }
+
+  private visitas(): ReportDefinition {
+    return definirRelatorio<LinhaVisita>({
+      id: 'COM-06',
+      nome: 'Visitas a Médicos',
+      permissao: 'comercial-atendimento.negocios.ver',
+      colunas: [
+        { key: 'nome', header: 'Nome', value: (l) => l.nome, width: 3, ordenavel: true },
+        {
+          key: 'especialidade',
+          header: 'Especialidade',
+          value: (l) => l.especialidade,
+          width: 2,
+          ordenavel: true,
+        },
+        { key: 'cidade', header: 'Cidade', value: (l) => l.cidade, width: 2, ordenavel: true },
+        {
+          key: 'responsavel',
+          header: 'Responsável',
+          value: (l) => l.responsavel,
+          width: 2,
+          ordenavel: true,
+        },
+        {
+          key: 'visitas',
+          header: 'Visitas',
+          type: 'number',
+          value: (l) => l.visitas,
+          ordenavel: true,
+        },
+        {
+          key: 'ultimaVisita',
+          header: 'Última visita',
+          type: 'date',
+          value: (l) => l.ultimaVisita,
+          ordenavel: true,
+        },
+      ],
+      ordenacaoPadrao: 'visitas:desc',
+      filtros: [FILTRO_ESPECIALIDADE, FILTRO_RESPONSAVEL],
+      buscar: async (consulta, pagina) =>
+        ordenarEPaginar(await this.linhasVisitas(consulta), consulta.sort, pagina),
+      contar: async (consulta) => (await this.linhasVisitas(consulta)).length,
     });
   }
 }

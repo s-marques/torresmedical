@@ -1245,7 +1245,7 @@
   },
   "relatoriosComercial": {
     "titulo": "Relatórios Comerciais",
-    "descricao": "Taxa de conversão, pacientes sem retorno, pacotes e motivos de perda.",
+    "descricao": "Conversão, pacientes sem retorno, pacotes, motivos de perda, indicadores e visitas.",
     "painel": "Painel",
     "modulo": "Comercial",
     "relatorios": "Relatórios"
