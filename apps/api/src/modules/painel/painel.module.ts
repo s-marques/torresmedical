@@ -18,7 +18,7 @@ import { BuscaController } from './busca/busca.controller';
 import { BuscaService } from './busca/busca.service';
 import { DashboardController } from './dashboard/dashboard.controller';
 import { DashboardService } from './dashboard/dashboard.service';
-import { OcupacaoService } from './ocupacao/ocupacao.service';
+import { OcupacaoModule } from './ocupacao/ocupacao.module';
 
 /** Módulo PAINEL do inventário. Só consome dados dos outros módulos, por services exportados. */
 @Module({
@@ -28,11 +28,11 @@ import { OcupacaoService } from './ocupacao/ocupacao.service';
     ConfiguracoesGestaoModule,
     FinanceiroModule,
     GestaoProfissionaisModule,
+    OcupacaoModule,
   ],
   controllers: [DashboardController, AlertasController, BuscaController, AssistenteController],
   providers: [
     DashboardService,
-    OcupacaoService,
     BuscaService,
     // Assistente Inteligente (#59): o provedor de IA é trocável por este token.
     AssistenteService,
@@ -51,6 +51,6 @@ import { OcupacaoService } from './ocupacao/ocupacao.service';
     },
   ],
   // Ocupação no relatório mensal da gestão (#171).
-  exports: [OcupacaoService],
+  exports: [OcupacaoModule],
 })
 export class PainelModule {}

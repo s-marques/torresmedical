@@ -8,9 +8,11 @@ import {
   type IndicadoresFinanceirosQuery,
 } from '@torres/shared';
 import type { Prisma } from '../../../generated/prisma/client';
+import { taxaOcupacao, taxaVacancia } from '../../../common/ocupacao/calculo-ocupacao';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ContratosSalaCobrancaService } from '../../gestao-profissionais/salas/contratos-sala-cobranca.service';
 import { ContratosSalaVoucherService } from '../../gestao-profissionais/salas/contratos-sala-voucher.service';
+import { OcupacaoService } from '../../painel/ocupacao/ocupacao.service';
 import { DO_TORRES, NAO_EXCLUIDAS } from '../conta-financeira';
 
 /** Base do período: `competencia` pelo vencimento; `recebimento` pela data do recebimento. */
@@ -82,7 +84,23 @@ function moeda(
   };
 }
 
-/** Sem fonte de dados ainda (ocupação #139 e clientes): sai sem valor ("—"). */
+function percentualDaOcupacao(
+  id: string,
+  valor: number | null,
+  anterior: number | null,
+): IndicadorFinanceiro {
+  return {
+    id,
+    secao: 'ocupacao-salas',
+    formato: 'percentual',
+    valor,
+    anterior,
+    variacao: variacaoPercentual(valor, anterior),
+    detalhe: null,
+  };
+}
+
+/** Sem fonte de dados ainda (clientes): sai sem valor ("—"). */
 function semFonte(
   id: string,
   secao: IndicadorFinanceiro['secao'],
@@ -136,16 +154,24 @@ export class IndicadoresFinanceirosService {
     private readonly cobrancas: ContratosSalaCobrancaService,
     @Inject(forwardRef(() => ContratosSalaVoucherService))
     private readonly vouchers: ContratosSalaVoucherService,
+    @Inject(forwardRef(() => OcupacaoService))
+    private readonly ocupacao: OcupacaoService,
   ) {}
 
-  async obter(query: IndicadoresFinanceirosQuery): Promise<IndicadoresFinanceiros> {
+  async obter(
+    query: IndicadoresFinanceirosQuery,
+    empresaId?: string,
+  ): Promise<IndicadoresFinanceiros> {
     const mes = query.mes ?? mesAtual();
     const mesAnterior = mesAnteriorDe(mes);
     const [a, b] = [limitesDoMes(mes), limitesDoMes(mesAnterior)];
-    const [atual, anterior] = await Promise.all([
+    const [atual, anterior, ocupacao] = await Promise.all([
       this.calcular(a.de, a.ate, 'competencia'),
       this.calcular(b.de, b.ate, 'competencia'),
+      // Mesmo cálculo da aba Ocupação do Painel (#409), que já traz o mês anterior.
+      this.ocupacao.calcular({ modo: 'mes', mes, base: 'competencia' }, a, empresaId),
     ]);
+    const [salas, salasAntes] = [ocupacao.atual.total, ocupacao.anterior.total];
 
     return {
       mes,
@@ -165,8 +191,8 @@ export class IndicadoresFinanceirosService {
           atual.resultadoOperacional,
           anterior.resultadoOperacional,
         ),
-        semFonte('taxa-ocupacao', 'ocupacao-salas', 'percentual'),
-        semFonte('vacancia', 'ocupacao-salas', 'percentual'),
+        percentualDaOcupacao('taxa-ocupacao', taxaOcupacao(salas), taxaOcupacao(salasAntes)),
+        percentualDaOcupacao('vacancia', taxaVacancia(salas), taxaVacancia(salasAntes)),
         moeda('permutas', 'ocupacao-salas', atual.permutas, anterior.permutas),
         semFonte('novos-clientes', 'clientes', 'inteiro'),
         semFonte('contratos-cancelados', 'clientes', 'inteiro'),

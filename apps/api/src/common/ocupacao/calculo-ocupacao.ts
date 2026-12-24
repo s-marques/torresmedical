@@ -90,6 +90,18 @@ export function percentual(parte: number, total: number): number | null {
   return total === 0 ? null : Math.round((parte / total) * 1000) / 10;
 }
 
+/**
+ * Taxa de Ocupação (confirmada pelo dev na #409): períodos ocupados (contratados, utilizados ou
+ * reservados) sobre a capacidade. Com a Vacância, soma 100%.
+ */
+export function taxaOcupacao(c: Contagem): number | null {
+  return percentual(c.ocupados, c.capacidade);
+}
+
+export function taxaVacancia(c: Contagem): number | null {
+  return percentual(c.vagos, c.capacidade);
+}
+
 function minutos(hora: string): number {
   const [h = 0, m = 0] = hora.split(':').map(Number);
   return h * 60 + m;

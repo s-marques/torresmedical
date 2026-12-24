@@ -1,5 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
-import { apiErrorSchema, indicadoresFinanceirosSchema } from '@torres/shared';
+import {
+  apiErrorSchema,
+  dashboardPainelSchema,
+  indicadoresFinanceirosSchema,
+} from '@torres/shared';
 import request from 'supertest';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth';
@@ -104,6 +108,61 @@ describe('Financeiro: Indicadores (e2e)', () => {
       anterior: 150,
       variacao: 100,
     });
+  });
+
+  it('GET: ocupação e vacância iguais às da aba Ocupação do Painel no mesmo mês (#409)', async () => {
+    const sala = await prisma.sala.create({ data: { nome: 'Sala Teste' } });
+    const profissional = await prisma.profissional.create({
+      data: { nome: 'Profissional Teste', corCalendario: 'verde' },
+    });
+    await prisma.contratoSala.create({
+      data: {
+        salaId: sala.id,
+        modalidade: 'MENSAL',
+        locatarioTipo: 'PROFISSIONAL',
+        profissionalId: profissional.id,
+        valorUnitario: 1500,
+        dataInicio: new Date('2026-10-01T00:00:00Z'),
+        dias: { create: [{ diaSemana: 4, inicio: '08:00', fim: '12:00' }] },
+      },
+    });
+    const quem = await criarUsuarioTeste(app, {
+      permissoes: ['financeiro.indicadores.ver', 'painel.painel.ver'],
+    });
+
+    const indicadores = indicadoresFinanceirosSchema.parse(
+      (await http(quem).get(BASE).query({ mes: '2026-10' }).expect(200)).body,
+    );
+    const painel = async (aba: string) =>
+      dashboardPainelSchema
+        .parse(
+          (
+            await http(quem)
+              .get(`/api/painel/dashboard/${aba}`)
+              .query({ mes: '2026-10' })
+              .expect(200)
+          ).body,
+        )
+        .secoes.flatMap((s) => s.blocos);
+    const kpi = (blocos: Awaited<ReturnType<typeof painel>>, id: string) => {
+      const bloco = blocos.find((b) => b.tipo === 'kpi' && b.id === id);
+      return bloco?.tipo === 'kpi' ? bloco.valor : undefined;
+    };
+    const [abaOcupacao, abaExecutivo] = [await painel('ocupacao'), await painel('executivo')];
+
+    const vacancia = kpi(abaOcupacao, 'vacancia') as number;
+    const ocupacao = valor(indicadores, 'taxa-ocupacao') as number;
+    expect(ocupacao).toBeGreaterThan(0);
+    expect(valor(indicadores, 'vacancia')).toBe(vacancia);
+    expect(ocupacao + vacancia).toBeCloseTo(100, 0);
+    expect(kpi(abaExecutivo, 'taxa-ocupacao')).toBe(ocupacao);
+    const meta = abaExecutivo.find((b) => b.tipo === 'meta-vs-atual');
+    expect(meta?.tipo === 'meta-vs-atual' && meta.indicadores).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'taxa-ocupacao', atual: ocupacao }),
+        expect.objectContaining({ id: 'vacancia', atual: vacancia }),
+      ]),
+    );
   });
 
   it('GET: 400 com mês inválido', async () => {

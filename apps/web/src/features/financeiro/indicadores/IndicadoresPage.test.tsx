@@ -79,6 +79,22 @@ describe('Indicadores Financeiros (/financeiro/indicadores)', () => {
     expect(screen.queryByTestId('variacao-taxa-ocupacao')).not.toBeInTheDocument();
   });
 
+  it('ocupação e vacância mostram percentual, mês anterior e variação (#409)', async () => {
+    const ocupacao = [
+      card('taxa-ocupacao', 'ocupacao-salas', 'percentual', 75, 50, 50),
+      card('vacancia', 'ocupacao-salas', 'percentual', 25, 50, -50),
+    ];
+    renderTela({
+      ...DADOS,
+      indicadores: DADOS.indicadores.map((i) => ocupacao.find((o) => o.id === i.id) ?? i),
+    });
+
+    expect(await screen.findByTestId('valor-taxa-ocupacao')).toHaveTextContent('75');
+    expect(screen.getByTestId('anterior-taxa-ocupacao')).toHaveTextContent('50');
+    // Vacância: menor é melhor.
+    expect(screen.getByTestId('variacao-vacancia')).toHaveClass('text-emerald-700');
+  });
+
   it('queda de despesa é bom (verde) e queda de faturamento é ruim (vermelho)', async () => {
     renderTela();
 

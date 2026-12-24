@@ -174,7 +174,7 @@ describe('DashboardService', () => {
     expect(pacientes.contar).not.toHaveBeenCalled();
   });
 
-  it('ocupação: calcula com os filtros, o período e a empresa; as outras abas não calculam', async () => {
+  it('ocupação: calcula com os filtros, o período e a empresa; o Executivo também (#409), as demais não', async () => {
     const { service, ocupacao } = setup();
     const filtros = { ...FILTROS, salaId: '11111111-1111-4111-8111-111111111111' };
 
@@ -188,7 +188,7 @@ describe('DashboardService', () => {
     expect(valorDoKpi(secoes, 'total-periodos')).toBe(0);
     expect(valorDoKpi(secoes, 'taxa-uso')).toBeNull();
     await service.obter('executivo', FILTROS);
-    expect(ocupacao.calcular).toHaveBeenCalledTimes(1);
+    expect(ocupacao.calcular).toHaveBeenCalledTimes(2);
   });
 
   it('financeiro: receita e despesa vêm do service de Indicadores, com o período e a base', async () => {
@@ -224,7 +224,7 @@ describe('DashboardService', () => {
     },
   );
 
-  it('as outras abas não calculam os indicadores financeiros', async () => {
+  it('o Executivo também (#409), as demais não os indicadores financeiros', async () => {
     const { service, indicadores } = setup();
 
     await service.obter('executivo', FILTROS);
@@ -294,6 +294,28 @@ describe('DashboardService', () => {
     await service.obter('comercial', FILTROS);
 
     expect(classificacao.resumo).not.toHaveBeenCalled();
+  });
+
+  it('executivo: Taxa de Ocupação e Vacância vêm do cálculo da aba Ocupação (#409)', async () => {
+    const { service, ocupacao } = setup();
+    const total = { ...SEM_DADOS.total, capacidade: 40, ocupados: 30, vagos: 10 };
+    ocupacao.calcular.mockResolvedValue({ ...OCUPACAO, atual: { ...SEM_DADOS, total } });
+
+    const { secoes } = await service.obter('executivo', FILTROS, 'empresa-1');
+
+    expect(ocupacao.calcular).toHaveBeenCalledWith(
+      FILTROS,
+      { de: '2026-10-01', ate: '2026-10-31' },
+      'empresa-1',
+    );
+    expect(valorDoKpi(secoes, 'taxa-ocupacao')).toBe(75);
+    const meta = secoes.flatMap((s) => s.blocos).find((b) => b.tipo === 'meta-vs-atual');
+    expect(meta?.tipo === 'meta-vs-atual' && meta.indicadores).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'taxa-ocupacao', atual: 75 }),
+        expect.objectContaining({ id: 'vacancia', atual: 25 }),
+      ]),
+    );
   });
 
   it('executivo: metas da tabela Meta vs Atual', async () => {

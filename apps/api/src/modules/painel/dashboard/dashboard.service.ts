@@ -77,7 +77,9 @@ export class DashboardService {
         aba === 'pacientes' ? this.pacientes.contar() : 0,
         // Mesma fonte da tela Financeiro > Indicadores (issue #50).
         aba === 'financeiro' ? this.indicadores.calcular(periodo.de, periodo.ate, base) : null,
-        aba === 'ocupacao' ? this.ocupacao.calcular(filtros, periodo, empresaId) : null,
+        aba === 'ocupacao' || aba === 'executivo'
+          ? this.ocupacao.calcular(filtros, periodo, empresaId)
+          : null,
         aba === 'executivo' ? this.classificacao.resumo() : null,
         aba === 'hoje' ? this.carregarHoje(periodo) : null,
         aba === 'executivo' ? this.indicadores.valorPermutas(periodo.de, periodo.ate) : null,
