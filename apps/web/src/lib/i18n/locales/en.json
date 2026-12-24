@@ -3458,5 +3458,45 @@
       "acao": "Pay with voucher",
       "descricao": "{{saldo}} of {{total}} vouchers available on the professional's barter contract. Payment is registered on the appointment's Payment tab."
     }
+  },
+  "fichaLead": {
+    "titulo": "Lead details",
+    "leadNome": "Lead name",
+    "especialidade": "Specialty",
+    "telefone": "Phone",
+    "cidade": "City",
+    "instagram": "Instagram",
+    "ondeAtende": "Where they practice",
+    "necessidade": "Need",
+    "frequencia": "Desired frequency",
+    "dias": "Days",
+    "periodos": "Time of day",
+    "objecao": "Objection",
+    "interesse": "Interest",
+    "indicadoPor": "Referred by",
+    "quemIndicou": "Who referred",
+    "dataVisita": "Visit date",
+    "dataVisitaAjuda": "Creates a follow-up for the day after the visit.",
+    "naoInformado": "Not informed",
+    "doCadastro": "Specialty and phone come from the professional's record.",
+    "dia": {
+      "SEG": "Monday",
+      "TER": "Tuesday",
+      "QUA": "Wednesday",
+      "QUI": "Thursday",
+      "SEX": "Friday",
+      "SAB": "Saturday",
+      "DOM": "Sunday"
+    },
+    "periodo": {
+      "MANHA": "Morning",
+      "TARDE": "Afternoon",
+      "NOITE": "Evening"
+    },
+    "nivel": {
+      "BAIXO": "Low",
+      "MEDIO": "Medium",
+      "ALTO": "High"
+    }
   }
 }

@@ -15,6 +15,8 @@ const N1 = '00000000-0000-4000-8000-0000000000c1';
 const N2 = '00000000-0000-4000-8000-0000000000c2';
 const N3 = '00000000-0000-4000-8000-0000000000c3';
 const ATIVIDADE = '00000000-0000-4000-8000-0000000000d1';
+const ORIGEM_INDICACAO = '00000000-0000-4000-8000-0000000000e1';
+const ORIGEM_PROSPECCAO = '00000000-0000-4000-8000-0000000000e2';
 const MOTIVO = '00000000-0000-4000-8000-0000000000e1';
 const USUARIO = '00000000-0000-4000-8000-0000000000f1';
 
@@ -84,6 +86,20 @@ function negocio(parcial: Partial<Negocio> = {}): Negocio {
     },
     situacaoAcao: 'EM_DIA',
     createdAt: '2026-11-01T12:00:00.000Z',
+    leadNome: null,
+    especialidadeId: null,
+    especialidade: null,
+    cidade: null,
+    telefone: null,
+    instagram: null,
+    ondeAtende: null,
+    necessidade: null,
+    frequencia: null,
+    dias: [],
+    periodos: [],
+    objecao: null,
+    interesse: null,
+    dataVisita: null,
     ...parcial,
   };
 }
@@ -150,6 +166,8 @@ function api({ usuario = USUARIO_TESTE } = {}) {
           ? escrever(`${API}/pipelines`, { ...PIPELINES[1], id: P2 })(init)
           : json(PIPELINES),
       [`${API}/quadro`]: () => json(QUADRO),
+      [`${API}/regras-ficha`]: () =>
+        json({ origemIndicacaoId: ORIGEM_INDICACAO, origemProspeccaoId: ORIGEM_PROSPECCAO }),
       [`${API}/motivos-perda`]: (init) =>
         init?.method === 'POST'
           ? escrever(`${API}/motivos-perda`, {
@@ -222,6 +240,16 @@ async function abrirMenu(user: ReturnType<typeof userEvent.setup>, titulo: strin
 }
 
 describe('Pipeline (/crm)', () => {
+  it('Novo Negócio traz a ficha do lead (#406)', async () => {
+    const { user } = renderTela();
+    await screen.findByRole('heading', { name: 'CRM — Pipeline' });
+    await user.click(await screen.findByRole('button', { name: 'Novo Negócio' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Negócio' });
+    expect(within(modal).getByRole('group', { name: 'Ficha do lead' })).toBeInTheDocument();
+    expect(within(modal).getByLabelText('Nome do lead')).toBeInTheDocument();
+    expect(within(modal).getByLabelText(/Indicado por/)).toBeInTheDocument();
+  });
+
   it('mostra cabeçalho, ações, colunas, cartões e totais', async () => {
     renderTela();
     expect(await screen.findByRole('heading', { name: 'CRM — Pipeline' })).toBeInTheDocument();

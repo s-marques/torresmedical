@@ -74,6 +74,7 @@ export function CartaoNegocio({ negocio, estagios, ...acoes }: Readonly<CartaoNe
       : null;
   const proxima = negocio.proximaAtividade;
   const outrosEstagios = estagios.filter((e) => e.id !== negocio.estagioId);
+  const lead = [negocio.especialidade, negocio.cidade].filter(Boolean).join(' · ');
 
   return (
     <article
@@ -165,8 +166,9 @@ export function CartaoNegocio({ negocio, estagios, ...acoes }: Readonly<CartaoNe
       </p>
       <p className="flex items-center gap-1.5 text-muted-foreground">
         <UserIcon className="size-3.5" aria-hidden />
-        <span className="truncate">{negocio.contato ?? '-'}</span>
+        <span className="truncate">{negocio.contato ?? negocio.leadNome ?? '-'}</span>
       </p>
+      {lead && <p className="truncate text-xs text-muted-foreground">{lead}</p>}
       {negocio.responsavel && (
         <p className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
           <UserIcon className="size-3.5" aria-hidden />

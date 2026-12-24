@@ -37,6 +37,7 @@ export * from './schemas/configuracoes-gestao/exportacao-lote';
 export * from './schemas/configuracoes-gestao/canal-whatsapp';
 export * from './schemas/configuracoes-gestao/integracao-whatsapp';
 export * from './schemas/comercial-atendimento/crm-config';
+export * from './schemas/comercial-atendimento/ficha-lead';
 export * from './schemas/comercial-atendimento/negocio';
 export * from './schemas/comercial-atendimento/atividade';
 export * from './schemas/comercial-atendimento/meta-comercial';

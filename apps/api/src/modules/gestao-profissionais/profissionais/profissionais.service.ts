@@ -89,6 +89,12 @@ export const PROFISSIONAL_EXPORT_DEFINITIONS: readonly ExportColumn<
   { key: 'ativo', header: 'Status', value: (p) => (p.ativo ? 'Ativo' : 'Inativo') },
 ];
 
+export interface FichaProfissional {
+  telefone: string | null;
+  especialidadeId: string | null;
+  especialidade: string | null;
+}
+
 /** Profissional (médico, dentista, nutricionista…) do módulo Gestão Profissionais. */
 @Injectable()
 export class ProfissionaisService extends EntidadeLookupService<
@@ -346,6 +352,30 @@ export class ProfissionaisService extends EntidadeLookupService<
   /** Profissional não excluído (ativo ou inativo), para as telas de agenda do cadastro. */
   async garantirExiste(id: string): Promise<void> {
     await this.buscar(id);
+  }
+
+  /** Especialidade e telefone do cadastro, para a ficha do lead no CRM (issue #406). */
+  async fichasPorIds(ids: readonly string[]): Promise<ReadonlyMap<string, FichaProfissional>> {
+    if (ids.length === 0) return new Map();
+    const profissionais = await this.txHost.tx.profissional.findMany({
+      where: { id: { in: [...new Set(ids)] }, ...NAO_EXCLUIDOS },
+      select: {
+        id: true,
+        telefone: true,
+        especialidadeId: true,
+        especialidade: { select: { nome: true } },
+      },
+    });
+    return new Map(
+      profissionais.map((p) => [
+        p.id,
+        {
+          telefone: p.telefone,
+          especialidadeId: p.especialidadeId,
+          especialidade: p.especialidade?.nome ?? null,
+        },
+      ]),
+    );
   }
 
   /** Nome dos profissionais não excluídos entre os ids (cartões do CRM). */

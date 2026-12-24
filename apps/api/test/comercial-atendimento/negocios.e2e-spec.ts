@@ -538,6 +538,146 @@ describe('Negócios (e2e)', () => {
     });
   });
 
+  describe('ficha do lead médico (#406)', () => {
+    const origem = async (codigo: string, nome: string) =>
+      (await prisma.origemCliente.create({ data: { nome, codigo, ordem: 1 } })).id;
+
+    it('grava, devolve, busca e audita todos os campos', async () => {
+      const especialidade = await prisma.especialidade.create({
+        data: { nome: 'Especialidade Fictícia' },
+      });
+      const ficha = {
+        leadNome: 'Lead Fictício',
+        especialidadeId: especialidade.id,
+        cidade: 'Cidade Fictícia',
+        telefone: '(11) 90000-0000',
+        instagram: '@ficticio',
+        ondeAtende: 'Consultório próprio',
+        necessidade: 'Sala equipada',
+        frequencia: 'Semanal',
+        dias: ['SEG', 'QUA'],
+        periodos: ['MANHA'],
+        objecao: 'Preço',
+        interesse: 'ALTO',
+      };
+      const criado = await criar(ficha);
+      const esperado = {
+        ...ficha,
+        telefone: '11900000000',
+        especialidade: 'Especialidade Fictícia',
+      };
+      expect(criado).toMatchObject(esperado);
+      await expectAudit(prisma, {
+        entity: ENTITY,
+        action: 'CREATE',
+        entityId: criado.id,
+        after: expect.objectContaining(esperado),
+      });
+
+      const editado = await http()
+        .patch(`${BASE}/${criado.id}`)
+        .send(corpo({ cidade: 'Outra Cidade', interesse: '' }))
+        .expect(200);
+      expect(editado.body).toMatchObject({
+        leadNome: 'Lead Fictício',
+        cidade: 'Outra Cidade',
+        interesse: null,
+      });
+      await expectAudit(prisma, {
+        entity: ENTITY,
+        action: 'UPDATE',
+        entityId: criado.id,
+        before: expect.objectContaining({ cidade: 'Cidade Fictícia' }),
+        after: expect.objectContaining({ cidade: 'Outra Cidade' }),
+      });
+
+      const busca = await http().get(BASE).query({ search: 'lead fict' }).expect(200);
+      expect(negocioPageSchema.parse(busca.body).data.map((n) => n.id)).toEqual([criado.id]);
+    });
+
+    it('contato profissional: especialidade e telefone vêm do cadastro', async () => {
+      const especialidade = await prisma.especialidade.create({
+        data: { nome: 'Especialidade do Cadastro' },
+      });
+      const profissional = await prisma.profissional.create({
+        data: {
+          nome: 'Profissional Fictício',
+          telefone: '11911111111',
+          especialidadeId: especialidade.id,
+        },
+      });
+      const criado = await criar({
+        contatoTipo: 'PROFISSIONAL',
+        contatoId: profissional.id,
+        telefone: '11922222222',
+      });
+      expect(criado).toMatchObject({
+        telefone: '11911111111',
+        especialidade: 'Especialidade do Cadastro',
+      });
+    });
+
+    it('400: indicação sem "quem indicou", sem gravar nem auditar', async () => {
+      const id = await origem('indicacao', 'Indicação');
+      const res = await http()
+        .post(BASE)
+        .send(corpo({ origemClienteId: id }))
+        .expect(400);
+      expect(res.body).toMatchObject({
+        code: 'INDICADO_POR_OBRIGATORIO',
+        details: [{ field: 'indicadoPor' }],
+      });
+      expect(await prisma.negocio.count()).toBe(0);
+      await expectNoAudit(prisma, { entity: ENTITY });
+      await criar({ origemClienteId: id, indicadoPor: 'Dra. Fictícia' });
+    });
+
+    it('400: especialidade inexistente e telefone inválido', async () => {
+      const res = await http()
+        .post(BASE)
+        .send(corpo({ especialidadeId: INEXISTENTE }))
+        .expect(400);
+      expect(res.body.code).toBe('ESPECIALIDADE_INVALIDA');
+      await http()
+        .post(BASE)
+        .send(corpo({ telefone: '123' }))
+        .expect(400);
+    });
+
+    it('prospecção ativa: a data da visita grava o marco e cria um follow-up só', async () => {
+      const id = await origem('prospeccao_ativa', 'Prospecção ativa');
+      const criado = await criar({ origemClienteId: id, dataVisita: '2026-11-10' });
+      expect(criado).toMatchObject({
+        dataVisita: '2026-11-10',
+        proximaAtividade: { tipo: 'FOLLOW_UP', dataHora: '2026-11-11T12:00:00.000Z' },
+      });
+      const atividade = await prisma.atividadeNegocio.findFirstOrThrow();
+      await expectAudit(prisma, {
+        entity: 'AtividadeNegocio',
+        action: 'CREATE',
+        entityId: atividade.id,
+      });
+
+      await http()
+        .patch(`${BASE}/${criado.id}`)
+        .send(corpo({ origemClienteId: id, dataVisita: '2026-11-20' }))
+        .expect(200);
+      const atividades = await prisma.atividadeNegocio.findMany();
+      expect(atividades.map((a) => a.dataHora.toISOString())).toEqual(['2026-11-21T12:00:00.000Z']);
+      await expectAudit(prisma, {
+        entity: 'AtividadeNegocio',
+        action: 'UPDATE',
+        entityId: atividade.id,
+      });
+    });
+
+    it('regras-ficha informa as origens com regra própria', async () => {
+      const indicacao = await origem('indicacao', 'Indicação');
+      const res = await http().get(`${BASE}/regras-ficha`).expect(200);
+      expect(res.body).toEqual({ origemIndicacaoId: indicacao, origemProspeccaoId: null });
+    });
+  });
+
   describe('acesso', () => {
     const ROTAS = [
       { metodo: 'get', caminho: BASE, permissao: 'ver' },
@@ -545,6 +685,7 @@ describe('Negócios (e2e)', () => {
       { metodo: 'get', caminho: `${BASE}/pipelines`, permissao: 'ver' },
       { metodo: 'get', caminho: `${BASE}/motivos-perda`, permissao: 'ver' },
       { metodo: 'get', caminho: `${BASE}/responsaveis`, permissao: 'ver' },
+      { metodo: 'get', caminho: `${BASE}/regras-ficha`, permissao: 'ver' },
       { metodo: 'get', caminho: `${BASE}/export?format=xlsx`, permissao: 'exportar' },
       { metodo: 'post', caminho: BASE, permissao: 'criar' },
       { metodo: 'patch', caminho: `${BASE}/${INEXISTENTE}`, permissao: 'editar' },

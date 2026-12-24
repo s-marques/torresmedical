@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { useController, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
@@ -15,10 +16,11 @@ import type { AriaCampo, FormFieldProps } from './tipos';
  */
 export function FormField(props: Readonly<FormFieldProps>) {
   if (props.tipo === 'periodo') return <CampoPeriodo {...props} />;
+  if (props.tipo === 'multipla') return <CampoMultipla {...props} />;
   return <CampoSimples {...props} />;
 }
 
-function CampoSimples(props: Readonly<Exclude<FormFieldProps, { tipo: 'periodo' }>>) {
+function CampoSimples(props: Readonly<Exclude<FormFieldProps, { tipo: 'periodo' | 'multipla' }>>) {
   const { name, label, obrigatorio, descricao, className } = props;
   const { control } = useFormContext();
   const { field, fieldState } = useController({ name, control });
@@ -83,6 +85,47 @@ function CampoPeriodo(props: Readonly<Extract<FormFieldProps, { tipo: 'periodo' 
         })}
       </div>
       <Mensagens id={id} descricao={descricao} erros={erros} />
+    </fieldset>
+  );
+}
+
+function CampoMultipla(props: Readonly<Extract<FormFieldProps, { tipo: 'multipla' }>>) {
+  const { name, label, obrigatorio, descricao, disabled, opcoes, className } = props;
+  const { control } = useFormContext();
+  const { field, fieldState } = useController({ name, control });
+  const id = useId();
+  const marcados = (field.value as string[] | undefined) ?? [];
+  const erro = fieldState.error?.message;
+
+  return (
+    <fieldset className={cn('grid content-start gap-2', className)}>
+      <legend className="mb-2 flex gap-1 text-sm leading-none font-medium">
+        {label}
+        {obrigatorio && <Asterisco />}
+      </legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {opcoes.map((opcao) => (
+          <div key={opcao.valor} className="flex items-center gap-2">
+            <Checkbox
+              id={`${id}-${opcao.valor}`}
+              checked={marcados.includes(opcao.valor)}
+              disabled={disabled}
+              onBlur={field.onBlur}
+              onCheckedChange={(marcado) =>
+                field.onChange(
+                  marcado === true
+                    ? [...marcados, opcao.valor]
+                    : marcados.filter((v) => v !== opcao.valor),
+                )
+              }
+            />
+            <Label htmlFor={`${id}-${opcao.valor}`} className="font-normal">
+              {opcao.rotulo}
+            </Label>
+          </div>
+        ))}
+      </div>
+      <Mensagens id={id} descricao={descricao} erros={[erro]} />
     </fieldset>
   );
 }

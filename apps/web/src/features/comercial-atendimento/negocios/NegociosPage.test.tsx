@@ -1,7 +1,8 @@
 import { PERMISSOES, type Negocio, type Pipeline } from '@torres/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { aplicarIdioma } from '@/lib/i18n';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -14,6 +15,8 @@ const E2 = '00000000-0000-4000-8000-0000000000b2';
 const E3 = '00000000-0000-4000-8000-0000000000b3';
 const N1 = '00000000-0000-4000-8000-0000000000c1';
 const N2 = '00000000-0000-4000-8000-0000000000c2';
+const ORIGEM_INDICACAO = '00000000-0000-4000-8000-0000000000e1';
+const ORIGEM_PROSPECCAO = '00000000-0000-4000-8000-0000000000e2';
 const MOTIVO = '00000000-0000-4000-8000-0000000000d1';
 
 const estagio = (id: string, pipelineId: string, nome: string, ordem: number) => ({
@@ -62,6 +65,20 @@ function negocio(parcial: Partial<Negocio> = {}): Negocio {
     proximaAtividade: null,
     situacaoAcao: 'SEM_ACAO',
     createdAt: '2026-11-01T12:00:00.000Z',
+    leadNome: null,
+    especialidadeId: null,
+    especialidade: null,
+    cidade: null,
+    telefone: null,
+    instagram: null,
+    ondeAtende: null,
+    necessidade: null,
+    frequencia: null,
+    dias: [],
+    periodos: [],
+    objecao: null,
+    interesse: null,
+    dataVisita: null,
     ...parcial,
   };
 }
@@ -103,6 +120,8 @@ function api(rotas: Parameters<typeof apiFalsa>[0] = {}) {
     rotas: {
       [API]: () => pagina(NEGOCIOS),
       [`${API}/resumo`]: () => json(RESUMO),
+      [`${API}/regras-ficha`]: () =>
+        json({ origemIndicacaoId: ORIGEM_INDICACAO, origemProspeccaoId: ORIGEM_PROSPECCAO }),
       [`${API}/pipelines`]: () => json(PIPELINES),
       [`${API}/motivos-perda`]: () =>
         json([{ id: MOTIVO, nome: 'Preço', codigo: 'preco', ordem: 1, quantidade: 0 }]),
@@ -356,5 +375,110 @@ describe('Negócios (/negocios)', () => {
     expect(screen.queryByRole('button', { name: 'Novo Negócio' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ações' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Exportar/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Negócios: ficha do lead médico (#406)', () => {
+  const comOrigem = (origemClienteId: string) => negocio({ origemClienteId });
+
+  async function editar(
+    atual: Negocio,
+    resposta: (init?: RequestInit) => Response = () => json(atual),
+  ) {
+    const tela = renderTela(
+      api({
+        rotas: {
+          [API]: () => pagina([atual]),
+          [`${API}/${N1}`]: resposta,
+          [`/api/lookups/origens-cliente/${atual.origemClienteId}`]: () =>
+            json({ id: atual.origemClienteId, label: 'Origem Teste', descricao: null }),
+        },
+      }),
+    );
+    await screen.findByText(atual.titulo);
+    await tela.user.click(screen.getByRole('button', { name: 'Ações' }));
+    await tela.user.click(await screen.findByRole('menuitem', { name: 'Editar' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar Negócio' });
+    return { ...tela, modal };
+  }
+
+  it('mostra os campos da ficha e envia o que foi preenchido', async () => {
+    let corpo: Corpo = {};
+    const atual = negocio({ leadNome: 'Lead Fictício', dias: ['SEG'], interesse: 'ALTO' });
+    const { user, modal } = await editar(atual, (init) => {
+      corpo = corpoDe(init);
+      return json(atual);
+    });
+
+    expect(within(modal).getByLabelText('Nome do lead')).toHaveValue('Lead Fictício');
+    expect(within(modal).getByRole('checkbox', { name: 'Segunda' })).toBeChecked();
+    expect(within(modal).queryByLabelText(/Data da visita/)).not.toBeInTheDocument();
+    await user.type(within(modal).getByLabelText('Cidade'), 'Cidade Fictícia');
+    await user.type(within(modal).getByLabelText('Telefone'), '11900000000');
+    await user.click(within(modal).getByRole('checkbox', { name: 'Tarde' }));
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(corpo).toMatchObject({
+      leadNome: 'Lead Fictício',
+      cidade: 'Cidade Fictícia',
+      telefone: '11900000000',
+      dias: ['SEG'],
+      periodos: ['TARDE'],
+      interesse: 'ALTO',
+    });
+  });
+
+  it('origem Indicação marca "Indicado por" como obrigatório e mostra o erro da API', async () => {
+    const atual = negocio({ origemClienteId: ORIGEM_INDICACAO, indicadoPor: null });
+    const { user, modal } = await editar(atual, () =>
+      json(
+        {
+          statusCode: 400,
+          code: 'INDICADO_POR_OBRIGATORIO',
+          message: 'Informe quem indicou.',
+          details: [{ field: 'indicadoPor', message: 'Informe quem indicou.' }],
+          requestId: 'req-1',
+        },
+        400,
+      ),
+    );
+
+    await waitFor(() =>
+      expect(within(modal).getByLabelText(/Indicado por/)).toHaveAttribute('aria-required', 'true'),
+    );
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+    expect(await within(modal).findByText('Informe quem indicou.')).toBeVisible();
+  });
+
+  it('origem Prospecção ativa mostra a data da visita', async () => {
+    const { modal } = await editar(comOrigem(ORIGEM_PROSPECCAO));
+    expect(await within(modal).findByLabelText(/Data da visita/)).toBeVisible();
+  });
+
+  it('contato profissional mostra especialidade e telefone do cadastro', async () => {
+    const atual = negocio({
+      contatoTipo: 'PROFISSIONAL',
+      especialidade: 'Especialidade Fictícia',
+      telefone: '11900000000',
+    });
+    const { modal } = await editar(atual);
+    expect(within(modal).getByText(/vêm do cadastro do profissional/)).toHaveTextContent(
+      'Especialidade Fictícia',
+    );
+    expect(within(modal).queryByLabelText('Telefone')).not.toBeInTheDocument();
+  });
+
+  it('mostra a ficha em inglês', async () => {
+    const { user } = renderTela();
+    await screen.findByText('Sala 10 - Clínica geral');
+    await user.click(screen.getByRole('button', { name: 'Novo Negócio' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Negócio' });
+    await act(async () => {
+      aplicarIdioma('en');
+    });
+    expect(within(modal).getByRole('group', { name: 'Lead details' })).toBeInTheDocument();
+    expect(within(modal).getByLabelText('Lead name')).toBeInTheDocument();
+    expect(within(modal).getByRole('checkbox', { name: 'Monday' })).toBeInTheDocument();
   });
 });

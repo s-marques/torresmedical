@@ -12,7 +12,9 @@ import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
-import { useCriarNegocio, useEditarNegocio, useResponsaveis } from './use-pipeline';
+import { FichaLead } from './FichaLead';
+import { URL_PIPELINE, useCriarNegocio, useEditarNegocio, useResponsaveis } from './use-pipeline';
+import { valoresIniciaisFicha } from './valores-ficha';
 
 const ID_FORMULARIO = 'form-negocio';
 
@@ -31,7 +33,7 @@ function valoresIniciais(estagioId: string, negocio?: Negocio): NegocioFormulari
     responsavelId: negocio?.responsavelId ?? '',
     previsaoFechamento: negocio?.previsaoFechamento ?? '',
     origemClienteId: negocio?.origemClienteId ?? null,
-    indicadoPor: negocio?.indicadoPor ?? '',
+    ...valoresIniciaisFicha(negocio),
   };
 }
 
@@ -72,6 +74,7 @@ export function ModalNegocio({
       aberto
       onAbertoChange={(aberto) => aberto || onFechar()}
       titulo={negocio ? 'Editar Negócio' : 'Novo Negócio'}
+      tamanho="lg"
       rodape={
         <FormAcoes
           form={form}
@@ -134,7 +137,7 @@ export function ModalNegocio({
             placeholder="Não informado"
           />
         </div>
-        <FormField name="indicadoPor" label="Indicado por" placeholder="Quem indicou" />
+        <FichaLead url={URL_PIPELINE} negocio={negocio} />
       </FormLayout>
     </Modal>
   );
