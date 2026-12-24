@@ -66,7 +66,10 @@ export function agruparIndicadores(
   }
   return [...grupos.values()].map(({ grafias, leads, ganhos }) => ({
     // A grafia mais usada; no empate, a primeira que apareceu.
-    indicador: [...grafias].reduce((maior, atual) => (atual[1] > maior[1] ? atual : maior))[0],
+    indicador: [...grafias].reduce<[string, number]>(
+      (maior, atual) => (atual[1] > maior[1] ? atual : maior),
+      ['', 0],
+    )[0],
     leads,
     ganhos,
     taxa: Math.round((ganhos / leads) * 1000) / 10,
