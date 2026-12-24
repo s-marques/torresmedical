@@ -3,6 +3,7 @@ import { exportQuerySchema, listQuerySchema, searchSchema } from '../common/list
 import { erroObrigatorio, mensagemObrigatoria, textoObrigatorio } from '../common/obrigatorio';
 import { paginatedResponseSchema } from '../common/pagination';
 import { MARCOS_ESTAGIO } from './crm-config';
+import { fichaLeadCampos, fichaLeadResposta } from './ficha-lead';
 
 /**
  * Negócio do CRM (tela Pipeline, `/crm`). A mesma entidade alimenta as telas Negócios (#7) e
@@ -138,6 +139,7 @@ export const negocioInputSchema = z.strictObject({
     })
     .nullish()
     .transform((valor) => (valor === undefined ? undefined : valor || null)),
+  ...fichaLeadCampos,
 });
 export type NegocioInput = z.output<typeof negocioInputSchema>;
 export type NegocioFormulario = z.input<typeof negocioInputSchema>;
@@ -208,6 +210,19 @@ export const NEGOCIO_EXPORT_COLUMNS = [
   'indicadoPor',
   'motivoPerda',
   'responsavel',
+  'leadNome',
+  'especialidade',
+  'cidade',
+  'telefone',
+  'instagram',
+  'ondeAtende',
+  'necessidade',
+  'frequencia',
+  'dias',
+  'periodos',
+  'objecao',
+  'interesse',
+  'dataVisita',
 ] as const;
 export type NegocioExportColumn = (typeof NEGOCIO_EXPORT_COLUMNS)[number];
 
@@ -298,6 +313,7 @@ export const negocioSchema = z.object({
   origemClienteId: z.uuid().nullable(),
   origem: z.string().nullable(),
   indicadoPor: z.string().nullable(),
+  ...fichaLeadResposta,
   status: z.enum(NEGOCIO_STATUS),
   motivoPerdaId: z.uuid().nullable(),
   motivoPerda: z.string().nullable(),

@@ -8,6 +8,7 @@ import {
 } from '@torres/shared';
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { DataGrid } from '@/components/shared/data-grid/DataGrid';
@@ -21,7 +22,7 @@ import type {
 import { PageHeader } from '@/components/shared/PageHeader';
 import { SePermitido } from '@/components/shared/SePermitido';
 import { Button } from '@/components/ui/button';
-import { formatarMoeda } from '@/lib/forms/mascaras';
+import { formatarMascara, formatarMoeda } from '@/lib/forms/mascaras';
 import { ModalNegocioTela } from './ModalNegocioTela';
 import {
   URL_NEGOCIOS,
@@ -105,6 +106,32 @@ const COLUNAS: ColunaGrid<Negocio>[] = [
   },
 ];
 
+/** Colunas da ficha do lead (issue #406): ocultas até serem marcadas em "Colunas". */
+function colunasFicha(t: (chave: string) => string): ColunaGrid<Negocio>[] {
+  const coluna = (id: string, valor: (n: Negocio) => string | null): ColunaGrid<Negocio> => ({
+    id,
+    titulo: t(`fichaLead.${id}`),
+    exportavel: true,
+    oculta: true,
+    celula: (n) => valor(n) || '-',
+  });
+  return [
+    coluna('leadNome', (n) => n.leadNome),
+    coluna('especialidade', (n) => n.especialidade),
+    coluna('cidade', (n) => n.cidade),
+    coluna('telefone', (n) => n.telefone && formatarMascara('telefone', n.telefone)),
+    coluna('instagram', (n) => n.instagram),
+    coluna('ondeAtende', (n) => n.ondeAtende),
+    coluna('necessidade', (n) => n.necessidade),
+    coluna('frequencia', (n) => n.frequencia),
+    coluna('dias', (n) => n.dias.map((d) => t(`fichaLead.dia.${d}`)).join(', ')),
+    coluna('periodos', (n) => n.periodos.map((p) => t(`fichaLead.periodo.${p}`)).join(', ')),
+    coluna('objecao', (n) => n.objecao),
+    coluna('interesse', (n) => n.interesse && t(`fichaLead.nivel.${n.interesse}`)),
+    coluna('dataVisita', (n) => n.dataVisita && dataBr(n.dataVisita)),
+  ];
+}
+
 function Cartao({ rotulo, valor }: Readonly<{ rotulo: string; valor: string }>) {
   return (
     <div className="rounded-lg border bg-card p-4">
@@ -144,6 +171,8 @@ export default function NegociosPage() {
   const [excluindo, setExcluindo] = useState<Negocio | null>(null);
   const pipelines = usePipelinesNegocios();
   const excluir = useExcluirNegocioTela();
+  const { t } = useTranslation();
+  const colunas = useMemo(() => [...COLUNAS, ...colunasFicha(t)], [t]);
 
   const filtros = useMemo<readonly FiltroGrid[]>(
     () => [
@@ -192,7 +221,7 @@ export default function NegociosPage() {
         url={URL_NEGOCIOS}
         schema={negocioPageSchema}
         querySchema={listNegociosQuerySchema}
-        colunas={COLUNAS}
+        colunas={colunas}
         busca="Buscar negócios..."
         status={STATUS}
         filtros={filtros}

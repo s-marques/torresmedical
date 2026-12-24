@@ -25,7 +25,7 @@ import { EntitySelect } from '../EntitySelect';
 import type { AriaCampo, FormFieldProps } from './tipos';
 
 type Campo = ControllerRenderProps<FieldValues, string>;
-type PropsControle = Exclude<FormFieldProps, { tipo: 'periodo' }>;
+type PropsControle = Exclude<FormFieldProps, { tipo: 'periodo' | 'multipla' }>;
 
 interface Contexto {
   campo: Campo;

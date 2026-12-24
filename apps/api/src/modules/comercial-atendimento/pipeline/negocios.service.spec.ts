@@ -1,3 +1,4 @@
+import { negocioInputSchema } from '@torres/shared';
 import { Prisma } from '../../../generated/prisma/client';
 import { CrmConfigService } from './crm-config.service';
 import { instanteDaAtividade, NegociosService, toNegocio } from './negocios.service';
@@ -26,6 +27,19 @@ function negocio(extra: Partial<Entrada> = {}): Entrada {
     responsavelId: null,
     previsaoFechamento: null,
     origemClienteId: null,
+    leadNome: null,
+    especialidadeId: null,
+    cidade: null,
+    telefone: null,
+    instagram: null,
+    ondeAtende: null,
+    necessidade: null,
+    frequencia: null,
+    dias: [],
+    periodos: [],
+    objecao: null,
+    interesse: null,
+    followUpVisitaId: null,
     status: 'ABERTO',
     motivoPerdaId: null,
     observacoes: null,
@@ -162,7 +176,10 @@ describe('NegociosService (regras)', () => {
       nomesPorIds: jest.fn(async () => new Map()),
       garantirAtivo: jest.fn(async () => undefined),
     };
-    const vazio = { nomesPorIds: jest.fn(async () => new Map()) };
+    const vazio = {
+      nomesPorIds: jest.fn(async () => new Map()),
+      fichasPorIds: jest.fn(async () => new Map()),
+    };
     const cancelamentos = {
       registrar: jest.fn().mockResolvedValue({ motivo: 'Motivo fictício' }),
       registrarContratoCancelado: jest.fn(),
@@ -176,6 +193,8 @@ describe('NegociosService (regras)', () => {
       usuarios as never,
       {} as never,
       cancelamentos as never,
+      vazio as never,
+      { record: jest.fn() } as never,
     );
     return { service, update, tx, usuarios, cancelamentos };
   }
@@ -323,5 +342,111 @@ describe('NegociosService (regras)', () => {
 
     await service.update(ID, { titulo: 'A', estagioId: ESTAGIO, indicadoPor: null } as never);
     expect(update.mock.calls[2]?.[0].data).toMatchObject({ indicadoPor: null });
+  });
+});
+
+describe('NegociosService (ficha do lead)', () => {
+  const ORIGEM = '00000000-0000-4000-8000-000000000a01';
+
+  function preparar(codigo: string, atual: Entrada = negocio()) {
+    let gravado = atual;
+    const gravar = jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      gravado = { ...gravado, ...data } as Entrada;
+      return gravado;
+    });
+    const atividadeNegocio = {
+      findFirst: jest.fn(async () => atividade('2026-11-11T12:00:00Z')),
+      create: jest.fn(async ({ data }) => ({ ...atividade('2026-11-11T12:00:00Z'), ...data })),
+      update: jest.fn(async ({ data }) => ({ ...atividade('2026-11-11T12:00:00Z'), ...data })),
+    };
+    const tx = {
+      negocio: { findFirst: jest.fn(async () => gravado), update: gravar, create: gravar },
+      atividadeNegocio,
+    };
+    const config = { buscarEstagio: jest.fn(async () => ({ id: ESTAGIO, pipelineId: PIPELINE })) };
+    const nomes = {
+      nomesPorIds: jest.fn(async () => new Map()),
+      fichasPorIds: jest.fn(async () => new Map()),
+    };
+    const audit = { record: jest.fn() };
+    const service = new NegociosService(
+      { tx } as never,
+      config as never,
+      nomes as never,
+      nomes as never,
+      nomes as never,
+      { findById: jest.fn(async () => ({ codigo })) } as never,
+      {} as never,
+      nomes as never,
+      audit as never,
+    );
+    return { service, gravar, atividadeNegocio, audit };
+  }
+
+  const entrada = (extra: Record<string, unknown> = {}) =>
+    negocioInputSchema.parse({
+      titulo: 'Lead fictício',
+      estagioId: ESTAGIO,
+      origemClienteId: ORIGEM,
+      ...extra,
+    });
+
+  it('indicação sem "quem indicou" não salva', async () => {
+    const { service, gravar } = preparar('indicacao');
+    await expect(service.create(entrada())).rejects.toMatchObject({
+      code: 'INDICADO_POR_OBRIGATORIO',
+    });
+    expect(gravar).not.toHaveBeenCalled();
+  });
+
+  it('indicação aceita o nome já gravado quando o campo não vem', async () => {
+    const { service } = preparar('indicacao', negocio({ indicadoPor: 'Dra. Fictícia' }));
+    await expect(service.update(ID, entrada())).resolves.toBeDefined();
+  });
+
+  it('data da visita cria o follow-up no dia seguinte, com auditoria', async () => {
+    const { service, atividadeNegocio, audit } = preparar('prospeccao_ativa');
+    await service.create(entrada({ dataVisita: '2026-11-10' }));
+    expect(atividadeNegocio.create.mock.calls[0]?.[0].data).toMatchObject({
+      tipo: 'FOLLOW_UP',
+      dataHora: new Date('2026-11-11T12:00:00.000Z'),
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'CREATE', entity: 'AtividadeNegocio' }),
+    );
+  });
+
+  it('mudar a data remarca o follow-up pendente; manter a data não mexe', async () => {
+    const atual = negocio({
+      followUpVisitaId: '00000000-0000-4000-8000-0000000000f1',
+      marcoVisitaEm: new Date('2026-11-10T03:00:00Z'),
+    });
+    const igual = preparar('prospeccao_ativa', atual);
+    await igual.service.update(ID, entrada({ dataVisita: '2026-11-10' }));
+    expect(igual.atividadeNegocio.update).not.toHaveBeenCalled();
+    expect(igual.atividadeNegocio.create).not.toHaveBeenCalled();
+
+    const nova = preparar('prospeccao_ativa', atual);
+    await nova.service.update(ID, entrada({ dataVisita: '2026-11-20' }));
+    expect(nova.atividadeNegocio.update.mock.calls[0]?.[0].data).toEqual({
+      dataHora: new Date('2026-11-21T12:00:00.000Z'),
+    });
+    expect(nova.atividadeNegocio.create).not.toHaveBeenCalled();
+  });
+
+  it('fora da prospecção ativa a data não grava o marco nem cria follow-up', async () => {
+    const { service, gravar, atividadeNegocio } = preparar('instagram');
+    await service.create(entrada({ dataVisita: '2026-11-10' }));
+    expect(gravar.mock.calls[0]?.[0].data).not.toHaveProperty('marcoVisitaEm');
+    expect(atividadeNegocio.create).not.toHaveBeenCalled();
+  });
+
+  it('o telefone é gravado só com dígitos', async () => {
+    const { service, gravar } = preparar('instagram');
+    await service.create(entrada({ telefone: '(11) 90000-0000', dias: ['SEX', 'SEG'] }));
+    expect(gravar.mock.calls[0]?.[0].data).toMatchObject({
+      telefone: '11900000000',
+      dias: ['SEG', 'SEX'],
+    });
   });
 });

@@ -18,6 +18,7 @@ import {
   negocioSchema,
   negocioTelaInputSchema,
   pipelineListaSchema,
+  regrasFichaLeadSchema,
   resumoNegociosQuerySchema,
   resumoQuadroSchema,
   responsavelListaSchema,
@@ -27,6 +28,7 @@ import {
   type Negocio,
   type NegocioTelaInput,
   type Pipeline,
+  type RegrasFichaLead,
   type ResumoNegociosQuery,
   type ResumoQuadro,
   type Responsavel,
@@ -130,6 +132,15 @@ export class NegociosListaController {
   @ApiErrorResponses(401, 403)
   responsaveis(): Promise<Responsavel[]> {
     return this.negocios.responsaveis();
+  }
+
+  @Get('regras-ficha')
+  @RequirePermission('comercial-atendimento.negocios.ver')
+  @ApiOperation({ summary: 'Origens que mudam o formulário do negócio (ficha do lead)' })
+  @ApiZodResponse(200, regrasFichaLeadSchema)
+  @ApiErrorResponses(401, 403)
+  regrasFicha(): Promise<RegrasFichaLead> {
+    return this.negocios.regrasFicha();
   }
 
   @Post()

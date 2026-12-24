@@ -1,6 +1,9 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
+  LEAD_DIA_ROTULO,
+  LEAD_INTERESSE_ROTULO,
+  LEAD_PERIODO_ROTULO,
   NEGOCIO_STATUS_ROTULO,
   type ExportNegociosQuery,
   type ListNegociosQuery,
@@ -44,6 +47,27 @@ export const NEGOCIO_EXPORT_DEFINITIONS: readonly ExportColumn<Negocio, NegocioE
   { key: 'indicadoPor', header: 'Indicado por', value: (n) => n.indicadoPor, width: 2 },
   { key: 'motivoPerda', header: 'Motivo da perda', value: (n) => n.motivoPerda, width: 2 },
   { key: 'responsavel', header: 'Responsável', value: (n) => n.responsavel, width: 2 },
+  { key: 'leadNome', header: 'Nome do lead', value: (n) => n.leadNome, width: 3 },
+  { key: 'especialidade', header: 'Especialidade', value: (n) => n.especialidade, width: 2 },
+  { key: 'cidade', header: 'Cidade', value: (n) => n.cidade, width: 2 },
+  { key: 'telefone', header: 'Telefone', value: (n) => n.telefone, width: 2 },
+  { key: 'instagram', header: 'Instagram', value: (n) => n.instagram, width: 2 },
+  { key: 'ondeAtende', header: 'Onde atende', value: (n) => n.ondeAtende, width: 3 },
+  { key: 'necessidade', header: 'Necessidade', value: (n) => n.necessidade, width: 3 },
+  { key: 'frequencia', header: 'Frequência desejada', value: (n) => n.frequencia, width: 2 },
+  { key: 'dias', header: 'Dias', value: (n) => n.dias.map((d) => LEAD_DIA_ROTULO[d]).join(', ') },
+  {
+    key: 'periodos',
+    header: 'Períodos',
+    value: (n) => n.periodos.map((p) => LEAD_PERIODO_ROTULO[p]).join(', '),
+  },
+  { key: 'objecao', header: 'Objeção', value: (n) => n.objecao, width: 3 },
+  {
+    key: 'interesse',
+    header: 'Interesse',
+    value: (n) => (n.interesse ? LEAD_INTERESSE_ROTULO[n.interesse] : null),
+  },
+  { key: 'dataVisita', header: 'Data da visita', type: 'date', value: (n) => n.dataVisita },
 ];
 
 function orderByDe(sort: Ordenacao): Prisma.NegocioOrderByWithRelationInput[] {

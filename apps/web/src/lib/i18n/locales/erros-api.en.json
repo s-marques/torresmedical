@@ -100,5 +100,7 @@
   "VOUCHER_JA_LANCADO": "This appointment already used a voucher",
   "VOUCHER_NAO_LANCADO": "This appointment did not use a voucher",
   "FORMA_PAGAMENTO_VOUCHER": "A voucher is not a receipt: use \"Post professional credit\"",
-  "FORMA_VOUCHER_INEXISTENTE": "The Voucher payment method is not registered"
+  "FORMA_VOUCHER_INEXISTENTE": "The Voucher payment method is not registered",
+  "INDICADO_POR_OBRIGATORIO": "Tell us who referred this lead.",
+  "ESPECIALIDADE_INVALIDA": "The specialty is invalid"
 }

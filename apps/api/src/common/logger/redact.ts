@@ -25,6 +25,9 @@ export const SENSITIVE_KEYS = [
   'receita',
   'diagnostico',
   'observacoes',
+  'leadNome',
+  'indicadoPor',
+  'instagram',
   'mensagem',
   // Nome original de arquivo enviado (pode trazer o nome do paciente).
   'nomeOriginal',

@@ -13,6 +13,7 @@ import {
   perderNegocioSchema,
   quadroQuerySchema,
   quadroSchema,
+  regrasFichaLeadSchema,
   responsavelListaSchema,
   type AtividadeNegocio,
   type AtividadeNegocioInput,
@@ -25,6 +26,7 @@ import {
   type PerderNegocioInput,
   type Quadro,
   type QuadroQuery,
+  type RegrasFichaLead,
   type Responsavel,
 } from '@torres/shared';
 import { Audit } from '../../../common/audit/audit.decorator';
@@ -73,6 +75,15 @@ export class NegociosController {
   @ApiErrorResponses(401, 403)
   responsaveis(): Promise<Responsavel[]> {
     return this.negocios.responsaveis();
+  }
+
+  @Get('regras-ficha')
+  @RequirePermission('comercial-atendimento.pipeline.ver')
+  @ApiOperation({ summary: 'Origens que mudam o formulário do negócio (ficha do lead)' })
+  @ApiZodResponse(200, regrasFichaLeadSchema)
+  @ApiErrorResponses(401, 403)
+  regrasFicha(): Promise<RegrasFichaLead> {
+    return this.negocios.regrasFicha();
   }
 
   @Get('negocios/vinculaveis')

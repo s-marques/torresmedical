@@ -2,6 +2,8 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import {
   mensagemObrigatoria,
+  ORIGEM_INDICACAO,
+  ORIGEM_PROSPECCAO_ATIVA,
   situacaoProximaAcao,
   type AtividadeNegocio,
   type ColunaQuadro,
@@ -10,28 +12,42 @@ import {
   type Negocio,
   type NegocioInput,
   type NegocioTelaInput,
+  type LeadDia,
+  type LeadPeriodo,
   type PerderNegocioInput,
   type Quadro,
   type QuadroQuery,
+  type RegrasFichaLead,
   type Responsavel,
   type ItemBusca,
 } from '@torres/shared';
 import { Prisma } from '../../../generated/prisma/client';
 import type { EstagioPipeline } from '../../../generated/prisma/client';
 import { CancelamentosService } from '../../../common/cancelamentos/cancelamentos.service';
+import { AuditService } from '../../../common/audit/audit.service';
 import { isUuid } from '../../../common/auth/tokens';
 import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { inicioDoDia } from '../../../common/relatorios/periodo';
 import { UsuariosService } from '../../configuracoes-gestao/usuarios/usuarios.service';
-import { ProfissionaisService } from '../../gestao-profissionais/profissionais/profissionais.service';
+import { EspecialidadesService } from '../../gestao-profissionais/especialidades/especialidades.service';
+import {
+  ProfissionaisService,
+  type FichaProfissional,
+} from '../../gestao-profissionais/profissionais/profissionais.service';
+import { somarDias } from '../confirmacoes/envio-confirmacao.service';
 import { OrigensClienteService } from '../origens-cliente/origens-cliente.service';
 import { PacientesService } from '../pacientes/pacientes.service';
+import { hojeNaClinica } from '../pacotes/pacotes.service';
 import { CrmConfigService } from './crm-config.service';
 
 export const NAO_EXCLUIDOS = { deletedAt: null } as const;
 const MINUTO_MS = 60_000;
+
+/** Follow-up da prospecção ativa: no dia seguinte à visita (issue #406). */
+export const HORA_FOLLOW_UP_VISITA = '09:00';
+export const TITULO_FOLLOW_UP_VISITA = 'Follow-up da visita';
 
 export const INCLUDE = {
   estagio: { select: { nome: true } },
@@ -60,6 +76,10 @@ export interface Nomes {
   pacientes: ReadonlyMap<string, string>;
   profissionais: ReadonlyMap<string, string>;
   usuarios: ReadonlyMap<string, string>;
+  /** Cadastro dos profissionais que são contato (ficha do lead). */
+  fichas?: ReadonlyMap<string, FichaProfissional>;
+  /** Especialidades gravadas na ficha do lead. */
+  especialidades?: ReadonlyMap<string, string>;
 }
 
 /** Instante da atividade a partir do dia e da hora ("HH:MM") no fuso da clínica. */
@@ -101,6 +121,33 @@ function marcosDe(n: NegocioCompleto): Negocio['marcos'] {
   return marcos;
 }
 
+/** Especialidade e telefone de contato profissional vêm do cadastro dele, não do negócio. */
+function fichaDe(n: NegocioCompleto, nomes: Nomes) {
+  const profissional =
+    n.contatoTipo === 'PROFISSIONAL' && n.contatoId ? nomes.fichas?.get(n.contatoId) : undefined;
+  const propria = {
+    especialidadeId: n.especialidadeId,
+    especialidade: n.especialidadeId
+      ? (nomes.especialidades?.get(n.especialidadeId) ?? null)
+      : null,
+    telefone: n.telefone,
+  };
+  return {
+    leadNome: n.leadNome,
+    ...(profissional ?? propria),
+    cidade: n.cidade,
+    instagram: n.instagram,
+    ondeAtende: n.ondeAtende,
+    necessidade: n.necessidade,
+    frequencia: n.frequencia,
+    dias: (n.dias ?? []) as LeadDia[],
+    periodos: (n.periodos ?? []) as LeadPeriodo[],
+    objecao: n.objecao,
+    interesse: n.interesse,
+    dataVisita: n.marcoVisitaEm ? hojeNaClinica(n.marcoVisitaEm) : null,
+  };
+}
+
 export function toNegocio(n: NegocioCompleto, nomes: Nomes, agora = new Date()): Negocio {
   const aberto = n.status === 'ABERTO';
   const proxima = n.atividades[0]
@@ -128,6 +175,7 @@ export function toNegocio(n: NegocioCompleto, nomes: Nomes, agora = new Date()):
     origemClienteId: n.origemClienteId,
     origem: n.origemCliente?.nome ?? null,
     indicadoPor: n.indicadoPor,
+    ...fichaDe(n, nomes),
     status: n.status,
     motivoPerdaId: n.motivoPerdaId,
     motivoPerda: n.motivoPerda?.nome ?? null,
@@ -145,6 +193,28 @@ export const somar = (valores: readonly (Prisma.Decimal | null)[]): string =>
     .reduce<Prisma.Decimal>((total, v) => (v ? total.plus(v) : total), new Prisma.Decimal(0))
     .toFixed(2);
 
+/** Campos da ficha enviados. Com contato profissional, especialidade e telefone são do cadastro. */
+function dadosFicha(input: Omit<NegocioInput, 'estagioId'>) {
+  const doCadastro = input.contatoTipo === 'PROFISSIONAL' && Boolean(input.contatoId);
+  const campos = {
+    leadNome: input.leadNome,
+    especialidadeId: doCadastro ? undefined : input.especialidadeId,
+    telefone: doCadastro ? undefined : input.telefone,
+    cidade: input.cidade,
+    instagram: input.instagram,
+    ondeAtende: input.ondeAtende,
+    necessidade: input.necessidade,
+    frequencia: input.frequencia,
+    dias: input.dias,
+    periodos: input.periodos,
+    objecao: input.objecao,
+    interesse: input.interesse,
+  };
+  return Object.fromEntries(
+    Object.entries(campos).filter(([, valor]) => valor !== undefined),
+  ) as Partial<typeof campos>;
+}
+
 /** Negócios do CRM: quadro do Pipeline (`/crm`), Novo Negócio, mover, ganho/perdido e follow-up. */
 @Injectable()
 export class NegociosService {
@@ -156,6 +226,8 @@ export class NegociosService {
     private readonly usuarios: UsuariosService,
     private readonly origens: OrigensClienteService,
     private readonly cancelamentos: CancelamentosService,
+    private readonly especialidades: EspecialidadesService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Colunas do pipeline com os negócios abertos (filtrados pela busca) e o resumo por status. */
@@ -214,25 +286,28 @@ export class NegociosService {
   /** Modal "Novo Negócio": o pipeline vem do estágio escolhido. */
   async create(input: NegocioInput): Promise<Negocio> {
     const estagio = await this.config.buscarEstagio(input.estagioId);
-    await this.validarReferencias(input);
+    const origem = await this.validarReferencias(input, null);
     const agora = new Date();
+    const visita = this.visitaDe(input, origem, null);
     const criado = await this.txHost.tx.negocio.create({
       data: {
         ...this.dados(input),
         pipelineId: estagio.pipelineId,
         estagioId: estagio.id,
         ...this.marcoAoCriar(estagio, agora),
+        ...visita.dados,
       },
       include: INCLUDE,
     });
-    return this.toDto(criado);
+    return this.toDto(await this.agendarFollowUpDaVisita(criado, visita));
   }
 
   /** Modal "Novo Negócio" da tela Negócios: pipeline e status escolhidos no formulário. */
   async createDaTela(input: NegocioTelaInput): Promise<Negocio> {
     const estagio = await this.estagioDaTela(input, null);
-    await this.validarReferencias(input);
+    const origem = await this.validarReferencias(input, null);
     const agora = new Date();
+    const visita = this.visitaDe(input, origem, null);
     const criado = await this.txHost.tx.negocio.create({
       data: {
         ...this.dados(input),
@@ -241,18 +316,20 @@ export class NegociosService {
         ...(await this.dadosStatus(input, null, agora)),
         ...this.marcoAoCriar(estagio, agora),
         ...this.marcoContratoAoGanhar(input.status, null, agora),
+        ...visita.dados,
       },
       include: INCLUDE,
     });
-    return this.toDto(criado);
+    return this.toDto(await this.agendarFollowUpDaVisita(criado, visita));
   }
 
   /** "Editar Negócio" da tela Negócios: pode trocar de pipeline, estágio e status. */
   async updateDaTela(id: string, input: NegocioTelaInput): Promise<Negocio> {
     const atual = await this.buscar(id);
     const estagio = await this.estagioDaTela(input, atual);
-    await this.validarReferencias(input);
+    const origem = await this.validarReferencias(input, atual);
     const agora = new Date();
+    const visita = this.visitaDe(input, origem, atual);
     await this.registrarPerdaDaEdicao(id, input, atual);
     const alterado = await this.txHost.tx.negocio.update({
       where: { id },
@@ -263,10 +340,11 @@ export class NegociosService {
         ...(await this.dadosStatus(input, atual, agora)),
         ...this.marcoAoEntrar(estagio, atual, agora),
         ...this.marcoContratoAoGanhar(input.status, atual, agora),
+        ...visita.dados,
       },
       include: INCLUDE,
     });
-    return this.toDto(alterado);
+    return this.toDto(await this.agendarFollowUpDaVisita(alterado, visita));
   }
 
   /**
@@ -333,17 +411,19 @@ export class NegociosService {
   async update(id: string, input: NegocioInput): Promise<Negocio> {
     const atual = await this.buscar(id);
     const estagio = await this.estagioDoPipeline(input.estagioId, atual.pipelineId);
-    await this.validarReferencias(input);
+    const origem = await this.validarReferencias(input, atual);
+    const visita = this.visitaDe(input, origem, atual);
     const alterado = await this.txHost.tx.negocio.update({
       where: { id },
       data: {
         ...this.dados(input),
         estagioId: estagio.id,
         ...this.marcoAoEntrar(estagio, atual, new Date()),
+        ...visita.dados,
       },
       include: INCLUDE,
     });
-    return this.toDto(alterado);
+    return this.toDto(await this.agendarFollowUpDaVisita(alterado, visita));
   }
 
   /** "Mover → <estágio>" e arrastar o cartão: só negócio aberto, dentro do mesmo pipeline. */
@@ -404,7 +484,94 @@ export class NegociosService {
     return this.usuarios.responsaveis();
   }
 
+  /** Ids das origens que mudam o formulário (Indicação e Prospecção ativa). */
+  async regrasFicha(): Promise<RegrasFichaLead> {
+    const origens = await this.txHost.tx.origemCliente.findMany({
+      where: { codigo: { in: [ORIGEM_INDICACAO, ORIGEM_PROSPECCAO_ATIVA] }, deletedAt: null },
+      select: { id: true, codigo: true },
+    });
+    const idDe = (codigo: string) => origens.find((o) => o.codigo === codigo)?.id ?? null;
+    return {
+      origemIndicacaoId: idDe(ORIGEM_INDICACAO),
+      origemProspeccaoId: idDe(ORIGEM_PROSPECCAO_ATIVA),
+    };
+  }
+
   // ---------- Apoio ----------
+
+  /**
+   * Data da visita da prospecção ativa: é o marco de visita do funil. Só muda quando a data
+   * enviada difere da gravada; `followUp` é o dia da visita quando há follow-up a garantir.
+   */
+  private visitaDe(
+    input: Pick<NegocioInput, 'dataVisita'>,
+    origem: string | null,
+    atual: NegocioCompleto | null,
+  ) {
+    if (origem !== ORIGEM_PROSPECCAO_ATIVA || input.dataVisita === undefined) {
+      return { dados: {}, followUp: null, mudou: false };
+    }
+    const anterior = atual?.marcoVisitaEm ? hojeNaClinica(atual.marcoVisitaEm) : null;
+    const mudou = input.dataVisita !== anterior;
+    const instante = input.dataVisita ? inicioDoDia(input.dataVisita) : null;
+    return {
+      dados: mudou ? { marcoVisitaEm: instante } : {},
+      followUp: input.dataVisita,
+      mudou,
+    };
+  }
+
+  /**
+   * Cria o follow-up a partir da data da visita. Se a data mudar, remarca o que ainda está
+   * pendente; concluído ou cancelado, uma nova visita gera outro.
+   */
+  private async agendarFollowUpDaVisita(
+    negocio: NegocioCompleto,
+    visita: { followUp: string | null; mudou: boolean },
+  ): Promise<NegocioCompleto> {
+    if (!visita.followUp || negocio.status !== 'ABERTO') return negocio;
+    if (negocio.followUpVisitaId && !visita.mudou) return negocio;
+    const dataHora = instanteDaAtividade(somarDias(visita.followUp, 1), HORA_FOLLOW_UP_VISITA);
+    const pendente = negocio.followUpVisitaId
+      ? await this.txHost.tx.atividadeNegocio.findFirst({
+          where: { id: negocio.followUpVisitaId, status: 'PENDENTE', deletedAt: null },
+        })
+      : null;
+    if (pendente) {
+      const remarcada = await this.txHost.tx.atividadeNegocio.update({
+        where: { id: pendente.id },
+        data: { dataHora },
+      });
+      await this.audit.record({
+        action: 'UPDATE',
+        entity: 'AtividadeNegocio',
+        entityId: pendente.id,
+        before: pendente,
+        after: remarcada,
+      });
+    } else {
+      const criada = await this.txHost.tx.atividadeNegocio.create({
+        data: {
+          negocioId: negocio.id,
+          tipo: 'FOLLOW_UP',
+          titulo: TITULO_FOLLOW_UP_VISITA,
+          dataHora,
+          responsavelId: negocio.responsavelId,
+        },
+      });
+      await this.audit.record({
+        action: 'CREATE',
+        entity: 'AtividadeNegocio',
+        entityId: criada.id,
+        after: criada,
+      });
+      await this.txHost.tx.negocio.update({
+        where: { id: negocio.id },
+        data: { followUpVisitaId: criada.id },
+      });
+    }
+    return this.buscar(negocio.id);
+  }
 
   private async buscar(id: string): Promise<NegocioCompleto> {
     const negocio = isUuid(id)
@@ -484,10 +651,15 @@ export class NegociosService {
       origemClienteId: input.origemClienteId,
       ...(input.observacoes === undefined ? {} : { observacoes: input.observacoes }),
       ...(input.indicadoPor === undefined ? {} : { indicadoPor: input.indicadoPor }),
+      ...dadosFicha(input),
     };
   }
 
-  private async validarReferencias(input: Omit<NegocioInput, 'estagioId'>): Promise<void> {
+  /** Confere as referências e a regra da indicação; devolve o código da origem escolhida. */
+  private async validarReferencias(
+    input: Omit<NegocioInput, 'estagioId'>,
+    atual: NegocioCompleto | null,
+  ): Promise<string | null> {
     if (input.contatoId && input.contatoTipo === 'PACIENTE') {
       await this.pacientes.findById(input.contatoId);
     }
@@ -495,7 +667,29 @@ export class NegociosService {
       await this.profissionais.garantirExiste(input.contatoId);
     }
     if (input.responsavelId) await this.usuarios.garantirAtivo(input.responsavelId, 'Responsável');
-    if (input.origemClienteId) await this.origens.findById(input.origemClienteId);
+    if (input.especialidadeId) await this.garantirEspecialidade(input.especialidadeId, atual);
+    if (!input.origemClienteId) return null;
+    const { codigo } = await this.origens.findById(input.origemClienteId);
+    const indicadoPor = input.indicadoPor === undefined ? atual?.indicadoPor : input.indicadoPor;
+    if (codigo === ORIGEM_INDICACAO && !indicadoPor) {
+      const message = 'Informe quem indicou.';
+      throw new BusinessException('INDICADO_POR_OBRIGATORIO', message, {
+        status: 400,
+        details: [{ field: 'indicadoPor', message }],
+      });
+    }
+    return codigo;
+  }
+
+  /** A especialidade já gravada continua valendo, mesmo que tenha sido excluída depois. */
+  private async garantirEspecialidade(id: string, atual: NegocioCompleto | null): Promise<void> {
+    if (id === atual?.especialidadeId) return;
+    const nomes = await this.especialidades.nomesPorIds([id]);
+    if (nomes.has(id)) return;
+    throw new BusinessException('ESPECIALIDADE_INVALIDA', 'Especialidade inválida', {
+      status: 400,
+      details: [{ field: 'especialidadeId', message: 'Especialidade inexistente' }],
+    });
   }
 
   /**
@@ -528,6 +722,7 @@ export class NegociosService {
       OR: [
         { titulo: { contains: search, mode: 'insensitive' } },
         { indicadoPor: { contains: search, mode: 'insensitive' } },
+        { leadNome: { contains: search, mode: 'insensitive' } },
         ...(pacientes.length > 0
           ? [{ contatoTipo: 'PACIENTE' as const, contatoId: { in: pacientes } }]
           : []),
@@ -545,12 +740,16 @@ export class NegociosService {
       ...(n.responsavelId ? [n.responsavelId] : []),
       ...n.atividades.flatMap((a) => (a.responsavelId ? [a.responsavelId] : [])),
     ]);
-    const [pacientes, profissionais, nomesUsuarios] = await Promise.all([
+    const [pacientes, profissionais, nomesUsuarios, fichas, especialidades] = await Promise.all([
       this.pacientes.nomesPorIds(ids('PACIENTE')),
       this.profissionais.nomesPorIds(ids('PROFISSIONAL')),
       this.usuarios.nomesPorIds(usuarios),
+      this.profissionais.fichasPorIds(ids('PROFISSIONAL')),
+      this.especialidades.nomesPorIds(
+        negocios.flatMap((n) => (n.especialidadeId ? [n.especialidadeId] : [])),
+      ),
     ]);
-    return { pacientes, profissionais, usuarios: nomesUsuarios };
+    return { pacientes, profissionais, usuarios: nomesUsuarios, fichas, especialidades };
   }
 
   private async toDto(negocio: NegocioCompleto): Promise<Negocio> {

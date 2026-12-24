@@ -14,7 +14,10 @@ import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
+import { FichaLead } from '../pipeline/FichaLead';
+import { valoresIniciaisFicha } from '../pipeline/valores-ficha';
 import {
+  URL_NEGOCIOS,
   useCriarNegocioTela,
   useEditarNegocioTela,
   useMotivosPerdaNegocios,
@@ -46,7 +49,7 @@ function valoresIniciais(negocio?: Negocio): NegocioTelaFormulario {
     status: negocio?.status ?? 'ABERTO',
     motivoPerdaId: negocio?.motivoPerdaId ?? '',
     observacoes: negocio?.observacoes ?? '',
-    indicadoPor: negocio?.indicadoPor ?? '',
+    ...valoresIniciaisFicha(negocio),
   };
 }
 
@@ -93,6 +96,7 @@ export function ModalNegocioTela({
       aberto
       onAbertoChange={(aberto) => aberto || onFechar()}
       titulo={negocio ? 'Editar Negócio' : 'Novo Negócio'}
+      tamanho="lg"
       rodape={
         <FormAcoes
           form={form}
@@ -170,7 +174,7 @@ export function ModalNegocioTela({
             />
           )}
         </div>
-        <FormField name="indicadoPor" label="Indicado por" placeholder="Quem indicou" />
+        <FichaLead url={URL_NEGOCIOS} negocio={negocio} />
         <FormField
           name="observacoes"
           label="Observações"

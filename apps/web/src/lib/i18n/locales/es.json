@@ -3458,5 +3458,45 @@
       "acao": "Dar de baja con voucher",
       "descricao": "{{saldo}} de {{total}} vouchers disponibles en el contrato de permuta del profesional. La baja se hace en la pestaña Pago de la atención."
     }
+  },
+  "fichaLead": {
+    "titulo": "Ficha del lead",
+    "leadNome": "Nombre del lead",
+    "especialidade": "Especialidad",
+    "telefone": "Teléfono",
+    "cidade": "Ciudad",
+    "instagram": "Instagram",
+    "ondeAtende": "Dónde atiende",
+    "necessidade": "Necesidad",
+    "frequencia": "Frecuencia deseada",
+    "dias": "Días",
+    "periodos": "Turnos",
+    "objecao": "Objeción",
+    "interesse": "Interés",
+    "indicadoPor": "Recomendado por",
+    "quemIndicou": "Quién lo recomendó",
+    "dataVisita": "Fecha de la visita",
+    "dataVisitaAjuda": "Crea un seguimiento para el día siguiente a la visita.",
+    "naoInformado": "No informado",
+    "doCadastro": "La especialidad y el teléfono vienen del registro del profesional.",
+    "dia": {
+      "SEG": "Lunes",
+      "TER": "Martes",
+      "QUA": "Miércoles",
+      "QUI": "Jueves",
+      "SEX": "Viernes",
+      "SAB": "Sábado",
+      "DOM": "Domingo"
+    },
+    "periodo": {
+      "MANHA": "Mañana",
+      "TARDE": "Tarde",
+      "NOITE": "Noche"
+    },
+    "nivel": {
+      "BAIXO": "Bajo",
+      "MEDIO": "Medio",
+      "ALTO": "Alto"
+    }
   }
 }
