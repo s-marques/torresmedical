@@ -14,6 +14,7 @@ import {
   type Negocio,
   type ResumoAtividades,
   type ResumoAtividadesQuery,
+  mensagemObrigatoria,
 } from '@torres/shared';
 import { Prisma } from '../../../generated/prisma/client';
 import { isUuid } from '../../../common/auth/tokens';
@@ -188,12 +189,11 @@ export class AtividadesService {
     const negocio =
       trocouNegocio && input.negocioId ? await this.negocios.buscarAberto(input.negocioId) : null;
     if (input.responsavelId) await this.usuarios.garantirAtivo(input.responsavelId, 'Responsável');
+    const responsavelId = input.responsavelId ?? negocio?.responsavelId ?? null;
+    if (!trocouNegocio && !responsavelId) await this.garantirResponsavel(atual);
     const alterada = await this.txHost.tx.atividadeNegocio.update({
       where: { id },
-      data: {
-        ...this.dados(input),
-        responsavelId: input.responsavelId ?? negocio?.responsavelId ?? null,
-      },
+      data: { ...this.dados(input), responsavelId },
       include: INCLUDE,
     });
     return this.toDto(alterada);
@@ -224,7 +224,7 @@ export class AtividadesService {
 
   /** Exclusão lógica: histórico comercial. */
   async remove(id: string): Promise<Atividade> {
-    await this.buscar(id);
+    await this.garantirProximaAcao(await this.buscar(id));
     const excluida = await this.txHost.tx.atividadeNegocio.update({
       where: { id },
       data: { deletedAt: new Date() },
@@ -311,7 +311,17 @@ export class AtividadesService {
     return atividade;
   }
 
-  /** Bloqueia fechar a última atividade pendente de um negócio aberto. */
+  /** A próxima ação de um negócio aberto não perde o responsável (#407). */
+  private async garantirResponsavel(atual: AtividadeCompleta): Promise<void> {
+    if (!atual.responsavelId || !(await this.exigeProximaAcao([atual])).has(atual.id)) return;
+    const message = mensagemObrigatoria('Responsável');
+    throw new BusinessException(ErrorCode.VALIDATION_ERROR, message, {
+      status: 400,
+      details: [{ field: 'responsavelId', message }],
+    });
+  }
+
+  /** Bloqueia fechar ou excluir a última atividade pendente de um negócio aberto. */
   private async garantirProximaAcao(atividade: AtividadeCompleta): Promise<void> {
     if ((await this.exigeProximaAcao([atividade])).has(atividade.id)) {
       throw new BusinessException(

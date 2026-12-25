@@ -1755,6 +1755,8 @@ model ConversaWhatsapp {
 model ConfiguracaoAtendimentoHumano {
   id                 Int      @id @default(1)
   minutosSemResposta Int      @map("minutos_sem_resposta")
+  /// Usuário (configuracoes-gestao), sem FK: responsável pela próxima ação dos leads da IA (#407).
+  responsavelLeadsId String?  @map("responsavel_leads_id") @db.Uuid
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("configuracao_atendimento_humano")

@@ -74,10 +74,17 @@ describe('Negócios (e2e)', () => {
 
   const http = () => comUsuario(app, usuario);
   const soVer = async () => comUsuario(app, await criarUsuarioTeste(app, { permissoes: SO_VER }));
+  const acao = () => ({
+    titulo: 'Retornar contato',
+    data: '2099-01-10',
+    hora: '09:00',
+    responsavelId: usuario.id,
+  });
   const corpo = (extra: Record<string, unknown> = {}) => ({
     titulo: 'Sala 10 - Clínica geral',
     pipelineId,
     estagioId: contato,
+    proximaAcao: acao(),
     ...extra,
   });
   const criar = async (extra: Record<string, unknown> = {}) =>
@@ -264,12 +271,17 @@ describe('Negócios (e2e)', () => {
 
     it('sem pipeline e estágio entra no primeiro estágio do primeiro pipeline', async () => {
       const padrao = negocioSchema.parse(
-        (await http().post(BASE).send({ titulo: 'Só o título' }).expect(201)).body,
+        (await http().post(BASE).send({ titulo: 'Só o título', proximaAcao: acao() }).expect(201))
+          .body,
       );
       expect(padrao).toMatchObject({ pipelineId, estagioId: contato, status: 'ABERTO' });
       const doOutro = negocioSchema.parse(
-        (await http().post(BASE).send({ titulo: 'Outro', pipelineId: outroPipelineId }).expect(201))
-          .body,
+        (
+          await http()
+            .post(BASE)
+            .send({ titulo: 'Outro', pipelineId: outroPipelineId, proximaAcao: acao() })
+            .expect(201)
+        ).body,
       );
       expect(doOutro).toMatchObject({ pipelineId: outroPipelineId, estagioId: outroEstagio });
     });
@@ -323,6 +335,79 @@ describe('Negócios (e2e)', () => {
         .post(BASE)
         .send(corpo({ status: 'PERDIDO', motivoPerdaId: INEXISTENTE }))
         .expect(404);
+    });
+  });
+
+  describe('próxima ação obrigatória (#407)', () => {
+    const semAcao = { proximaAcao: undefined };
+
+    it('400 ao criar aberto sem próxima ação; nada é gravado nem auditado', async () => {
+      const res = await http().post(BASE).send(corpo(semAcao)).expect(400);
+      expect(res.body.code).toBe('NEGOCIO_SEM_PROXIMA_ACAO');
+      expect(await prisma.negocio.count()).toBe(0);
+      await expectNoAudit(prisma, { entity: ENTITY });
+    });
+
+    it('400 com o bloco incompleto, campo a campo', async () => {
+      const res = await http()
+        .post(BASE)
+        .send(corpo({ proximaAcao: {} }))
+        .expect(400);
+      expect(res.body.details.map((d: { field: string }) => d.field).sort()).toEqual([
+        'proximaAcao.data',
+        'proximaAcao.hora',
+        'proximaAcao.responsavelId',
+        'proximaAcao.titulo',
+      ]);
+    });
+
+    it('cria a atividade junto e audita; ganho e perdido não exigem', async () => {
+      const negocio = await criar();
+      expect(negocio.proximaAtividade).toMatchObject({
+        titulo: 'Retornar contato',
+        responsavelId: usuario.id,
+      });
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: 'AtividadeNegocio',
+        entityId: negocio.proximaAtividade!.id,
+        after: { titulo: 'Retornar contato', negocioId: negocio.id },
+        userId: usuario.id,
+      });
+      await criar({ status: 'GANHO', ...semAcao });
+      await criar({ status: 'PERDIDO', motivoPerdaId: motivoId, ...semAcao });
+    });
+
+    it('reabrir exige a próxima ação e a recusa não altera o negócio', async () => {
+      const { id } = await criar({ status: 'GANHO', ...semAcao });
+      const res = await http().patch(`${BASE}/${id}`).send(corpo(semAcao)).expect(400);
+      expect(res.body.code).toBe('NEGOCIO_SEM_PROXIMA_ACAO');
+      expect((await prisma.negocio.findUniqueOrThrow({ where: { id } })).status).toBe('GANHO');
+      await expectNoAudit(prisma, { entity: ENTITY, action: 'UPDATE' });
+
+      const reaberto = await http().patch(`${BASE}/${id}`).send(corpo()).expect(200);
+      expect(reaberto.body.proximaAtividade).toMatchObject({ titulo: 'Retornar contato' });
+    });
+
+    it('reabre sem pedir outra quando já há atividade pendente com responsável', async () => {
+      const { id } = await criar();
+      await http()
+        .patch(`${BASE}/${id}`)
+        .send(corpo({ status: 'GANHO' }))
+        .expect(200);
+      await http().patch(`${BASE}/${id}`).send(corpo(semAcao)).expect(200);
+      expect(await prisma.atividadeNegocio.count({ where: { negocioId: id } })).toBe(1);
+    });
+
+    it('o follow-up da visita da prospecção ativa conta, se houver responsável', async () => {
+      const origem = await prisma.origemCliente.create({
+        data: { nome: 'Prospecção', codigo: 'prospeccao_ativa', ordem: 1 },
+      });
+      const visita = { origemClienteId: origem.id, dataVisita: '2099-02-01', ...semAcao };
+      await http().post(BASE).send(corpo(visita)).expect(400);
+      expect(await prisma.atividadeNegocio.count()).toBe(0);
+      const negocio = await criar({ ...visita, responsavelId: usuario.id });
+      expect(negocio.proximaAtividade).toMatchObject({ responsavelId: usuario.id });
     });
   });
 
@@ -646,7 +731,12 @@ describe('Negócios (e2e)', () => {
 
     it('prospecção ativa: a data da visita grava o marco e cria um follow-up só', async () => {
       const id = await origem('prospeccao_ativa', 'Prospecção ativa');
-      const criado = await criar({ origemClienteId: id, dataVisita: '2026-11-10' });
+      const criado = await criar({
+        origemClienteId: id,
+        dataVisita: '2026-11-10',
+        responsavelId: usuario.id,
+        proximaAcao: undefined,
+      });
       expect(criado).toMatchObject({
         dataVisita: '2026-11-10',
         proximaAtividade: { tipo: 'FOLLOW_UP', dataHora: '2026-11-11T12:00:00.000Z' },

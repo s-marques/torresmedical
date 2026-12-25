@@ -6,6 +6,7 @@ import {
   ORIGEM_PROSPECCAO_ATIVA,
   situacaoProximaAcao,
   type AtividadeNegocio,
+  type AtividadeNegocioInput,
   type ColunaQuadro,
   type MarcoEstagio,
   type MoverNegocioInput,
@@ -283,8 +284,11 @@ export class NegociosService {
     return this.toDto(await this.buscar(id));
   }
 
-  /** Modal "Novo Negócio": o pipeline vem do estágio escolhido. */
-  async create(input: NegocioInput): Promise<Negocio> {
+  /**
+   * Modal "Novo Negócio": o pipeline vem do estágio escolhido. `acaoAutomatica` é a próxima ação
+   * dos leads criados pela IA, que pode não ter responsável (#407).
+   */
+  async create(input: NegocioInput, acaoAutomatica?: AtividadeNegocioInput): Promise<Negocio> {
     const estagio = await this.config.buscarEstagio(input.estagioId);
     const origem = await this.validarReferencias(input, null);
     const agora = new Date();
@@ -299,7 +303,10 @@ export class NegociosService {
       },
       include: INCLUDE,
     });
-    return this.toDto(await this.agendarFollowUpDaVisita(criado, visita));
+    const comVisita = await this.agendarFollowUpDaVisita(criado, visita);
+    return this.toDto(
+      await this.garantirProximaAcao(comVisita, input.proximaAcao ?? acaoAutomatica),
+    );
   }
 
   /** Modal "Novo Negócio" da tela Negócios: pipeline e status escolhidos no formulário. */
@@ -320,7 +327,8 @@ export class NegociosService {
       },
       include: INCLUDE,
     });
-    return this.toDto(await this.agendarFollowUpDaVisita(criado, visita));
+    const comVisita = await this.agendarFollowUpDaVisita(criado, visita);
+    return this.toDto(await this.garantirProximaAcao(comVisita, input.proximaAcao));
   }
 
   /** "Editar Negócio" da tela Negócios: pode trocar de pipeline, estágio e status. */
@@ -344,7 +352,10 @@ export class NegociosService {
       },
       include: INCLUDE,
     });
-    return this.toDto(await this.agendarFollowUpDaVisita(alterado, visita));
+    const comVisita = await this.agendarFollowUpDaVisita(alterado, visita);
+    if (atual.status === 'ABERTO') return this.toDto(comVisita);
+    // Reabertura: exige a próxima ação.
+    return this.toDto(await this.garantirProximaAcao(comVisita, input.proximaAcao));
   }
 
   /**
@@ -570,6 +581,43 @@ export class NegociosService {
         data: { followUpVisitaId: criada.id },
       });
     }
+    return this.buscar(negocio.id);
+  }
+
+  /**
+   * Negócio aberto não fica sem próxima ação, data e responsável (requisito R §23, #407). Grava a
+   * ação informada; sem ela, a pendente mais próxima precisa ter responsável. O erro desfaz a
+   * transação do endpoint, inclusive o negócio recém-gravado.
+   */
+  private async garantirProximaAcao(
+    negocio: NegocioCompleto,
+    acao: AtividadeNegocioInput | undefined,
+  ): Promise<NegocioCompleto> {
+    if (negocio.status !== 'ABERTO') return negocio;
+    if (!acao) {
+      if (negocio.atividades[0]?.responsavelId) return negocio;
+      const message = 'Informe a próxima ação, com data e responsável, para o negócio aberto.';
+      throw new BusinessException('NEGOCIO_SEM_PROXIMA_ACAO', message, {
+        status: 400,
+        details: [{ field: 'proximaAcao', message }],
+      });
+    }
+    if (acao.responsavelId) await this.usuarios.garantirAtivo(acao.responsavelId, 'Responsável');
+    const criada = await this.txHost.tx.atividadeNegocio.create({
+      data: {
+        negocioId: negocio.id,
+        tipo: acao.tipo,
+        titulo: acao.titulo,
+        dataHora: instanteDaAtividade(acao.data, acao.hora),
+        responsavelId: acao.responsavelId ?? negocio.responsavelId,
+      },
+    });
+    await this.audit.record({
+      action: 'CREATE',
+      entity: 'AtividadeNegocio',
+      entityId: criada.id,
+      after: criada,
+    });
     return this.buscar(negocio.id);
   }
 

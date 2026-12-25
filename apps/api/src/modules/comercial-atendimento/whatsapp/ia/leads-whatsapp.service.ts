@@ -2,7 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import { atividadeNegocioInputSchema, negocioInputSchema } from '@torres/shared';
 import type { PrismaAdapter } from '../../../../common/prisma/prisma-transaction';
-import { AtividadesService } from '../../atividades/atividades.service';
+import { UsuariosService } from '../../../configuracoes-gestao/usuarios/usuarios.service';
 import { somarDias } from '../../confirmacoes/envio-confirmacao.service';
 import { hojeNaClinica } from '../../pacotes/pacotes.service';
 import { CrmConfigService } from '../../pipeline/crm-config.service';
@@ -21,8 +21,8 @@ export class LeadsWhatsappService {
   constructor(
     private readonly txHost: TransactionHost<PrismaAdapter>,
     private readonly negocios: NegociosService,
-    private readonly atividades: AtividadesService,
     private readonly crm: CrmConfigService,
+    private readonly usuarios: UsuariosService,
   ) {}
 
   /** Devolve o id do negócio (o já existente da conversa, se houver). */
@@ -52,20 +52,32 @@ export class LeadsWhatsappService {
           'Criado pela IA de primeiro atendimento do WhatsApp.' +
           (interesse ? ` Interesse informado: ${interesse}.` : ''),
       }),
-    );
-    await tx.negocio.update({
-      where: { id: negocio.id },
-      data: { conversaWhatsappId: conversaId },
-    });
-    await this.atividades.agendarDoNegocio(
-      negocio.id,
       atividadeNegocioInputSchema.parse({
         tipo: 'FOLLOW_UP',
         titulo: TITULO_PROXIMA_ACAO_LEAD,
         data: somarDias(hojeNaClinica(), 1),
         hora: HORA_PROXIMA_ACAO_LEAD,
+        responsavelId: await this.responsavelPadrao(),
       }),
     );
+    await tx.negocio.update({
+      where: { id: negocio.id },
+      data: { conversaWhatsappId: conversaId },
+    });
     return negocio.id;
+  }
+
+  /**
+   * "Responsável padrão pelos leads" (tela Agentes IA). Sem configuração, ou com o usuário
+   * inativo, o lead é gravado sem responsável para não se perder.
+   */
+  private async responsavelPadrao(): Promise<string | null> {
+    const config = await this.txHost.tx.configuracaoAtendimentoHumano.findUnique({
+      where: { id: 1 },
+    });
+    const id = config?.responsavelLeadsId;
+    if (!id) return null;
+    const ativos = await this.usuarios.responsaveis();
+    return ativos.some((u) => u.id === id) ? id : null;
   }
 }

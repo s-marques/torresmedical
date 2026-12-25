@@ -176,4 +176,32 @@ describe('AtividadesService', () => {
     expect(negocios.buscarAberto).not.toHaveBeenCalled();
     expect(update.mock.calls[0]?.[0].data).toMatchObject({ descricao: 'Obs', tipo: 'LIGACAO' });
   });
+
+  describe('brechas da próxima ação (#407)', () => {
+    it('não exclui a última pendente de um negócio aberto', async () => {
+      const { service, update } = criar(atividade(), 1);
+      await expect(service.remove(ID)).rejects.toMatchObject({
+        response: { code: 'PROXIMA_ACAO_OBRIGATORIA' },
+      });
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('não deixa a última pendente sem responsável', async () => {
+      const { service, update } = criar(atividade({ responsavelId: USUARIO }), 1);
+      await expect(service.update(ID, { ...ENTRADA, negocioId: NEGOCIO })).rejects.toMatchObject({
+        response: { code: 'VALIDATION_ERROR' },
+      });
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('deixa editar a que já não tinha responsável (lead da IA) e a que não é a última', async () => {
+      for (const { service, update } of [
+        criar(atividade(), 1),
+        criar(atividade({ responsavelId: USUARIO }), 2),
+      ]) {
+        await service.update(ID, { ...ENTRADA, negocioId: NEGOCIO });
+        expect(update).toHaveBeenCalled();
+      }
+    });
+  });
 });

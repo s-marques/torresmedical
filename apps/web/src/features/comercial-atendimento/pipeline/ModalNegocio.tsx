@@ -1,6 +1,7 @@
 import {
   NEGOCIO_CONTATO_ROTULO,
   NEGOCIO_CONTATO_TIPOS,
+  comProximaAcao,
   negocioInputSchema,
   type Estagio,
   type Negocio,
@@ -12,7 +13,10 @@ import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
+import { CamposProximaAcao } from './CamposProximaAcao';
 import { FichaLead } from './FichaLead';
+import { useRegrasFicha } from './use-regras-ficha';
+import { exigeProximaAcao, PROXIMA_ACAO_VAZIA } from './proxima-acao';
 import { URL_PIPELINE, useCriarNegocio, useEditarNegocio, useResponsaveis } from './use-pipeline';
 import { valoresIniciaisFicha } from './valores-ficha';
 
@@ -34,6 +38,7 @@ function valoresIniciais(estagioId: string, negocio?: Negocio): NegocioFormulari
     previsaoFechamento: negocio?.previsaoFechamento ?? '',
     origemClienteId: negocio?.origemClienteId ?? null,
     ...valoresIniciaisFicha(negocio),
+    proximaAcao: PROXIMA_ACAO_VAZIA,
   };
 }
 
@@ -57,9 +62,12 @@ export function ModalNegocio({
   const criar = useCriarNegocio();
   const editar = useEditarNegocio(negocio?.id ?? '');
   const responsaveis = useResponsaveis();
-  const form = useFormulario(negocioInputSchema, {
-    defaultValues: valoresIniciais(estagioInicial, negocio),
-  });
+  const regras = useRegrasFicha(URL_PIPELINE);
+  const schema = comProximaAcao(negocioInputSchema, (dados) =>
+    exigeProximaAcao(dados, negocio, regras),
+  );
+  const form = useFormulario(schema, { defaultValues: valoresIniciais(estagioInicial, negocio) });
+  const pedeAcao = exigeProximaAcao(form.watch(), negocio, regras);
 
   // Trocar Paciente ↔ Profissional limpa o contato escolhido.
   const contatoTipo = form.watch('contatoTipo');
@@ -138,6 +146,7 @@ export function ModalNegocio({
           />
         </div>
         <FichaLead url={URL_PIPELINE} negocio={negocio} />
+        {pedeAcao && <CamposProximaAcao responsaveis={responsaveis.data ?? []} />}
       </FormLayout>
     </Modal>
   );

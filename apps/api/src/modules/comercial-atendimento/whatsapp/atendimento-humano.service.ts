@@ -7,9 +7,12 @@ import {
   type AtendimentoHumanoConfigInput,
   type IntencaoIa,
   type MotivoTransferenciaIa,
+  type ResponsavelLeads,
+  type ResponsavelLeadsInput,
 } from '@torres/shared';
 import { AuditService } from '../../../common/audit/audit.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
+import { UsuariosService } from '../../configuracoes-gestao/usuarios/usuarios.service';
 import { montarResumoTransferencia } from './ia/resumo-transferencia';
 
 /** Conversas avisadas por rodada do agendador (as demais saem na rodada seguinte). */
@@ -42,7 +45,44 @@ export class AtendimentoHumanoService {
   constructor(
     private readonly txHost: TransactionHost<PrismaAdapter>,
     private readonly audit: AuditService,
+    private readonly usuarios: UsuariosService,
   ) {}
+
+  /** "Responsável padrão pelos leads" da IA e os usuários que podem ser escolhidos. */
+  async responsavelLeads(): Promise<ResponsavelLeads> {
+    const linha = await this.txHost.tx.configuracaoAtendimentoHumano.findUnique({
+      where: { id: 1 },
+    });
+    const responsaveis = await this.usuarios.responsaveis();
+    return { responsavelId: linha?.responsavelLeadsId ?? null, responsaveis };
+  }
+
+  @Transactional()
+  async salvarResponsavelLeads({
+    responsavelId,
+  }: ResponsavelLeadsInput): Promise<ResponsavelLeads> {
+    if (responsavelId) await this.usuarios.garantirAtivo(responsavelId, 'Responsável');
+    const antes = await this.txHost.tx.configuracaoAtendimentoHumano.findUnique({
+      where: { id: 1 },
+    });
+    await this.txHost.tx.configuracaoAtendimentoHumano.upsert({
+      where: { id: 1 },
+      create: {
+        id: 1,
+        minutosSemResposta: ATENDIMENTO_HUMANO_MINUTOS_PADRAO,
+        responsavelLeadsId: responsavelId,
+      },
+      update: { responsavelLeadsId: responsavelId },
+    });
+    await this.audit.record({
+      action: 'UPDATE',
+      entity: 'ConfiguracaoAtendimentoHumano',
+      entityId: '1',
+      before: { responsavelLeadsId: antes?.responsavelLeadsId ?? null },
+      after: { responsavelLeadsId: responsavelId },
+    });
+    return this.responsavelLeads();
+  }
 
   /** Sem nada salvo, vale o padrão (15 minutos). */
   async configuracao(): Promise<AtendimentoHumanoConfig> {

@@ -135,6 +135,20 @@ function renderTela(fetchMock = api(), caminho = '/negocios') {
   return { user: userEvent.setup(), ...renderApp(caminho, fetchMock) };
 }
 
+/** Preenche o bloco "Próxima ação" (#407). */
+async function preencherAcao(
+  user: ReturnType<typeof userEvent.setup>,
+  modal: HTMLElement,
+  grupo = 'Próxima ação',
+) {
+  const bloco = within(within(modal).getByRole('group', { name: grupo }));
+  await user.type(bloco.getByRole('textbox', { name: /Ação|Action/ }), 'Retornar contato');
+  await user.type(bloco.getByLabelText(/^(Data|Date)/), '2099-01-10');
+  await user.type(bloco.getByLabelText(/^(Hora|Time)/), '09:00');
+  await user.click(bloco.getByRole('combobox', { name: /Responsável|Owner/ }));
+  await user.click(await screen.findByRole('option', { name: 'Bia Responsável' }));
+}
+
 describe('Negócios (/negocios)', () => {
   it('mostra o título, os cartões de resumo e a grid com as colunas do inventário', async () => {
     renderTela();
@@ -280,6 +294,7 @@ describe('Negócios (/negocios)', () => {
     await user.type(within(modal).getByLabelText(/Título/), 'Novo');
     await user.type(within(modal).getByLabelText(/Indicado por/), 'Dr. Beltrano');
     await user.type(within(modal).getByLabelText(/Observações/), 'Teste');
+    await preencherAcao(user, modal);
     await user.click(within(modal).getByRole('button', { name: 'Criar Negócio' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -292,6 +307,44 @@ describe('Negócios (/negocios)', () => {
     expect(
       chamadasPara(fetchMock, API).filter(([, i]) => !i?.method || i.method === 'GET'),
     ).toHaveLength(2);
+  });
+
+  it('reabrir pede a próxima ação antes de salvar', async () => {
+    let corpo: Corpo = {};
+    const { user } = renderTela(
+      api({
+        rotas: {
+          [`${API}/${N2}`]: (init) => {
+            corpo = corpoDe(init);
+            return json(negocio({ id: N2 }));
+          },
+        },
+      }),
+    );
+    await screen.findByText('Loja 04');
+    await user.click(
+      within(screen.getByText('Loja 04').closest('tr')!).getByRole('button', { name: 'Ações' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Editar' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar Negócio' });
+    expect(within(modal).queryByRole('group', { name: 'Próxima ação' })).not.toBeInTheDocument();
+
+    await user.click(within(modal).getByRole('combobox', { name: 'Status' }));
+    await user.click(await screen.findByRole('option', { name: 'Aberto' }));
+    await user.click(within(modal).getByRole('button', { name: 'Salvar' }));
+    expect(await within(modal).findByText('Ação é obrigatória.')).toBeVisible();
+    expect(corpo).toEqual({});
+  });
+
+  it('próxima ação em inglês', async () => {
+    const { user } = renderTela();
+    await screen.findByText('Sala 10 - Clínica geral');
+    await act(() => aplicarIdioma('en'));
+    await user.click(screen.getByRole('button', { name: /Novo Negócio|New deal/i }));
+    const modal = await screen.findByRole('dialog');
+    const bloco = within(within(modal).getByRole('group', { name: 'Next action' }));
+    expect(bloco.getByRole('textbox', { name: /Action/ })).toBeVisible();
+    expect(bloco.getByRole('combobox', { name: /Owner/ })).toBeVisible();
   });
 
   it('Editar: abre com os dados do negócio e envia PATCH', async () => {

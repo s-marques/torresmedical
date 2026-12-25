@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PainelMonitoramentoIa } from '../monitoramento-ia/MonitoramentoIaPage';
 import { CardAlertaSemResposta } from './CardAlertaSemResposta';
+import { CardResponsavelLeads } from './CardResponsavelLeads';
 import { ModalEditarCanal, ModalNovoCanal } from './ModalCanalWhatsapp';
 import { ModalConexaoCanal } from './ModalConexaoCanal';
 import { ModalUsuariosCanal } from './ModalUsuariosCanal';
@@ -263,6 +264,7 @@ export default function AgentesIaPage() {
       )}
       <SePermitido permissao="configuracoes-gestao.agentes-ia.ver">
         <CardAlertaSemResposta />
+        <CardResponsavelLeads />
         <PainelMonitoramentoIa />
       </SePermitido>
       {criando && <ModalNovoCanal onFechar={() => setCriando(false)} />}

@@ -225,6 +225,20 @@ function api({ usuario = USUARIO_TESTE } = {}) {
   return { fetchMock, escritas };
 }
 
+/** Preenche o bloco "Próxima ação" (#407). */
+async function preencherAcao(
+  user: ReturnType<typeof userEvent.setup>,
+  modal: HTMLElement,
+  grupo = 'Próxima ação',
+) {
+  const bloco = within(within(modal).getByRole('group', { name: grupo }));
+  await user.type(bloco.getByRole('textbox', { name: /Ação|Action/ }), 'Retornar contato');
+  await user.type(bloco.getByLabelText(/^(Data|Date)/), '2099-01-10');
+  await user.type(bloco.getByLabelText(/^(Hora|Time)/), '09:00');
+  await user.click(bloco.getByRole('combobox', { name: /Responsável|Owner/ }));
+  await user.click(await screen.findByRole('option', { name: 'Bia Responsável' }));
+}
+
 function renderTela(opcoes?: Parameters<typeof api>[0]) {
   const { fetchMock, escritas } = api(opcoes);
   return { user: userEvent.setup(), escritas, ...renderApp('/crm', fetchMock) };
@@ -313,11 +327,29 @@ describe('Pipeline (/crm)', () => {
 
     await user.type(within(modal).getByRole('textbox', { name: /Título/ }), 'Sala 11');
     await user.click(within(modal).getByRole('button', { name: 'Criar' }));
+    expect(await within(modal).findByText('Ação é obrigatória.')).toBeInTheDocument();
+    expect(within(modal).getByText('Responsável é obrigatório.')).toBeInTheDocument();
+    expect(escritas).toEqual([]);
+
+    await preencherAcao(user, modal);
+    await user.click(within(modal).getByRole('button', { name: 'Criar' }));
     await waitFor(() => expect(escritas).toHaveLength(1));
     expect(escritas[0]).toMatchObject({
       metodo: 'POST',
       caminho: `${API}/negocios`,
-      corpo: { titulo: 'Sala 11', estagioId: E1, contatoTipo: 'PACIENTE', contatoId: null },
+      corpo: {
+        titulo: 'Sala 11',
+        estagioId: E1,
+        contatoTipo: 'PACIENTE',
+        contatoId: null,
+        proximaAcao: {
+          tipo: 'FOLLOW_UP',
+          titulo: 'Retornar contato',
+          data: '2099-01-10',
+          hora: '09:00',
+          responsavelId: USUARIO,
+        },
+      },
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -328,6 +360,7 @@ describe('Pipeline (/crm)', () => {
     const modal = await screen.findByRole('dialog', { name: 'Novo Negócio' });
     expect(within(modal).getByRole('combobox', { name: 'Estágio' })).toHaveTextContent('Proposta');
     await user.type(within(modal).getByRole('textbox', { name: /Título/ }), 'X');
+    await preencherAcao(user, modal);
     await user.click(within(modal).getByRole('button', { name: 'Criar' }));
     await waitFor(() => expect(escritas[0]?.corpo).toMatchObject({ estagioId: E2 }));
   });

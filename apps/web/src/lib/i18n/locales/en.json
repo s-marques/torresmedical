@@ -3498,5 +3498,23 @@
       "MEDIO": "Medium",
       "ALTO": "High"
     }
+  },
+  "proximaAcao": {
+    "titulo": "Next action",
+    "tipo": "Type",
+    "acao": "Action",
+    "exemplo": "E.g.: Call back",
+    "data": "Date",
+    "hora": "Time",
+    "responsavel": "Owner",
+    "selecione": "Select"
+  },
+  "leadsIa": {
+    "titulo": "AI leads",
+    "descricao": "Who owns the next action of leads created by the WhatsApp AI.",
+    "campo": "Default lead owner",
+    "nenhum": "None",
+    "salvo": "Lead owner saved.",
+    "erro": "Could not load the lead owner."
   }
 }

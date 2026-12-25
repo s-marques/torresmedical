@@ -3386,5 +3386,23 @@
       "MEDIO": "Médio",
       "ALTO": "Alto"
     }
+  },
+  "proximaAcao": {
+    "titulo": "Próxima ação",
+    "tipo": "Tipo",
+    "acao": "Ação",
+    "exemplo": "Ex: Retornar contato",
+    "data": "Data",
+    "hora": "Hora",
+    "responsavel": "Responsável",
+    "selecione": "Selecione"
+  },
+  "leadsIa": {
+    "titulo": "Leads da IA",
+    "descricao": "Quem responde pela próxima ação dos leads criados pela IA do WhatsApp.",
+    "campo": "Responsável padrão pelos leads",
+    "nenhum": "Nenhum",
+    "salvo": "Responsável pelos leads salvo.",
+    "erro": "Não foi possível carregar o responsável pelos leads."
   }
 }

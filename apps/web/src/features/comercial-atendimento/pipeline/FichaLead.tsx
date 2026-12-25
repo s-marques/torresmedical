@@ -1,16 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
-import {
-  LEAD_DIAS,
-  LEAD_INTERESSES,
-  LEAD_PERIODOS,
-  regrasFichaLeadSchema,
-  type Negocio,
-} from '@torres/shared';
+import { LEAD_DIAS, LEAD_INTERESSES, LEAD_PERIODOS, type Negocio } from '@torres/shared';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '@/components/shared/form/FormField';
-import { apiFetch } from '@/lib/api/client';
 import { formatarMascara } from '@/lib/forms/mascaras';
+import { useRegrasFicha } from './use-regras-ficha';
 
 export interface FichaLeadProps {
   /** URL da tela (Negócios ou Pipeline), para as regras das origens. */
@@ -26,11 +19,7 @@ export function FichaLead({ url, negocio }: Readonly<FichaLeadProps>) {
     control,
     name: ['contatoTipo', 'contatoId', 'origemClienteId'],
   }) as (string | null | undefined)[];
-  const regras = useQuery({
-    queryKey: [url, 'regras-ficha'],
-    queryFn: ({ signal }) =>
-      apiFetch(`${url}/regras-ficha`, { schema: regrasFichaLeadSchema, signal }),
-  }).data;
+  const regras = useRegrasFicha(url);
 
   const indicacao = Boolean(origemId) && origemId === regras?.origemIndicacaoId;
   const prospeccao = Boolean(origemId) && origemId === regras?.origemProspeccaoId;
