@@ -472,4 +472,21 @@ describe('Atividades (e2e)', () => {
       await cliente.get(BASE).expect(200);
     });
   });
+
+  describe('próxima ação do negócio aberto (#407)', () => {
+    it('422 ao excluir a última pendente e 400 ao tirar o responsável, sem auditar', async () => {
+      const n = await negocio();
+      const { id } = await criar({ negocioId: n.id, responsavelId: usuario.id });
+
+      const exclusao = await http().delete(`${BASE}/${id}`).expect(422);
+      expect(exclusao.body.code).toBe('PROXIMA_ACAO_OBRIGATORIA');
+      const edicao = await http()
+        .patch(`${BASE}/${id}`)
+        .send(corpo({ negocioId: n.id }))
+        .expect(400);
+      expect(edicao.body.details[0].field).toBe('responsavelId');
+      await expectNoAudit(prisma, { entity: ENTITY, action: 'UPDATE' });
+      await expectNoAudit(prisma, { entity: ENTITY, action: 'DELETE' });
+    });
+  });
 });

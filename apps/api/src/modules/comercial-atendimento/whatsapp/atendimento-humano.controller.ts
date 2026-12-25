@@ -5,6 +5,10 @@ import {
   atendimentoHumanoConfigSchema,
   type AtendimentoHumanoConfig,
   type AtendimentoHumanoConfigInput,
+  responsavelLeadsInputSchema,
+  responsavelLeadsSchema,
+  type ResponsavelLeads,
+  type ResponsavelLeadsInput,
 } from '@torres/shared';
 import { RequirePermission } from '../../../common/auth/auth.decorators';
 import { ApiErrorResponses, ApiZodBody, ApiZodResponse } from '../../../common/swagger/zod-openapi';
@@ -37,5 +41,26 @@ export class AtendimentoHumanoController {
     body: AtendimentoHumanoConfigInput,
   ): Promise<AtendimentoHumanoConfig> {
     return this.humano.salvarConfiguracao(body);
+  }
+
+  @Get('leads')
+  @RequirePermission('configuracoes-gestao.agentes-ia.ver')
+  @ApiOperation({ summary: 'Responsável padrão pelos leads criados pela IA' })
+  @ApiZodResponse(200, responsavelLeadsSchema)
+  @ApiErrorResponses(401, 403)
+  responsavelLeads(): Promise<ResponsavelLeads> {
+    return this.humano.responsavelLeads();
+  }
+
+  @Put('leads')
+  @RequirePermission('configuracoes-gestao.agentes-ia.editar')
+  @ApiOperation({ summary: 'Define o responsável padrão pelos leads da IA (vazio remove)' })
+  @ApiZodBody(responsavelLeadsInputSchema)
+  @ApiZodResponse(200, responsavelLeadsSchema)
+  @ApiErrorResponses(400, 401, 403, 404)
+  salvarResponsavelLeads(
+    @Body(new ZodValidationPipe(responsavelLeadsInputSchema)) body: ResponsavelLeadsInput,
+  ): Promise<ResponsavelLeads> {
+    return this.humano.salvarResponsavelLeads(body);
   }
 }

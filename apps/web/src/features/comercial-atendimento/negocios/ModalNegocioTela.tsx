@@ -3,6 +3,7 @@ import {
   NEGOCIO_CONTATO_TIPOS,
   NEGOCIO_STATUS,
   NEGOCIO_STATUS_ROTULO,
+  comProximaAcao,
   negocioTelaInputSchema,
   type Negocio,
   type NegocioTelaFormulario,
@@ -14,7 +15,10 @@ import { FormField } from '@/components/shared/form/FormField';
 import { FormLayout } from '@/components/shared/form/FormLayout';
 import { useFormulario } from '@/components/shared/form/use-formulario';
 import { Modal } from '@/components/shared/Modal';
+import { CamposProximaAcao } from '../pipeline/CamposProximaAcao';
 import { FichaLead } from '../pipeline/FichaLead';
+import { useRegrasFicha } from '../pipeline/use-regras-ficha';
+import { exigeProximaAcao, PROXIMA_ACAO_VAZIA } from '../pipeline/proxima-acao';
 import { valoresIniciaisFicha } from '../pipeline/valores-ficha';
 import {
   URL_NEGOCIOS,
@@ -50,6 +54,7 @@ function valoresIniciais(negocio?: Negocio): NegocioTelaFormulario {
     motivoPerdaId: negocio?.motivoPerdaId ?? '',
     observacoes: negocio?.observacoes ?? '',
     ...valoresIniciaisFicha(negocio),
+    proximaAcao: PROXIMA_ACAO_VAZIA,
   };
 }
 
@@ -70,7 +75,12 @@ export function ModalNegocioTela({
   const editar = useEditarNegocioTela(negocio?.id ?? '');
   const responsaveis = useResponsaveisNegocios();
   const motivos = useMotivosPerdaNegocios();
-  const form = useFormulario(negocioTelaInputSchema, { defaultValues: valoresIniciais(negocio) });
+  const regras = useRegrasFicha(URL_NEGOCIOS);
+  const schema = comProximaAcao(negocioTelaInputSchema, (dados) =>
+    exigeProximaAcao(dados, negocio, regras),
+  );
+  const form = useFormulario(schema, { defaultValues: valoresIniciais(negocio) });
+  const pedeAcao = exigeProximaAcao(form.watch(), negocio, regras);
 
   // Trocar Paciente ↔ Profissional limpa o contato escolhido.
   const contatoTipo = form.watch('contatoTipo');
@@ -175,6 +185,7 @@ export function ModalNegocioTela({
           )}
         </div>
         <FichaLead url={URL_NEGOCIOS} negocio={negocio} />
+        {pedeAcao && <CamposProximaAcao responsaveis={responsaveis.data ?? []} />}
         <FormField
           name="observacoes"
           label="Observações"

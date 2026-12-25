@@ -294,7 +294,7 @@ describe('NegociosService (regras)', () => {
 
   it('criar grava o primeiro contato mesmo em estágio sem marco e o marco do estágio, se houver', async () => {
     const create = jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
-      ...negocio(),
+      ...negocio({ atividades: [atividade('2099-01-10T12:00:00Z')] }),
       ...data,
     }));
     const { service, tx } = criar(negocio(), {
@@ -345,10 +345,74 @@ describe('NegociosService (regras)', () => {
   });
 });
 
+describe('NegociosService (próxima ação, #407)', () => {
+  function preparar(atividades: ReturnType<typeof atividade>[] = []) {
+    const criado = negocio({ responsavelId: USUARIO, atividades });
+    const atividadeNegocio = {
+      create: jest.fn(async ({ data }) => ({ ...atividade('2099-01-10T12:00:00Z'), ...data })),
+    };
+    const tx = {
+      negocio: { findFirst: jest.fn(async () => criado), create: jest.fn(async () => criado) },
+      atividadeNegocio,
+    };
+    const nomes = {
+      nomesPorIds: jest.fn(async () => new Map()),
+      fichasPorIds: jest.fn(async () => new Map()),
+      garantirAtivo: jest.fn(async () => undefined),
+    };
+    const config = { buscarEstagio: jest.fn(async () => ({ id: ESTAGIO, pipelineId: PIPELINE })) };
+    const audit = { record: jest.fn() };
+    const service = new NegociosService(
+      { tx } as never,
+      config as never,
+      nomes as never,
+      nomes as never,
+      nomes as never,
+      {} as never,
+      {} as never,
+      nomes as never,
+      audit as never,
+    );
+    return { service, atividadeNegocio, audit };
+  }
+
+  const entrada = negocioInputSchema.parse({ titulo: 'Negócio', estagioId: ESTAGIO });
+  const acao = {
+    tipo: 'FOLLOW_UP' as const,
+    titulo: 'Retornar',
+    data: '2099-01-10',
+    hora: '09:00',
+    responsavelId: USUARIO,
+  };
+
+  it('sem próxima ação não cria o negócio aberto', async () => {
+    await expect(preparar().service.create(entrada)).rejects.toMatchObject({
+      code: 'NEGOCIO_SEM_PROXIMA_ACAO',
+    });
+  });
+
+  it('grava a ação informada e audita', async () => {
+    const { service, atividadeNegocio, audit } = preparar();
+    await service.create({ ...entrada, proximaAcao: acao });
+    expect(atividadeNegocio.create.mock.calls[0]?.[0].data).toMatchObject({
+      negocioId: ID,
+      titulo: 'Retornar',
+      dataHora: new Date('2099-01-10T12:00:00.000Z'),
+      responsavelId: USUARIO,
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'CREATE', entity: 'AtividadeNegocio' }),
+    );
+  });
+});
+
 describe('NegociosService (ficha do lead)', () => {
   const ORIGEM = '00000000-0000-4000-8000-000000000a01';
 
-  function preparar(codigo: string, atual: Entrada = negocio()) {
+  function preparar(
+    codigo: string,
+    atual: Entrada = negocio({ atividades: [atividade('2099-01-10T12:00:00Z')] }),
+  ) {
     let gravado = atual;
     const gravar = jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
       gravado = { ...gravado, ...data } as Entrada;

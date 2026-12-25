@@ -9,6 +9,8 @@ import {
   perderNegocioSchema,
   quadroQuerySchema,
   situacaoProximaAcao,
+  comProximaAcao,
+  proximaAcaoSchema,
 } from './negocio';
 
 const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
@@ -230,5 +232,34 @@ describe('listNegociosQuerySchema', () => {
     expect(exportNegociosQuerySchema.safeParse({ format: 'xlsx', columns: 'senha' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('próxima ação do negócio (#407)', () => {
+  const USUARIO = '00000000-0000-4000-8000-000000000001';
+  const campos = (entrada: unknown) =>
+    proximaAcaoSchema
+      .safeParse(entrada)
+      .error?.issues.map((i) => i.path.join('.'))
+      .sort();
+
+  it('exige ação, data, hora e responsável, com o tipo padrão Follow-up', () => {
+    expect(campos({})).toEqual(['data', 'hora', 'responsavelId', 'titulo']);
+    expect(
+      proximaAcaoSchema.parse({
+        titulo: 'Ligar',
+        data: '2027-01-10',
+        hora: '09:00',
+        responsavelId: USUARIO,
+      }).tipo,
+    ).toBe('FOLLOW_UP');
+  });
+
+  it('no formulário, o bloco é validado só quando a tela pede', () => {
+    const entrada = { titulo: 'Negócio', estagioId: USUARIO, proximaAcao: { titulo: '' } };
+    const pedindo = comProximaAcao(negocioInputSchema, () => true).safeParse(entrada);
+    expect(pedindo.error?.issues.map((i) => i.path[0])).toContain('proximaAcao');
+    const semPedir = comProximaAcao(negocioInputSchema, () => false).parse(entrada);
+    expect(semPedir.proximaAcao).toBeUndefined();
   });
 });

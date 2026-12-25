@@ -101,6 +101,7 @@
   "VOUCHER_NAO_LANCADO": "Esta atención no usó voucher",
   "FORMA_PAGAMENTO_VOUCHER": "El voucher no es un cobro: use \"Registrar crédito del profesional\"",
   "FORMA_VOUCHER_INEXISTENTE": "La forma de pago Voucher no está registrada",
+  "NEGOCIO_SEM_PROXIMA_ACAO": "Informe la próxima acción, con fecha y responsable, para el negocio abierto.",
   "INDICADO_POR_OBRIGATORIO": "Indique quién recomendó este lead.",
   "ESPECIALIDADE_INVALIDA": "La especialidad no es válida"
 }

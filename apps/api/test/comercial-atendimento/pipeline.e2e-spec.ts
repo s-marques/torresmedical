@@ -65,11 +65,23 @@ describe('Pipeline / CRM (e2e)', () => {
 
   const http = () => comUsuario(app, usuario);
   const soVer = async () => comUsuario(app, await criarUsuarioTeste(app, { permissoes: SO_VER }));
+  const acao = () => ({
+    titulo: 'Retornar contato',
+    data: '2099-01-10',
+    hora: '09:00',
+    responsavelId: usuario.id,
+  });
   const corpo = (extra: Record<string, unknown> = {}) => ({
     titulo: 'Sala 10 - Clínica geral',
     estagioId: contatoInicial,
+    proximaAcao: acao(),
     ...extra,
   });
+  /** Negócio legado, sem próxima ação (gravado direto no banco). */
+  const negocioSemAcao = (extra: { responsavelId?: string } = {}) =>
+    prisma.negocio.create({
+      data: { pipelineId, estagioId: contatoInicial, titulo: 'Sala 10', ...extra },
+    });
   const criarNegocio = async (extra: Record<string, unknown> = {}) =>
     (await http().post(`${BASE}/negocios`).send(corpo(extra)).expect(201)).body as { id: string };
 
@@ -91,7 +103,7 @@ describe('Pipeline / CRM (e2e)', () => {
       ]);
       expect(quadro.colunas[0]?.negocios[0]).toMatchObject({
         contato: 'Bruna Cliente',
-        situacaoAcao: 'SEM_ACAO',
+        situacaoAcao: 'EM_DIA',
       });
       expect(quadro.resumo).toEqual({
         abertos: { quantidade: 2, total: '2000.00' },
@@ -191,6 +203,17 @@ describe('Pipeline / CRM (e2e)', () => {
         .send(corpo({ origemClienteId: INEXISTENTE }))
         .expect(404);
       await expectNoAudit(prisma, { entity: 'Negocio' });
+    });
+
+    it('400 sem próxima ação, sem gravar nem auditar (#407)', async () => {
+      const res = await http()
+        .post(`${BASE}/negocios`)
+        .send(corpo({ proximaAcao: undefined }))
+        .expect(400);
+      expect(res.body.code).toBe('NEGOCIO_SEM_PROXIMA_ACAO');
+      expect(await prisma.negocio.count()).toBe(0);
+      await expectNoAudit(prisma, { entity: 'Negocio' });
+      await expectNoAudit(prisma, { entity: 'AtividadeNegocio' });
     });
 
     it('403 sem permissão de criar', async () => {
@@ -342,7 +365,7 @@ describe('Pipeline / CRM (e2e)', () => {
 
   describe('Atividades (Agendar Follow-up)', () => {
     it('agenda, aparece como próxima ação e pode ser concluída; audita os dois', async () => {
-      const { id } = await criarNegocio({ responsavelId: usuario.id });
+      const { id } = await negocioSemAcao({ responsavelId: usuario.id });
       const res = await http()
         .post(`${BASE}/negocios/${id}/atividades`)
         .send({ titulo: 'Ligar', data: '2020-01-10', hora: '09:00' })
@@ -394,7 +417,7 @@ describe('Pipeline / CRM (e2e)', () => {
     });
 
     it('400 sem título, data e hora; 404 negócio; 403 sem permissão', async () => {
-      const { id } = await criarNegocio();
+      const { id } = await negocioSemAcao();
       const res = await http().post(`${BASE}/negocios/${id}/atividades`).send({}).expect(400);
       expect(res.body.details.map((d: { field: string }) => d.field).sort()).toEqual([
         'data',

@@ -1,5 +1,6 @@
 import type { TransactionHost } from '@nestjs-cls/transactional';
 import type { AuditService } from '../../../common/audit/audit.service';
+import type { UsuariosService } from '../../configuracoes-gestao/usuarios/usuarios.service';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { ALERTAS_POR_RODADA, AtendimentoHumanoService } from './atendimento-humano.service';
 import { AtendimentoHumanoAgendador } from './atendimento-humano.agendador';
@@ -11,6 +12,7 @@ jest.mock('@nestjs-cls/transactional', () => ({
 }));
 
 const CONVERSA = 'c0000000-0000-4000-8000-000000000001';
+const USUARIO = 'd0000000-0000-4000-8000-000000000001';
 const AGORA = new Date('2026-12-02T15:00:00.000Z');
 
 function setup(config: { minutosSemResposta: number; updatedAt: Date } | null = null) {
@@ -33,16 +35,62 @@ function setup(config: { minutosSemResposta: number; updatedAt: Date } | null = 
       .mockImplementation(({ create }) => Promise.resolve({ ...create, updatedAt: AGORA })),
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const usuarios = {
+    responsaveis: jest.fn().mockResolvedValue([{ id: USUARIO, nome: 'Usuário Teste' }]),
+    garantirAtivo: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new AtendimentoHumanoService(
     {
       tx: { conversaWhatsapp, mensagemWhatsapp, configuracaoAtendimentoHumano },
     } as unknown as TransactionHost<PrismaAdapter>,
     audit as unknown as AuditService,
+    usuarios as unknown as UsuariosService,
   );
-  return { service, conversaWhatsapp, mensagemWhatsapp, configuracaoAtendimentoHumano, audit };
+  return {
+    service,
+    conversaWhatsapp,
+    mensagemWhatsapp,
+    configuracaoAtendimentoHumano,
+    audit,
+    usuarios,
+  };
 }
 
 describe('AtendimentoHumanoService', () => {
+  describe('responsável padrão pelos leads', () => {
+    it('sem nada salvo vem vazio, com os usuários que podem ser escolhidos', async () => {
+      expect(await setup().service.responsavelLeads()).toEqual({
+        responsavelId: null,
+        responsaveis: [{ id: USUARIO, nome: 'Usuário Teste' }],
+      });
+    });
+
+    it('salvar confere o usuário, grava e audita', async () => {
+      const { service, audit, usuarios, configuracaoAtendimentoHumano } = setup();
+
+      await service.salvarResponsavelLeads({ responsavelId: USUARIO });
+
+      expect(usuarios.garantirAtivo).toHaveBeenCalledWith(USUARIO, 'Responsável');
+      expect(configuracaoAtendimentoHumano.upsert).toHaveBeenCalledWith({
+        where: { id: 1 },
+        create: { id: 1, minutosSemResposta: 15, responsavelLeadsId: USUARIO },
+        update: { responsavelLeadsId: USUARIO },
+      });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          before: { responsavelLeadsId: null },
+          after: { responsavelLeadsId: USUARIO },
+        }),
+      );
+    });
+
+    it('vazio remove, sem conferir usuário', async () => {
+      const { service, usuarios } = setup();
+      await service.salvarResponsavelLeads({ responsavelId: null });
+      expect(usuarios.garantirAtivo).not.toHaveBeenCalled();
+    });
+  });
+
   describe('configuração', () => {
     it('sem nada salvo vale o padrão de 15 minutos', async () => {
       expect(await setup().service.configuracao()).toEqual({

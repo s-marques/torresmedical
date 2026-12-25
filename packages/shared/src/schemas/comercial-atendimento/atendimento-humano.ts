@@ -82,3 +82,19 @@ export const ROTULO_INTENCAO_IA: Readonly<Record<(typeof INTENCOES_IA)[number], 
   RISCO_CLINICO: 'Risco clínico',
   OUTRO: 'Outro assunto',
 };
+
+/** `PUT /api/comercial-atendimento/atendimento-humano/leads` (#407). Vazio: sem responsável. */
+export const responsavelLeadsInputSchema = z.strictObject({
+  responsavelId: z
+    .union([z.literal(''), z.uuid()])
+    .nullish()
+    .transform((valor) => valor || null),
+});
+export type ResponsavelLeadsInput = z.output<typeof responsavelLeadsInputSchema>;
+
+export const responsavelLeadsSchema = z.object({
+  responsavelId: z.uuid().nullable(),
+  /** Usuários ativos, para o combobox. */
+  responsaveis: z.array(z.object({ id: z.uuid(), nome: z.string() })),
+});
+export type ResponsavelLeads = z.infer<typeof responsavelLeadsSchema>;

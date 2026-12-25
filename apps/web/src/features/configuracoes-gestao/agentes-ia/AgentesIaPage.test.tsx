@@ -15,6 +15,7 @@ vi.setConfig({ testTimeout: 20_000 });
 const API = '/api/configuracoes-gestao/canais-whatsapp';
 const API_USUARIOS = `${API}/usuarios-disponiveis`;
 const API_ALERTA = '/api/comercial-atendimento/atendimento-humano/configuracao';
+const API_LEADS = '/api/comercial-atendimento/atendimento-humano/leads';
 const API_MONITORAMENTO = '/api/comercial-atendimento/ia-monitoramento';
 const ID_1 = '00000000-0000-4000-8000-0000000000c1';
 const ID_2 = '00000000-0000-4000-8000-0000000000c2';
@@ -62,6 +63,8 @@ function api(rotas: Parameters<typeof apiFalsa>[0] = {}) {
       [API]: () => pagina(CANAIS),
       [API_USUARIOS]: () => json(USUARIOS),
       [API_ALERTA]: () => json({ minutosSemResposta: 15, atualizadoEm: null }),
+      [API_LEADS]: () =>
+        json({ responsavelId: null, responsaveis: [{ id: USUARIO_1, nome: 'Usuario Um' }] }),
       [API_MONITORAMENTO]: () =>
         json({
           periodo: { de: '2026-11-04T03:00:00.000Z', ate: '2026-12-04T03:00:00.000Z' },
@@ -633,6 +636,36 @@ describe('Agentes IA, Canais WhatsApp (/agentes-ia)', () => {
       expect(await modal.findByRole('img', { name: /QR code/ })).toBeVisible();
       expect(modal.getByText(/Linked devices/)).toBeVisible();
       expect(modal.getByText('Waiting for the QR code to be scanned…')).toBeVisible();
+    });
+  });
+
+  describe('responsável padrão pelos leads (#407)', () => {
+    it('escolhe o usuário e salva', async () => {
+      let corpo: Record<string, unknown> = {};
+      const { user } = renderTela(
+        api({
+          rotas: {
+            [API_LEADS]: (init) => {
+              if (init?.method === 'PUT') corpo = corpoDe(init);
+              return json({
+                responsavelId: null,
+                responsaveis: [{ id: USUARIO_1, nome: 'Usuario Um' }],
+              });
+            },
+          },
+        }),
+      );
+      const secao = within(await screen.findByRole('region', { name: 'Leads da IA' }));
+      await user.click(await secao.findByRole('combobox', { name: /Responsável padrão/ }));
+      await user.click(await screen.findByRole('option', { name: 'Usuario Um' }));
+      await user.click(secao.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(corpo).toEqual({ responsavelId: USUARIO_1 }));
+    });
+
+    it('erro ao carregar: avisa', async () => {
+      renderTela(api({ rotas: { [API_LEADS]: () => json({ message: 'x' }, 500) } }));
+      const secao = within(await screen.findByRole('region', { name: 'Leads da IA' }));
+      expect(await secao.findByRole('alert')).toBeVisible();
     });
   });
 });

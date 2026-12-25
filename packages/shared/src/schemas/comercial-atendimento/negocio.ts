@@ -101,6 +101,36 @@ const dataOpcional = z
   .nullish()
   .transform((valor) => valor || null);
 
+/** Campos comuns do agendamento de atividade (Pipeline e tela Atividades). */
+export const camposAgendamentoAtividade = {
+  titulo: textoObrigatorio('Título', { max: ATIVIDADE_TITULO_MAX }),
+  data: z.iso.date({ error: erroObrigatorio('Data', 'f') }),
+  hora: z
+    .string({ error: erroObrigatorio('Hora', 'f') })
+    .min(1, { error: erroObrigatorio('Hora', 'f'), abort: true })
+    .regex(HORA, { error: 'Hora inválida (HH:MM)' }),
+  responsavelId: uuidOpcional('Responsável inválido'),
+};
+
+/** `POST /negocios/:id/atividades`: "Agendar Follow-up". */
+export const atividadeNegocioInputSchema = z.strictObject({
+  tipo: z.enum(ATIVIDADE_TIPOS, { error: erroObrigatorio('Tipo') }).default('FOLLOW_UP'),
+  ...camposAgendamentoAtividade,
+});
+export type AtividadeNegocioInput = z.output<typeof atividadeNegocioInputSchema>;
+export type AtividadeNegocioFormulario = z.input<typeof atividadeNegocioInputSchema>;
+
+/**
+ * Próxima ação informada junto com o negócio (requisito R §23, issue #407): obrigatória ao criar
+ * um negócio aberto e ao reabrir um negócio sem atividade pendente com responsável. Quem confere
+ * é o service; aqui, quando o bloco vem, ação, data, hora e responsável são obrigatórios.
+ */
+export const proximaAcaoSchema = atividadeNegocioInputSchema.extend({
+  titulo: textoObrigatorio('Ação', { genero: 'f', max: ATIVIDADE_TITULO_MAX }),
+  responsavelId: z.uuid({ error: erroObrigatorio('Responsável') }),
+});
+export type ProximaAcaoInput = z.output<typeof proximaAcaoSchema>;
+
 /**
  * `POST /negocios` e `PATCH /negocios/:id`: modal "Novo Negócio". Só o Título é obrigatório
  * (asterisco do print); o Estágio vem preenchido com o primeiro do pipeline.
@@ -140,6 +170,8 @@ export const negocioInputSchema = z.strictObject({
     .nullish()
     .transform((valor) => (valor === undefined ? undefined : valor || null)),
   ...fichaLeadCampos,
+  /** Só vale ao criar e ao reabrir. */
+  proximaAcao: proximaAcaoSchema.optional(),
 });
 export type NegocioInput = z.output<typeof negocioInputSchema>;
 export type NegocioFormulario = z.input<typeof negocioInputSchema>;
@@ -246,25 +278,6 @@ export const perderNegocioSchema = z.strictObject({
 export type PerderNegocioInput = z.output<typeof perderNegocioSchema>;
 export type PerderNegocioFormulario = z.input<typeof perderNegocioSchema>;
 
-/** Campos comuns do agendamento de atividade (Pipeline e tela Atividades). */
-export const camposAgendamentoAtividade = {
-  titulo: textoObrigatorio('Título', { max: ATIVIDADE_TITULO_MAX }),
-  data: z.iso.date({ error: erroObrigatorio('Data', 'f') }),
-  hora: z
-    .string({ error: erroObrigatorio('Hora', 'f') })
-    .min(1, { error: erroObrigatorio('Hora', 'f'), abort: true })
-    .regex(HORA, { error: 'Hora inválida (HH:MM)' }),
-  responsavelId: uuidOpcional('Responsável inválido'),
-};
-
-/** `POST /negocios/:id/atividades`: "Agendar Follow-up". */
-export const atividadeNegocioInputSchema = z.strictObject({
-  tipo: z.enum(ATIVIDADE_TIPOS, { error: erroObrigatorio('Tipo') }).default('FOLLOW_UP'),
-  ...camposAgendamentoAtividade,
-});
-export type AtividadeNegocioInput = z.output<typeof atividadeNegocioInputSchema>;
-export type AtividadeNegocioFormulario = z.input<typeof atividadeNegocioInputSchema>;
-
 /** `GET /quadro`: colunas do pipeline escolhido, com a busca do cabeçalho. */
 export const quadroQuerySchema = z.object({
   pipelineId: z.uuid({ error: 'Pipeline inválido' }),
@@ -364,3 +377,17 @@ export const responsavelListaSchema = z.array(responsavelSchema);
 
 export const negocioPageSchema = paginatedResponseSchema(negocioSchema);
 export type NegocioPage = z.infer<typeof negocioPageSchema>;
+
+/**
+ * Schema do formulário (front): o bloco "Próxima ação" é validado campo a campo quando a tela o
+ * exibe (`exige`) e descartado quando não exibe.
+ */
+export function comProximaAcao<T extends z.ZodType>(
+  schema: T,
+  exige: (dados: Record<string, unknown>) => boolean,
+): T {
+  return z.preprocess((entrada) => {
+    const dados = entrada as Record<string, unknown>;
+    return { ...dados, proximaAcao: exige(dados) ? (dados.proximaAcao ?? {}) : undefined };
+  }, schema) as unknown as T;
+}

@@ -384,4 +384,36 @@ describe('Atendimento humano: transferência e alerta de sem resposta (e2e)', ()
       );
     });
   });
+
+  describe('GET e PUT /atendimento-humano/leads (#407)', () => {
+    const LEADS = '/api/comercial-atendimento/atendimento-humano/leads';
+
+    it('grava, devolve com os usuários ativos e audita; vazio remove', async () => {
+      expect((await http().get(LEADS).expect(200)).body.responsavelId).toBeNull();
+
+      const res = await http().put(LEADS).send({ responsavelId: usuario.id }).expect(200);
+      expect(res.body.responsavelId).toBe(usuario.id);
+      expect(res.body.responsaveis.map((r: { id: string }) => r.id)).toContain(usuario.id);
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: 'ConfiguracaoAtendimentoHumano',
+        entityId: '1',
+        before: { responsavelLeadsId: null },
+        after: { responsavelLeadsId: usuario.id },
+        userId: usuario.id,
+      });
+
+      const limpo = await http().put(LEADS).send({ responsavelId: '' }).expect(200);
+      expect(limpo.body.responsavelId).toBeNull();
+    });
+
+    it('400 inválido, 404 usuário inexistente e 403 sem permissão, sem auditar', async () => {
+      await http().put(LEADS).send({ responsavelId: 'x' }).expect(400);
+      await http().put(LEADS).send({ responsavelId: INEXISTENTE }).expect(404);
+      const sem = comUsuario(app, await criarUsuarioTeste(app, { permissoes: [] }));
+      await sem.get(LEADS).expect(403);
+      await sem.put(LEADS).send({ responsavelId: '' }).expect(403);
+      await expectNoAudit(prisma, { entity: 'ConfiguracaoAtendimentoHumano' });
+    });
+  });
 });
