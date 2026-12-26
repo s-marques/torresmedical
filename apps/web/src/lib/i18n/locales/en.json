@@ -3521,5 +3521,9 @@
   },
   "pesquisaNps": {
     "notaRecepcao": "Reception score"
+  },
+  "contratoSemDias": {
+    "aviso": "With no weekdays selected, the contract is left out of the Occupancy Map, the main Dashboard's Occupancy Rate, the room schedule and the room suggestion when booking.",
+    "selo": "No weekdays: not counted in occupancy"
   }
 }

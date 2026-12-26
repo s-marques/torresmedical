@@ -484,6 +484,21 @@ export type ContratosProfissionalResponse = z.infer<typeof contratosProfissional
 export const contratoSalaPageSchema = paginatedResponseSchema(contratoSalaSchema);
 export type ContratoSalaPage = z.infer<typeof contratoSalaPageSchema>;
 
+/**
+ * Contrato que ocuparia a sala (ativo ou aguardando assinatura) mas não tem dia da semana marcado:
+ * não cobre turno nenhum, então fica fora do Mapa de Ocupação, da Taxa de Ocupação e da sugestão de
+ * sala na agenda (issue #422). É aceito: a tela só avisa.
+ */
+export function contratoSemDias(contrato: {
+  status: ContratoStatus;
+  dias: readonly unknown[];
+}): boolean {
+  return (
+    contrato.dias.length === 0 &&
+    (contrato.status === 'ATIVO' || contrato.status === 'AGUARDANDO_ASSINATURA')
+  );
+}
+
 /** Total mensal: o valor (Mensal) ou valor × quantidade (Por Turno e Hora Avulsa). */
 export function valorTotalMensal(
   modalidade: ContratoModalidade,

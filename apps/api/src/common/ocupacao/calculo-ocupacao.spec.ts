@@ -258,6 +258,14 @@ describe('calcularOcupacao', () => {
     });
   });
 
+  it('contrato sem dias da semana não cobre turno nenhum (issue #422)', () => {
+    const semDias = { ...contrato(S1, A, 4, '08:00', '12:00'), dias: [] };
+    const { total } = calcularOcupacao(
+      cenario({ contratos: [semDias], bloqueios: [], agendamentos: [] }),
+    );
+    expect(total).toMatchObject({ contratados: 0, ocupados: 0, vagos: 12 });
+  });
+
   it('sem salas ou sem dias: tudo zerado, sem dividir por zero', () => {
     const r = calcularOcupacao(cenario({ salas: [], dias: [] }));
 

@@ -617,6 +617,41 @@ describe('Gestão de Salas: aba Contratos', () => {
     });
   });
 
+  it('contrato sem dias: selo na lista e nos detalhes só no ativo (issue #422)', async () => {
+    const { user } = await renderAba();
+    await screen.findByText('Dra. Ana Teste');
+
+    expect(screen.getAllByText('Sem dias: fora da ocupação')).toHaveLength(1);
+    await user.click(
+      screen.getByRole('button', { name: 'Detalhes do contrato de Bruno Cliente Teste' }),
+    );
+    const modal = await screen.findByRole('dialog', { name: 'Detalhes do Contrato' });
+    expect(within(modal).getByText('Sem dias: fora da ocupação')).toBeVisible();
+  });
+
+  it('formulário avisa enquanto nenhum dia está marcado, sem impedir o salvamento (issue #422)', async () => {
+    const { user } = await renderAba();
+    await screen.findByText('Dra. Ana Teste');
+
+    await user.click(screen.getByRole('button', { name: 'Novo Contrato' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo Contrato' });
+    expect(within(modal).getByText(/não entra no Mapa de Ocupação/)).toBeVisible();
+    await user.click(within(modal).getByRole('button', { name: 'Ter' }));
+    expect(within(modal).queryByText(/não entra no Mapa de Ocupação/)).not.toBeInTheDocument();
+    await user.click(within(modal).getByRole('button', { name: 'Ter' }));
+    expect(within(modal).getByText(/não entra no Mapa de Ocupação/)).toBeVisible();
+  });
+
+  it('avisos de contrato sem dias em inglês (issue #422)', async () => {
+    const { user } = await renderAba();
+    await screen.findByText('Dra. Ana Teste');
+    await user.click(screen.getByRole('button', { name: 'Novo Contrato' }));
+    await act(() => aplicarIdioma('en'));
+
+    expect(screen.getByText('No weekdays: not counted in occupancy')).toBeVisible();
+    expect(await screen.findByText(/left out of the Occupancy Map/)).toBeVisible();
+  });
+
   it('Excluir: abre o modal de confirmação e só exclui ao confirmar', async () => {
     let excluido = false;
     const { user } = await renderAba(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   abreviarDiaSemana,
+  contratoSemDias,
   cancelarContratoSalaSchema,
   encerrarContratoSalaSchema,
   createContratoSalaSchema,
@@ -302,5 +303,17 @@ describe('encerrarContratoSalaSchema e cancelarContratoSalaSchema', () => {
     expect(encerrarContratoSalaSchema.safeParse({ data: '2026-10-22', motivo: 'x' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('contratoSemDias (issue #422)', () => {
+  const dia = { diaSemana: 1, inicio: '08:00', fim: '12:00' };
+
+  it('avisa só no contrato que ocuparia a sala e está sem dias', () => {
+    expect(contratoSemDias({ status: 'ATIVO', dias: [] })).toBe(true);
+    expect(contratoSemDias({ status: 'AGUARDANDO_ASSINATURA', dias: [] })).toBe(true);
+    expect(contratoSemDias({ status: 'ATIVO', dias: [dia] })).toBe(false);
+    expect(contratoSemDias({ status: 'ENCERRADO', dias: [] })).toBe(false);
+    expect(contratoSemDias({ status: 'CANCELADO', dias: [] })).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import {
   CONTRATO_MODALIDADE_CAMPOS,
   CONTRATO_MODALIDADE_ROTULOS,
   contratoSalaPageSchema,
+  contratoSemDias,
   descreverDiaContrato,
   descreverValorContrato,
   exportContratosSalaQuerySchema,
@@ -31,6 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { hojeISO } from '@/lib/datas';
 import { formatarData } from '@/lib/formatar';
+import { AvisoSemDias } from './AvisoSemDias';
 import { ModalAssinarContrato } from './ModalAssinarContrato';
 import { ModalContrato } from './ModalContrato';
 import { ModalDetalhesContrato } from './ModalDetalhesContrato';
@@ -120,6 +122,7 @@ export function AbaContratos({ criando, onFecharCriar }: Readonly<AbaContratosPr
               {descreverDiaContrato(dia)}
             </Badge>
           ))}
+          {contratoSemDias(c) && <AvisoSemDias tipo="selo" />}
         </div>
       ),
     },
