@@ -178,6 +178,18 @@ describe('AtividadesService', () => {
   });
 
   describe('brechas da próxima ação (#407)', () => {
+    it('não cria nem agenda atividade em negócio sem responsável para herdar', async () => {
+      const { service, create, negocios } = criar(atividade());
+      negocios.buscarAberto.mockResolvedValue({ id: NEGOCIO, responsavelId: null } as never);
+      const erro = { response: { code: 'VALIDATION_ERROR' } };
+      await expect(service.create({ ...ENTRADA, negocioId: NEGOCIO })).rejects.toMatchObject(erro);
+      await expect(service.agendarDoNegocio(NEGOCIO, ENTRADA as never)).rejects.toMatchObject(erro);
+      await expect(
+        service.update(ID, { ...ENTRADA, negocioId: OUTRO_NEGOCIO }),
+      ).rejects.toBeDefined();
+      expect(create).not.toHaveBeenCalled();
+    });
+
     it('não exclui a última pendente de um negócio aberto', async () => {
       const { service, update } = criar(atividade(), 1);
       await expect(service.remove(ID)).rejects.toMatchObject({
