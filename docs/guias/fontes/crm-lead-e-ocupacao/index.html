@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Torres Medical - Manual de uso: leads, próxima ação, relatórios comerciais e ocupação</title>
+<title>Torres Medical - Manual de uso: leads, próxima ação, relatórios, ocupação, visitas e NPS</title>
 <style>
   @page { size: A4; margin: 16mm 14mm; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #222; margin: 0; }
@@ -26,8 +26,8 @@
 </head>
 <body>
 
-<h1>Leads, próxima ação, relatórios comerciais e ocupação</h1>
-<p class="sub">Manual de uso passo a passo · Módulos Comercial / Atendimento, Painel e Financeiro · Issues #406, #407, #408 e #409 · 25/12/2026</p>
+<h1>Leads, próxima ação, relatórios, ocupação, visitas e NPS</h1>
+<p class="sub">Manual de uso passo a passo · Módulos Comercial / Atendimento, Painel, Financeiro e Gestão · Issues #406 a #410 · 25/12/2026</p>
 
 <p>Cada atividade abaixo diz <b>onde começa</b> e <b>como termina</b>. As telas foram capturadas ao vivo, em um ambiente de demonstração com <b>dados fictícios</b>.</p>
 
@@ -43,6 +43,7 @@
   <tr><td>8. Relatório Top Indicadores (#408)</td><td>Comercial → <b>Relatórios</b> → COM-05</td><td>Resultado na tela ou <b>Exportar</b></td></tr>
   <tr><td>9. Relatório Visitas a Médicos (#408)</td><td>Comercial → <b>Relatórios</b> → COM-06</td><td>Resultado na tela ou <b>Exportar</b></td></tr>
   <tr><td>10. Taxa de ocupação e vacância (#409)</td><td>Gestão Profissionais → Salas → <b>Contratos</b></td><td>Consulta no Painel e em Indicadores</td></tr>
+  <tr><td>11. Visitas recebidas e NPS da recepção (#410)</td><td>Comercial → <b>Atividades</b> → Nova Atividade</td><td>Consulta na <b>Apresentação mensal</b></td></tr>
 </table>
 
 <div class="caixa"><b>Regra principal (#407):</b> todo negócio <b>aberto</b> precisa de próxima ação, data, hora e responsável. Ele só deixa de exigir isso quando é marcado como <b>Ganho</b> ou <b>Perdido</b>.</div>
@@ -140,6 +141,31 @@
 <h3>10.3 Consultar no Financeiro</h3>
 <p>Financeiro → <b>Indicadores</b> → escolha o mês. Cada cartão mostra o valor do mês, o anterior e a variação.</p>
 <figure><img src="img/28-indicadores.jpg" alt="Indicadores Financeiros"><figcaption>Ocupação de salas: Taxa de Ocupação e Vacância.</figcaption></figure>
+
+<h2 class="quebra">11. Visitas recebidas e NPS da recepção (#410)</h2>
+<div class="caixa"><b>Começa:</b> Comercial / Atendimento → Atividades → <b>Nova Atividade</b>, tipo <b>Visita recebida</b>. A pesquisa NPS é enviada pelo WhatsApp.<br><b>Termina:</b> consulta em Configurações / Gestão → Relatórios → <b>Apresentação mensal</b>, indicadores 8 e 10.</div>
+<p><b>Visita recebida</b> é alguém vindo à clínica. <b>Visita</b> continua sendo a equipe indo ao médico.</p>
+
+<h3>11.1 Registrar a visita recebida</h3>
+<p>Informe título, tipo <b>Visita recebida</b>, data, hora e responsável, e clique em <b>Criar Atividade</b>. O negócio é opcional. Também é possível registrar a partir de um negócio.</p>
+<figure><img src="img/29-visita-recebida.jpg" alt="Nova atividade"><figcaption>Nova atividade do tipo Visita recebida.</figcaption></figure>
+
+<h3>11.2 Concluir a visita</h3>
+<p>Na lista, abra "..." → <b>Concluir</b>. Só visitas <b>concluídas</b> contam, no mês da visita.</p>
+<figure><img src="img/30-visita-concluir.jpg" alt="Menu concluir"><figcaption>Ação Concluir.</figcaption></figure>
+<figure><img src="img/31-visita-concluida.jpg" alt="Visita concluída"><figcaption>Status Concluída.</figcaption></figure>
+
+<h3>11.3 Pesquisa NPS: a segunda pergunta</h3>
+<p>Depois que o paciente responde a primeira nota, o sistema pergunta: <i>"E como foi o atendimento da nossa recepção e secretaria, de 0 a 10?"</i>. A resposta só é lida quando é um número de 0 a 10 e a última mensagem enviada pela clínica naquele canal foi a pergunta da pesquisa. Contato que pediu para não receber mensagens (opt-out) não recebe a segunda pergunta.</p>
+<p>Consulte em Comercial / Atendimento → Pesquisa NPS → aba <b>Respostas</b>, coluna <b>Nota da recepção</b>.</p>
+<div class="alerta"><b>Sobre esta demonstração:</b> o ambiente não tem um número de WhatsApp real. O envio e a resposta não foram feitos ao vivo: quatro respostas fictícias foram inseridas direto no banco para mostrar as telas.</div>
+<figure><img src="img/32-nps-respostas.jpg" alt="Respostas do NPS"><figcaption>Coluna Nota da recepção.</figcaption></figure>
+
+<h3>11.4 Consultar a apresentação mensal</h3>
+<p>Configurações / Gestão → Relatórios → <b>Apresentação mensal</b> → escolha o <b>Mês</b> (a tela abre no mês anterior). Para o arquivo, use <b>Exportar PDF</b>.</p>
+<figure><img src="img/33-indicador-8.jpg" alt="Indicador 8"><figcaption>Indicador 8: visitas recebidas na clínica.</figcaption></figure>
+<figure><img src="img/34-indicador-10.jpg" alt="Indicador 10"><figcaption>Indicador 10: NPS da recepção e secretaria, com o NPS geral para comparação.</figcaption></figure>
+<p>Sem dados no mês, cada indicador mostra um aviso no lugar do número.</p>
 
 </body>
 </html>
