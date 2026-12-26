@@ -5,8 +5,8 @@ import {
   classificarNota,
   faixaDoScore,
   listPesquisasNpsQuerySchema,
+  lerNotaNps,
   percentual,
-  respostaNpsInputSchema,
 } from './pesquisa-nps';
 
 describe('classificarNota', () => {
@@ -58,29 +58,18 @@ describe('percentual e faixaDoScore', () => {
   });
 });
 
-describe('respostaNpsInputSchema', () => {
-  const mensagem = (r: { error?: { issues: { message: string }[] } }) =>
-    r.error?.issues[0]?.message;
-
-  it('aceita de 0 a 10', () => {
-    expect(respostaNpsInputSchema.safeParse({ nota: 0 }).success).toBe(true);
-    expect(respostaNpsInputSchema.safeParse({ nota: 10, comentario: ' ótimo ' }).data).toEqual({
-      nota: 10,
-      comentario: 'ótimo',
-    });
+describe('lerNotaNps', () => {
+  it.each([
+    ['0', 0],
+    [' 9 ', 9],
+    ['10!', 10],
+    ['7.', 7],
+  ])('lê %j como %i', (texto, nota) => {
+    expect(lerNotaNps(texto)).toBe(nota);
   });
 
-  it('recusa nota fora da faixa, quebrada ou ausente', () => {
-    expect(mensagem(respostaNpsInputSchema.safeParse({ nota: 11 }))).toBe(
-      'A nota deve estar entre 0 e 10',
-    );
-    expect(mensagem(respostaNpsInputSchema.safeParse({ nota: -1 }))).toBe(
-      'A nota deve estar entre 0 e 10',
-    );
-    expect(mensagem(respostaNpsInputSchema.safeParse({ nota: 7.5 }))).toBe(
-      'A nota deve ser um número inteiro',
-    );
-    expect(mensagem(respostaNpsInputSchema.safeParse({}))).toBe('A nota é obrigatória.');
+  it.each(['11', '-1', '9,5', 'nota 9', 'quero a opção 2', ''])('ignora %j', (texto) => {
+    expect(lerNotaNps(texto)).toBeNull();
   });
 });
 

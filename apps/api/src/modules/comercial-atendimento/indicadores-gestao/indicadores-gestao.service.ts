@@ -29,6 +29,8 @@ export interface VisitasPeriodo {
   realizadas: number;
   /** Médicos (contato do negócio) com visita realizada, do mais visitado ao menos. */
   medicosVisitados: Array<{ medico: string; visitas: number }>;
+  /** Visitas recebidas na clínica concluídas no período (#410). */
+  recebidas: number;
 }
 
 export interface LtvPaciente {
@@ -78,6 +80,14 @@ export class IndicadoresGestaoService {
    */
   async visitasDoPeriodo(intervalo: Intervalo): Promise<VisitasPeriodo> {
     if (this.escopo.restrito()) throw semPermissao();
+    const recebidas = await this.txHost.tx.atividadeNegocio.count({
+      where: {
+        deletedAt: null,
+        tipo: 'VISITA_RECEBIDA',
+        status: 'CONCLUIDA',
+        dataHora: intervalo,
+      },
+    });
     const atividades = await this.txHost.tx.atividadeNegocio.findMany({
       where: {
         deletedAt: null,
@@ -103,7 +113,12 @@ export class IndicadoresGestaoService {
         return medico ? [{ medico, visitas }] : [];
       })
       .sort((a, b) => b.visitas - a.visitas || a.medico.localeCompare(b.medico, 'pt-BR'));
-    return { agendadas: atividades.length, realizadas: realizadas.length, medicosVisitados };
+    return {
+      agendadas: atividades.length,
+      realizadas: realizadas.length,
+      medicosVisitados,
+      recebidas,
+    };
   }
 
   /** GES-02: vendas finalizadas no período, agrupadas pela origem do cliente. */

@@ -34,6 +34,7 @@ describe('ATIVIDADE_TIPOS', () => {
       'Follow-up',
       'Visita',
       'Envio de proposta',
+      'Visita recebida',
     ]);
   });
 });

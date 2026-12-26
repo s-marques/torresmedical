@@ -78,7 +78,7 @@ export function IndicadorCard({
                 <li key={ponto.rotulo} className="flex justify-between gap-4 border-b py-1">
                   <span>{rotulo(ponto)}</span>
                   <span>
-                    {ponto.valor === null ? '—' : formatarValorIndicador('numero', ponto.valor)}
+                    {ponto.valor === null ? '—' : formatarValorIndicador(formato, ponto.valor)}
                   </span>
                 </li>
               ))}

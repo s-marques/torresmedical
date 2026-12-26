@@ -4,11 +4,12 @@ import {
   NPS_PERIODO_PADRAO_DIAS,
   calcularScoreNps,
   classificarNota,
+  lerNotaNps,
+  NPS_MENSAGEM_RECEPCAO,
   percentual,
   type ListPesquisasNpsQuery,
   type PesquisaNps,
   type PeriodoNps,
-  type RespostaNpsInput,
   type ResumoNps,
 } from '@torres/shared';
 import { Prisma } from '../../../generated/prisma/client';
@@ -19,6 +20,8 @@ import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
 import { agoraNaClinica } from '../campanhas/relogio-clinica';
 import { intervaloDoDia, somarDias } from '../confirmacoes/envio-confirmacao.service';
+import { MensagensSaidaWhatsappService } from '../whatsapp/mensagens-saida-whatsapp.service';
+import { variantesTelefoneWhatsapp } from '../whatsapp/telefone-whatsapp';
 
 const INCLUDE = {
   paciente: { select: { nome: true } },
@@ -27,6 +30,25 @@ const INCLUDE = {
 type PesquisaLinha = Prisma.PesquisaNpsGetPayload<{ include: typeof INCLUDE }>;
 
 type Ordenacao = ListPesquisasNpsQuery['sort'];
+
+/** Usuário do audit_log no que chega pelo provedor (sem request HTTP). */
+const USUARIO_SISTEMA = 'system';
+
+export interface MensagemDoPaciente {
+  canalId: string;
+  telefone: string;
+  texto: string;
+}
+
+/** Soma as quantidades de cada nota em promotores, neutros e detratores. */
+function contarNotas(porNota: ReadonlyArray<readonly [number | null, number]>) {
+  const contagem = { promotores: 0, neutros: 0, detratores: 0 };
+  const chave = { PROMOTOR: 'promotores', NEUTRO: 'neutros', DETRATOR: 'detratores' } as const;
+  for (const [nota, quantidade] of porNota) {
+    if (nota !== null) contagem[chave[classificarNota(nota)]] += quantidade;
+  }
+  return contagem;
+}
 
 /** Faixa de notas de cada classificação (9–10, 7–8 e 0–6). */
 const NOTAS_DA_CLASSIFICACAO = {
@@ -43,6 +65,7 @@ export function toPesquisaNps(p: PesquisaLinha): PesquisaNps {
     status: p.status,
     nota: p.nota,
     classificacao: p.nota === null ? null : classificarNota(p.nota),
+    notaRecepcao: p.notaRecepcao,
     comentario: p.comentario,
     enviadaEm: p.enviadaEm.toISOString(),
     respondidaEm: p.respondidaEm?.toISOString() ?? null,
@@ -71,6 +94,7 @@ export class PesquisaNpsService {
   constructor(
     private readonly txHost: TransactionHost<PrismaAdapter>,
     private readonly audit: AuditService,
+    private readonly whatsapp: MensagensSaidaWhatsappService,
     private readonly escopo: EscopoDadosService,
   ) {}
 
@@ -112,12 +136,7 @@ export class PesquisaNpsService {
         _count: { _all: true },
       }),
     ]);
-    const contagem = { promotores: 0, neutros: 0, detratores: 0 };
-    for (const { nota, _count } of porNota) {
-      if (nota === null) continue;
-      const chave = { PROMOTOR: 'promotores', NEUTRO: 'neutros', DETRATOR: 'detratores' } as const;
-      contagem[chave[classificarNota(nota)]] += _count._all;
-    }
+    const contagem = contarNotas(porNota.map((n) => [n.nota, n._count._all]));
     const avaliacoes = contagem.promotores + contagem.neutros + contagem.detratores;
     return {
       de,
@@ -164,40 +183,106 @@ export class PesquisaNpsService {
     return { ...pagina, data: pagina.data.map(toPesquisaNps) };
   }
 
+  // ---------- Recepção e secretaria (issue #410) ----------
+
+  /** Score da segunda pergunta no período, pela data de envio da pesquisa. */
+  async resumoRecepcao(query: PeriodoNps): Promise<{ score: number; avaliacoes: number }> {
+    const porNota = await this.txHost.tx.pesquisaNps.groupBy({
+      by: ['notaRecepcao'],
+      where: { ...this.whereDoPeriodo(query), notaRecepcao: { not: null } },
+      _count: { _all: true },
+    });
+    const contagem = contarNotas(porNota.map((n) => [n.notaRecepcao, n._count._all]));
+    const avaliacoes = contagem.promotores + contagem.neutros + contagem.detratores;
+    return { score: calcularScoreNps(contagem), avaliacoes };
+  }
+
   // ---------- Resposta do paciente ----------
 
   /**
-   * Registra a nota que o paciente mandou pelo WhatsApp na pesquisa dele ainda aberta (a mais
-   * recente, quando houver mais de uma). Chamada pela integração do WhatsApp, sem request HTTP,
-   * por isso grava o `audit_log` aqui. Devolve `null` quando o paciente não tem pesquisa aberta:
-   * a mensagem era outra conversa e segue o fluxo normal do atendimento.
+   * Nota mandada pelo WhatsApp. Só conta como resposta quando a última mensagem que a clínica
+   * mandou ao contato no canal é uma das perguntas da pesquisa: um "2" no meio de outra conversa
+   * segue o fluxo normal do atendimento. Sem request HTTP, por isso grava o `audit_log` aqui.
+   * Depois da primeira nota, faz a pergunta sobre a recepção e secretaria.
+   * Devolve `false` quando a mensagem não respondeu pesquisa nenhuma.
    */
-  async registrarResposta(pacienteId: string, resposta: RespostaNpsInput): Promise<string | null> {
-    const tx = this.txHost.tx;
-    const aberta = await tx.pesquisaNps.findFirst({
-      where: { pacienteId, status: 'ENVIADA' },
-      orderBy: { enviadaEm: 'desc' },
+  async responderPeloWhatsapp({ canalId, telefone, texto }: MensagemDoPaciente): Promise<boolean> {
+    const nota = lerNotaNps(texto);
+    if (nota === null) return false;
+    const pergunta = await this.txHost.tx.mensagemWhatsapp.findFirst({
+      where: {
+        direcao: 'ENVIADA',
+        conversa: { canalId, contato: { telefone: { in: variantesTelefoneWhatsapp(telefone) } } },
+      },
+      orderBy: [{ enviadaEm: 'desc' }, { id: 'desc' }],
+      select: { id: true, conversaId: true },
     });
-    if (!aberta) return null;
-    // Só a primeira resposta vale: a condição de status protege contra duas mensagens juntas.
-    const { count } = await tx.pesquisaNps.updateMany({
-      where: { id: aberta.id, status: 'ENVIADA' },
-      data: {
-        status: 'RESPONDIDA',
-        nota: resposta.nota,
-        comentario: resposta.comentario ?? null,
-        respondidaEm: new Date(),
+    if (!pergunta) return false;
+    const pesquisa = await this.txHost.tx.pesquisaNps.findFirst({
+      where: {
+        OR: [
+          { mensagemWhatsappId: pergunta.id, status: 'ENVIADA' },
+          { mensagemRecepcaoId: pergunta.id, notaRecepcao: null },
+        ],
       },
     });
-    if (count === 0) return null;
-    const depois = await tx.pesquisaNps.findUniqueOrThrow({ where: { id: aberta.id } });
+    if (!pesquisa) return false;
+    if (pesquisa.mensagemRecepcaoId === pergunta.id) {
+      return this.gravarNotaRecepcao(pesquisa.id, nota);
+    }
+    return this.gravarNota(pesquisa.id, nota, pergunta.conversaId);
+  }
+
+  private async gravarNota(id: string, nota: number, conversaId: string): Promise<boolean> {
+    const tx = this.txHost.tx;
+    const respondidaEm = new Date();
+    // Só a primeira resposta vale: a condição de status protege contra duas mensagens juntas.
+    const { count } = await tx.pesquisaNps.updateMany({
+      where: { id, status: 'ENVIADA' },
+      data: { status: 'RESPONDIDA', nota, respondidaEm },
+    });
+    if (count === 0) return false;
+    const recepcaoEnviadaEm = await this.perguntarRecepcao(id, conversaId);
     await this.audit.record({
       action: 'UPDATE',
       entity: 'PesquisaNps',
-      entityId: aberta.id,
-      before: { status: aberta.status, nota: null },
-      after: { status: depois.status, nota: depois.nota },
+      entityId: id,
+      before: { status: 'ENVIADA', nota: null },
+      after: { status: 'RESPONDIDA', nota, recepcaoEnviadaEm },
+      userId: USUARIO_SISTEMA,
     });
-    return aberta.id;
+    return true;
+  }
+
+  /** Devolve quando perguntou, ou `null` se o contato não recebe mensagens (opt-out). */
+  private async perguntarRecepcao(id: string, conversaId: string): Promise<Date | null> {
+    const mensagemRecepcaoId = await this.whatsapp.registrarNaConversa(
+      conversaId,
+      NPS_MENSAGEM_RECEPCAO,
+    );
+    if (!mensagemRecepcaoId) return null;
+    const recepcaoEnviadaEm = new Date();
+    await this.txHost.tx.pesquisaNps.update({
+      where: { id },
+      data: { mensagemRecepcaoId, recepcaoEnviadaEm },
+    });
+    return recepcaoEnviadaEm;
+  }
+
+  private async gravarNotaRecepcao(id: string, notaRecepcao: number): Promise<boolean> {
+    const { count } = await this.txHost.tx.pesquisaNps.updateMany({
+      where: { id, notaRecepcao: null },
+      data: { notaRecepcao, recepcaoRespondidaEm: new Date() },
+    });
+    if (count === 0) return false;
+    await this.audit.record({
+      action: 'UPDATE',
+      entity: 'PesquisaNps',
+      entityId: id,
+      before: { notaRecepcao: null },
+      after: { notaRecepcao },
+      userId: USUARIO_SISTEMA,
+    });
+    return true;
   }
 }

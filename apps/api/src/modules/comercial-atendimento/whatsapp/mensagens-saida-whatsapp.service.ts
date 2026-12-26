@@ -57,20 +57,38 @@ export class MensagensSaidaWhatsappService {
       (await tx.conversaWhatsapp.create({
         data: { contatoId: contato.id, canalId: saida.canalId, status: 'FINALIZADA' },
       }));
+    return this.gravar(conversa.id, saida.conteudo);
+  }
+
+  /**
+   * Resposta automática numa conversa que já existe (segunda pergunta da pesquisa NPS, #410).
+   * Devolve `null` se o contato pediu para não receber mensagens (opt-out).
+   */
+  async registrarNaConversa(conversaId: string, conteudo: string): Promise<string | null> {
+    const conversa = await this.txHost.tx.conversaWhatsapp.findUnique({
+      where: { id: conversaId },
+      select: { contato: { select: { optOutEm: true } } },
+    });
+    if (!conversa || conversa.contato.optOutEm) return null;
+    return this.gravar(conversaId, conteudo);
+  }
+
+  private async gravar(conversaId: string, conteudo: string): Promise<string> {
+    const tx = this.txHost.tx;
     const enviadaEm = new Date();
     const mensagem = await tx.mensagemWhatsapp.create({
       data: {
-        conversaId: conversa.id,
+        conversaId,
         direcao: 'ENVIADA',
         autor: 'CAMPANHA',
         status: 'PENDENTE',
         tipo: 'TEXTO',
-        conteudo: saida.conteudo,
+        conteudo,
         enviadaEm,
       },
     });
     await tx.conversaWhatsapp.update({
-      where: { id: conversa.id },
+      where: { id: conversaId },
       data: { ultimaMensagemEm: enviadaEm },
     });
     await this.events.publish(COMANDO_ENVIAR_MENSAGEM, { mensagemId: mensagem.id });

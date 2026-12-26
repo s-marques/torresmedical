@@ -1,3 +1,4 @@
+import type { PesquisaNpsService } from '../pesquisa-nps/pesquisa-nps.service';
 import type { TransactionHost } from '@nestjs-cls/transactional';
 import type { AuditService } from '../../../common/audit/audit.service';
 import type { EventPublisher } from '../../../common/messaging/event-publisher';
@@ -92,11 +93,13 @@ function setup(c: Cenario = {}) {
   };
   const events = { publish: jest.fn().mockResolvedValue(undefined) };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const pesquisas = { responderPeloWhatsapp: jest.fn().mockResolvedValue(false) };
   const service = new RecebimentoWhatsappService(
     txHost,
     recebidos as unknown as EventosWhatsappRecebidosService,
     events as unknown as EventPublisher,
     audit as unknown as AuditService,
+    pesquisas as unknown as PesquisaNpsService,
   );
   return {
     service,
@@ -106,6 +109,7 @@ function setup(c: Cenario = {}) {
     recebidos,
     events,
     audit,
+    pesquisas,
   };
 }
 

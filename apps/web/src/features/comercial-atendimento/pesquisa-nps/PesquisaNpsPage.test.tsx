@@ -1,7 +1,8 @@
 import type { PesquisaNps, ResumoNps } from '@torres/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { aplicarIdioma } from '@/lib/i18n';
 import { apiFalsa, chamadasPara, json, renderApp } from '@/test/render-app';
 import { periodoPadrao } from './periodo';
 
@@ -34,6 +35,7 @@ const PESQUISAS: PesquisaNps[] = [
     status: 'RESPONDIDA',
     nota: 10,
     classificacao: 'PROMOTOR',
+    notaRecepcao: 7,
     comentario: 'Atendimento ótimo',
     enviadaEm: '2026-11-17T13:00:00.000Z',
     respondidaEm: '2026-11-17T14:00:00.000Z',
@@ -45,6 +47,7 @@ const PESQUISAS: PesquisaNps[] = [
     status: 'ENVIADA',
     nota: null,
     classificacao: null,
+    notaRecepcao: null,
     comentario: null,
     enviadaEm: '2026-11-17T15:00:00.000Z',
     respondidaEm: null,
@@ -135,6 +138,7 @@ describe('Pesquisa NPS (/pesquisa-satisfacao)', () => {
       'Paciente',
       'Profissional',
       'Nota',
+      'Nota da recepção',
       'Classificação',
       'Comentário',
       'Respondida em',
@@ -173,6 +177,15 @@ describe('Pesquisa NPS (/pesquisa-satisfacao)', () => {
     expect(celulas[1]).toHaveTextContent('-');
     expect(celulas[2]).toHaveTextContent('-');
     expect(linha).toHaveTextContent('Promotor');
+  });
+
+  it('Respostas em inglês: coluna da nota da recepção', async () => {
+    const { user } = renderTela();
+    await user.click(await screen.findByRole('tab', { name: 'Respostas' }));
+    await screen.findByText('Ana Fictícia');
+    act(() => aplicarIdioma('en'));
+    expect(await screen.findByRole('columnheader', { name: /Reception score/ })).toBeVisible();
+    expect(screen.getByRole('cell', { name: '7' })).toBeVisible();
   });
 
   it('Respostas vazias mostram a mensagem do legado', async () => {

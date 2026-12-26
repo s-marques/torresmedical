@@ -65,7 +65,7 @@ describe('apresentacao-pdf.writer', () => {
         { rotulo: 'Visitas recebidas', chave: 'visitas-recebidas', valor: null, anterior: null },
       ],
       detalhe: [{ rotulo: 'Dr. Fictício', chave: null, valor: 2, anterior: null }],
-      avisos: ['VISITAS_RECEBIDAS_INDISPONIVEL'],
+      avisos: ['VISITAS_RECEBIDAS_SEM_REGISTRO'],
     });
     const semDados = indicador({
       id: 'nps-medicos',

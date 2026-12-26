@@ -105,6 +105,8 @@ export const pesquisaNpsSchema = z.object({
   status: z.enum(NPS_STATUS),
   nota: z.number().int().min(NPS_NOTA_MIN).max(NPS_NOTA_MAX).nullable(),
   classificacao: z.enum(NPS_CLASSIFICACOES).nullable(),
+  /** Nota do atendimento da recepção e secretaria (segunda pergunta, issue #410). */
+  notaRecepcao: z.number().int().min(NPS_NOTA_MIN).max(NPS_NOTA_MAX).nullable(),
   comentario: z.string().nullable(),
   enviadaEm: z.iso.datetime(),
   respondidaEm: z.iso.datetime().nullable(),
@@ -134,25 +136,6 @@ export const listPesquisasNpsQuerySchema = listQuerySchema({
 });
 export type ListPesquisasNpsQuery = z.infer<typeof listPesquisasNpsQuerySchema>;
 
-// ---------- Resposta do paciente (integração do WhatsApp) ----------
-
-export const respostaNpsInputSchema = z.strictObject({
-  nota: z
-    .number({ error: 'A nota é obrigatória.' })
-    .int({ error: 'A nota deve ser um número inteiro' })
-    .min(NPS_NOTA_MIN, { error: 'A nota deve estar entre 0 e 10' })
-    .max(NPS_NOTA_MAX, { error: 'A nota deve estar entre 0 e 10' }),
-  comentario: z
-    .string()
-    .trim()
-    .max(NPS_COMENTARIO_MAX, {
-      error: `O comentário deve ter até ${NPS_COMENTARIO_MAX} caracteres`,
-    })
-    .optional()
-    .transform((v) => v || undefined),
-});
-export type RespostaNpsInput = z.output<typeof respostaNpsInputSchema>;
-
 /** Texto enviado ao paciente (variáveis `{nome}` e `{profissional}`). */
 export const NPS_MENSAGEM_PADRAO =
   'Olá {nome}! Como foi seu atendimento com {profissional}? De 0 a 10, qual a chance de você recomendar a nossa clínica a um amigo ou familiar? Responda apenas com o número.';
@@ -162,4 +145,14 @@ export function aplicarVariaveisNps(
   dados: { nome: string; profissional: string },
 ): string {
   return texto.replaceAll('{nome}', dados.nome).replaceAll('{profissional}', dados.profissional);
+}
+
+/** Segunda pergunta, enviada depois da primeira nota (issue #410). */
+export const NPS_MENSAGEM_RECEPCAO =
+  'E como foi o atendimento da nossa recepção e secretaria, de 0 a 10?';
+
+/** Nota quando a mensagem é só um número de 0 a 10 ("9", "10!"); senão, `null`. */
+export function lerNotaNps(texto: string): number | null {
+  const achado = /^(10|\d)\s*[.!]?$/.exec(texto.trim());
+  return achado ? Number(achado[1]) : null;
 }

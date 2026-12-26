@@ -40,10 +40,10 @@ export const AVISOS_APRESENTACAO = [
   'PRODUTO_POR_MODALIDADE',
   'ESTOQUE_POR_CATEGORIA',
   'LEADS_POR_ORIGEM',
-  /** Não há registro de visitas recebidas na clínica. */
-  'VISITAS_RECEBIDAS_INDISPONIVEL',
-  /** A pesquisa não distingue quem atendeu o paciente (recepção/secretária). */
-  'NPS_PACIENTES_TODOS',
+  /** Nenhuma visita recebida concluída no mês. */
+  'VISITAS_RECEBIDAS_SEM_REGISTRO',
+  /** Nenhuma resposta sobre a recepção e secretaria no mês. */
+  'NPS_RECEPCAO_SEM_RESPOSTA',
   'OCUPACAO_PREVISAO_CONTRATOS',
 ] as const;
 export const avisoApresentacaoSchema = z.enum(AVISOS_APRESENTACAO);

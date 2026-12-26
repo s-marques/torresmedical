@@ -49,6 +49,8 @@ export const ATIVIDADE_TIPOS = [
   'FOLLOW_UP',
   'VISITA',
   'ENVIO_PROPOSTA',
+  /** O médico veio à clínica (issue #410). `VISITA` é a equipe indo ao médico. */
+  'VISITA_RECEBIDA',
 ] as const;
 export type AtividadeTipo = (typeof ATIVIDADE_TIPOS)[number];
 
@@ -62,6 +64,7 @@ export const ATIVIDADE_TIPO_ROTULO: Readonly<Record<AtividadeTipo, string>> = {
   FOLLOW_UP: 'Follow-up',
   VISITA: 'Visita',
   ENVIO_PROPOSTA: 'Envio de proposta',
+  VISITA_RECEBIDA: 'Visita recebida',
 };
 
 export const ATIVIDADE_STATUS = ['PENDENTE', 'CONCLUIDA', 'CANCELADA'] as const;

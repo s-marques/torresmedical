@@ -1,11 +1,11 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { INestApplication } from '@nestjs/common';
-import { pesquisaNpsPageSchema, resumoNpsSchema } from '@torres/shared';
+import { NPS_MENSAGEM_RECEPCAO, pesquisaNpsPageSchema, resumoNpsSchema } from '@torres/shared';
 import { ClsService } from 'nestjs-cls';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import type { PrismaAdapter } from '../../src/common/prisma/prisma-transaction';
 import { EnvioPesquisaNpsService } from '../../src/modules/comercial-atendimento/pesquisa-nps/envio-pesquisa-nps.service';
-import { PesquisaNpsService } from '../../src/modules/comercial-atendimento/pesquisa-nps/pesquisa-nps.service';
+import { RecebimentoWhatsappService } from '../../src/modules/comercial-atendimento/whatsapp/recebimento-whatsapp.service';
 import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth';
 import { createE2eApp } from '../utils/create-e2e-app';
 import { truncateAll } from '../utils/database';
@@ -393,20 +393,57 @@ describe('Pesquisa NPS (e2e)', () => {
     });
   });
 
-  describe('resposta do paciente', () => {
-    const responder = (pacienteId: string, nota: number, comentario?: string) =>
-      noContexto(() =>
-        app.get(PesquisaNpsService).registrarResposta(pacienteId, { nota, comentario }),
+  describe('resposta do paciente pelo WhatsApp', () => {
+    const CELULAR = '5565988887777';
+
+    async function enviada(nome = 'Ana Fictícia') {
+      await prisma.canalWhatsapp.create({
+        data: { nome: 'Clínica', numero: '5565999990000', status: 'CONECTADO' },
+      });
+      const p = await paciente(nome);
+      const atendimento = {
+        atendimentoId: novoAtendimentoId(),
+        pacienteId: p.id,
+        profissionalId,
+      };
+      await noContexto(() => app.get(EnvioPesquisaNpsService).enviar(atendimento));
+      return prisma.pesquisaNps.findUniqueOrThrow({
+        where: { atendimentoId: atendimento.atendimentoId },
+      });
+    }
+
+    /** Mensagem do paciente como o webhook do canal a entrega. */
+    async function recebe(conteudo: string) {
+      const canal = await prisma.canalWhatsapp.findFirstOrThrow();
+      await noContexto(() =>
+        app.get(RecebimentoWhatsappService).registrarMensagem(canal.id, {
+          tipo: 'MENSAGEM',
+          idExterno: crypto.randomUUID(),
+          telefone: CELULAR,
+          nomePerfil: null,
+          deMim: false,
+          tipoMensagem: 'TEXTO',
+          conteudo,
+          duracaoSegundos: null,
+          respondeAIdExterno: null,
+          midia: null,
+          enviadaEm: new Date(),
+        }),
       );
+    }
 
-    it('grava nota e comentário na pesquisa aberta, audita e aparece no Dashboard', async () => {
-      const p = await paciente('Ana Fictícia');
-      const aberta = await pesquisa(p.id, '2026-06-10');
-      expect(await responder(p.id, 9, 'Ótimo')).toBe(aberta.id);
+    const atual = (id: string) => prisma.pesquisaNps.findUniqueOrThrow({ where: { id } });
 
-      const depois = await prisma.pesquisaNps.findUniqueOrThrow({ where: { id: aberta.id } });
-      expect(depois).toMatchObject({ status: 'RESPONDIDA', nota: 9, comentario: 'Ótimo' });
-      expect(depois.respondidaEm).not.toBeNull();
+    it('grava a nota, audita, pergunta sobre a recepção e grava a segunda nota', async () => {
+      const aberta = await enviada();
+
+      await recebe('9');
+      const primeira = await atual(aberta.id);
+      expect(primeira).toMatchObject({ status: 'RESPONDIDA', nota: 9, notaRecepcao: null });
+      const pergunta = await prisma.mensagemWhatsapp.findUniqueOrThrow({
+        where: { id: primeira.mensagemRecepcaoId ?? '' },
+      });
+      expect(pergunta).toMatchObject({ direcao: 'ENVIADA', conteudo: NPS_MENSAGEM_RECEPCAO });
       await expectAudit(prisma, {
         action: 'UPDATE',
         entity: 'PesquisaNps',
@@ -414,27 +451,49 @@ describe('Pesquisa NPS (e2e)', () => {
         before: { status: 'ENVIADA' },
         after: { status: 'RESPONDIDA', nota: 9 },
       });
-      expect(await resumo(JUNHO)).toMatchObject({ score: 100, promotores: 1, respondidas: 1 });
+
+      await recebe('6');
+      expect(await atual(aberta.id)).toMatchObject({ nota: 9, notaRecepcao: 6 });
+      const registros = await prisma.auditLog.findMany({
+        where: { entity: 'PesquisaNps', entityId: aberta.id, action: 'UPDATE' },
+        orderBy: { occurredAt: 'asc' },
+      });
+      expect(registros).toHaveLength(2);
+      expect(registros[1]).toMatchObject({
+        before: { notaRecepcao: null },
+        after: { notaRecepcao: 6 },
+        userId: 'system',
+      });
+      // A nota não reabre a conversa para a IA.
+      const conversas = await prisma.conversaWhatsapp.findMany();
+      expect(conversas.map((c) => c.status)).toEqual(['FINALIZADA']);
+
+      // Depois das duas notas, outro número é conversa normal.
+      await recebe('10');
+      expect(await atual(aberta.id)).toMatchObject({ nota: 9, notaRecepcao: 6 });
+      expect((await prisma.conversaWhatsapp.findFirstOrThrow()).status).toBe('BOT');
     });
 
-    it('só a primeira resposta vale e quem não tem pesquisa aberta é ignorado', async () => {
-      const p = await paciente('Ana Fictícia');
-      await pesquisa(p.id, '2026-06-10');
-      expect(await responder(p.id, 3)).not.toBeNull();
-      expect(await responder(p.id, 10)).toBeNull();
-      expect((await prisma.pesquisaNps.findFirstOrThrow()).nota).toBe(3);
-      const outro = await paciente('Bia Fictícia');
-      expect(await responder(outro.id, 8)).toBeNull();
-    });
+    it('texto que não é nota, ou número depois de outra mensagem da clínica, segue o atendimento', async () => {
+      const aberta = await enviada();
 
-    it('com mais de uma pesquisa aberta responde a mais recente', async () => {
-      const p = await paciente('Ana Fictícia');
-      const velha = await pesquisa(p.id, '2026-06-01');
-      const nova = await pesquisa(p.id, '2026-06-20');
-      expect(await responder(p.id, 8)).toBe(nova.id);
-      expect((await prisma.pesquisaNps.findUniqueOrThrow({ where: { id: velha.id } })).status).toBe(
-        'ENVIADA',
-      );
+      await recebe('quero remarcar');
+      expect(await atual(aberta.id)).toMatchObject({ status: 'ENVIADA', nota: null });
+
+      const conversa = await prisma.conversaWhatsapp.findFirstOrThrow();
+      await prisma.mensagemWhatsapp.create({
+        data: {
+          conversaId: conversa.id,
+          direcao: 'ENVIADA',
+          autor: 'ATENDENTE',
+          status: 'ENVIADA',
+          tipo: 'TEXTO',
+          conteudo: 'Quantas pessoas vão?',
+          enviadaEm: new Date(),
+        },
+      });
+      await recebe('2');
+      expect(await atual(aberta.id)).toMatchObject({ status: 'ENVIADA', nota: null });
     });
   });
 });

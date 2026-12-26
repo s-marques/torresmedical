@@ -65,7 +65,7 @@ const INDICADORES: IndicadorApresentacao[] = [
       ponto('Visitas recebidas na clínica', null, null, 'visitas-recebidas'),
     ],
     detalhe: [ponto('Dr. Fictício', 1)],
-    avisos: ['VISITAS_RECEBIDAS_INDISPONIVEL'],
+    avisos: ['VISITAS_RECEBIDAS_SEM_REGISTRO'],
   },
   {
     ...base,
@@ -101,7 +101,8 @@ const INDICADORES: IndicadorApresentacao[] = [
     valor: null,
     anterior: null,
     serie: [ponto('2026-10', null)],
-    avisos: ['NPS_PACIENTES_TODOS'],
+    detalhe: [ponto('NPS geral dos pacientes', 40, 20, 'nps-geral')],
+    avisos: ['NPS_RECEPCAO_SEM_RESPOSTA'],
   },
 ];
 
@@ -162,11 +163,11 @@ describe('Apresentação mensal da gestão (/gestao/relatorios?visao=apresentaca
     const linha = visitas.getByText('Visitas recebidas na clínica').closest('li');
     expect(within(linha as HTMLElement).getByText('Dado indisponível')).toBeVisible();
     expect(visitas.getByText('Dr. Fictício')).toBeVisible();
-    expect(visitas.getByText(/Visitas recebidas na clínica: dado indisponível/)).toBeVisible();
+    expect(visitas.getByText(/nenhuma registrada como concluída no mês/)).toBeVisible();
 
     const semNada = within(screen.getByTestId('indicador-nps-pacientes'));
     expect(semNada.getAllByText('Dado indisponível').length).toBeGreaterThan(0);
-    expect(semNada.getByText(/não distingue o atendimento pela recepção/)).toBeVisible();
+    expect(semNada.getByText(/Nenhuma resposta sobre a recepção e secretaria/)).toBeVisible();
     // Estoque não soma unidades diferentes: sem número grande.
     const estoque = within(screen.getByTestId('indicador-estoque'));
     expect(estoque.getByText('Material de limpeza')).toBeVisible();

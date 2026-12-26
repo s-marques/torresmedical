@@ -464,8 +464,8 @@ export class ApresentacaoMensalService {
   }
 
   /**
-   * 8. Visitas aos médicos (agendadas e realizadas) e quais médicos receberam. Visitas recebidas
-   * na clínica não têm registro: saem como dado indisponível.
+   * 8. Visitas aos médicos (agendadas e realizadas), quais médicos receberam e quantas visitas
+   * a clínica recebeu. Mês sem visita recebida registrada é "sem dado", não zero.
    */
   private async visitas({ mes, mesAnterior }: Contexto): Promise<IndicadorApresentacao> {
     const [atual, anterior] = await Promise.all([
@@ -496,14 +496,14 @@ export class ApresentacaoMensalService {
         {
           rotulo: 'Visitas recebidas na clínica',
           chave: 'visitas-recebidas',
-          valor: null,
-          anterior: null,
+          valor: atual.recebidas || null,
+          anterior: anterior.recebidas || null,
         },
       ],
       detalhe: atual.medicosVisitados
         .slice(0, LIMITE_RANKING)
         .map((m) => ({ rotulo: m.medico, chave: null, valor: m.visitas, anterior: null })),
-      avisos: ['VISITAS_RECEBIDAS_INDISPONIVEL'],
+      avisos: atual.recebidas ? [] : ['VISITAS_RECEBIDAS_SEM_REGISTRO'],
     });
   }
 
@@ -524,24 +524,38 @@ export class ApresentacaoMensalService {
     );
   }
 
-  /** 10. NPS dos pacientes dos médicos atendidos (pesquisa NPS, #12). */
+  /**
+   * 10. NPS dos pacientes sobre a recepção e secretaria (segunda pergunta da pesquisa, #410),
+   * com o NPS geral dos pacientes como apoio.
+   */
   private async npsDosPacientes({ mes, mesAnterior }: Contexto): Promise<IndicadorApresentacao> {
     const meses = this.mesesDaTendencia(mes);
-    const resultados = await Promise.all(
-      meses.map((m) => {
-        const { de, ate } = limitesDoMes(m);
-        return this.nps.resumo({ de, ate });
-      }),
-    );
-    return this.indicadorNps(
+    const doMes = (m: string) => {
+      const { de, ate } = limitesDoMes(m);
+      return { de, ate };
+    };
+    const [recepcao, geral, geralAnterior] = await Promise.all([
+      Promise.all(meses.map((m) => this.nps.resumoRecepcao(doMes(m)))),
+      this.nps.resumo(doMes(mes)),
+      this.nps.resumo(doMes(mesAnterior)),
+    ]);
+    const scores = recepcao.map((r) => scoreOuNulo(r));
+    const resultado = this.indicadorNps(
       'nps-pacientes',
       10,
       meses,
-      resultados.map((r) => scoreOuNulo(r)),
+      scores,
       mes,
       mesAnterior,
-      ['NPS_PACIENTES_TODOS'],
+      scores.at(-1) == null ? ['NPS_RECEPCAO_SEM_RESPOSTA'] : [],
     );
+    const apoio: PontoIndicador = {
+      rotulo: 'NPS geral dos pacientes',
+      chave: 'nps-geral',
+      valor: scoreOuNulo(geral),
+      anterior: scoreOuNulo(geralAnterior),
+    };
+    return { ...resultado, detalhe: apoio.valor === null ? [] : [apoio] };
   }
 
   private indicadorNps(

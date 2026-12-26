@@ -162,7 +162,7 @@ describe('Relatório mensal de apresentação da gestão (e2e)', () => {
     await negocio(emSaoPaulo('2026-10-25T10:00:00')); // sem origem
     await negocio(emSaoPaulo('2026-09-12T10:00:00'), { origemClienteId: origem.id });
     const atividade = (
-      tipo: 'VISITA' | 'LIGACAO',
+      tipo: 'VISITA' | 'LIGACAO' | 'VISITA_RECEBIDA',
       dataHora: Date,
       status: 'PENDENTE' | 'CONCLUIDA' | 'CANCELADA',
     ) =>
@@ -322,7 +322,7 @@ describe('Relatório mensal de apresentação da gestão (e2e)', () => {
       expect(leads).toMatchObject({ valor: 3, anterior: 1, variacao: 200 });
     });
 
-    it('8. visitas: marcadas e realizadas, médicos visitados e visitas recebidas indisponíveis', async () => {
+    it('8. visitas: marcadas e realizadas, médicos visitados e mês sem visita recebida fica sem dado', async () => {
       await cenario();
 
       const visitas = (await indicadores()).get('visitas');
@@ -336,7 +336,7 @@ describe('Relatório mensal de apresentação da gestão (e2e)', () => {
       expect(visitas?.detalhe).toEqual([
         { rotulo: 'Dr. Fictício', chave: null, valor: 1, anterior: null },
       ]);
-      expect(visitas?.avisos).toEqual(['VISITAS_RECEBIDAS_INDISPONIVEL']);
+      expect(visitas?.avisos).toEqual(['VISITAS_RECEBIDAS_SEM_REGISTRO']);
     });
 
     it('9. NPS dos médicos: o mês, o anterior (diferença em pontos) e meses sem resposta vazios', async () => {
@@ -348,14 +348,51 @@ describe('Relatório mensal de apresentação da gestão (e2e)', () => {
       expect(nps?.serie.map((p) => p.valor)).toEqual([null, null, null, null, 100, 50]);
     });
 
-    it('10. NPS dos pacientes, avisando que a pesquisa não separa a recepção', async () => {
+    it('10. NPS dos pacientes, sem resposta sobre a recepção fica sem dado', async () => {
       await cenario();
 
       const nps = (await indicadores()).get('nps-pacientes');
 
-      expect(nps).toMatchObject({ valor: 0, anterior: 100, variacao: -100 });
-      expect(nps?.serie.map((p) => p.valor)).toEqual([null, null, null, null, 100, 0]);
-      expect(nps?.avisos).toEqual(['NPS_PACIENTES_TODOS']);
+      expect(nps).toMatchObject({ valor: null, anterior: null, variacao: null });
+      expect(nps?.detalhe).toEqual([
+        { rotulo: 'NPS geral dos pacientes', chave: 'nps-geral', valor: 0, anterior: 100 },
+      ]);
+      expect(nps?.avisos).toEqual(['NPS_RECEPCAO_SEM_RESPOSTA']);
+    });
+
+    it('8 e 10 com dados: visitas recebidas e NPS da recepção, sem os avisos, também no PDF', async () => {
+      await cenario();
+      const visita = (dataHora: string, status: 'CONCLUIDA' | 'PENDENTE') =>
+        prisma.atividadeNegocio.create({
+          data: {
+            tipo: 'VISITA_RECEBIDA',
+            titulo: 'Visita à clínica',
+            dataHora: emSaoPaulo(dataHora),
+            status,
+          },
+        });
+      await visita('2026-10-07T10:00:00', 'CONCLUIDA');
+      await visita('2026-10-09T10:00:00', 'CONCLUIDA');
+      await visita('2026-10-30T10:00:00', 'PENDENTE'); // marcada, ainda não veio
+      await visita('2026-09-07T10:00:00', 'CONCLUIDA');
+      // Outubro: recepção 10, 10, 9 e 3 (NPS 50) sobre as pesquisas do cenário.
+      const doMes = await prisma.pesquisaNps.findMany({
+        where: { enviadaEm: { gte: emSaoPaulo('2026-10-01T00:00:00') } },
+        orderBy: { id: 'asc' },
+      });
+      const notas = [10, 10, 9, 3];
+      expect(doMes.length).toBeGreaterThanOrEqual(notas.length);
+      for (const [i, notaRecepcao] of notas.entries()) {
+        await prisma.pesquisaNps.update({ where: { id: doMes[i]!.id }, data: { notaRecepcao } });
+      }
+
+      const lista = await indicadores();
+
+      expect(pontos(lista.get('visitas'))['Visitas recebidas na clínica']).toEqual([2, 1]);
+      expect(lista.get('visitas')?.avisos).toEqual([]);
+      expect(lista.get('nps-pacientes')).toMatchObject({ valor: 50, anterior: null, avisos: [] });
+      const pdf = await respostaBinaria(http().get(PDF).query(OUTUBRO)).expect(200);
+      expect(paginasDoPdf(pdf.body as Buffer)).toBe(INDICADORES_APRESENTACAO.length);
     });
 
     it('mostra só os indicadores das telas que o usuário pode ver', async () => {

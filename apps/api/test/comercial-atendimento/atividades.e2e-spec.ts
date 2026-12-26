@@ -211,6 +211,19 @@ describe('Atividades (e2e)', () => {
       });
     });
 
+    it('registra a visita recebida na clínica e audita (#410)', async () => {
+      const criada = await criar({ tipo: 'VISITA_RECEBIDA' });
+      expect(criada).toMatchObject({ tipo: 'VISITA_RECEBIDA', status: 'PENDENTE' });
+      await expectAudit(prisma, {
+        action: 'CREATE',
+        entity: ENTITY,
+        entityId: criada.id,
+        before: null,
+        after: { tipo: 'VISITA_RECEBIDA' },
+        userId: usuario.id,
+      });
+    });
+
     it('400 formulário vazio com as mensagens padrão, sem auditar', async () => {
       const res = await http().post(BASE).send({}).expect(400);
       expect(

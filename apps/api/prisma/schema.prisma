@@ -3670,6 +3670,7 @@ enum AtividadeNegocioTipo {
   REUNIAO
   WHATSAPP
   NOTA
+  VISITA_RECEBIDA
 
   @@map("atividade_negocio_tipo")
 }
@@ -4197,6 +4198,12 @@ model PesquisaNps {
   mensagemWhatsappId String?           @unique @map("mensagem_whatsapp_id") @db.Uuid
   enviadaEm          DateTime          @default(now()) @map("enviada_em") @db.Timestamptz(3)
   respondidaEm       DateTime?         @map("respondida_em") @db.Timestamptz(3)
+  /// Segunda pergunta (issue #410): atendimento da recepção e secretaria, depois da primeira nota.
+  notaRecepcao       Int?              @map("nota_recepcao")
+  /// Mensagem da segunda pergunta: a resposta seguinte a ela é a nota da recepção.
+  mensagemRecepcaoId String?           @unique @map("mensagem_recepcao_id") @db.Uuid
+  recepcaoEnviadaEm  DateTime?         @map("recepcao_enviada_em") @db.Timestamptz(3)
+  recepcaoRespondidaEm DateTime?       @map("recepcao_respondida_em") @db.Timestamptz(3)
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
