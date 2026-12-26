@@ -5,6 +5,7 @@ import {
   reguaCobrancaSchema,
   tituloInadimplentePageSchema,
 } from '@torres/shared';
+import { OutboxRelay } from '../../src/common/messaging/outbox-relay';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { InadimplenciaAgendador } from '../../src/modules/financeiro/inadimplencia/inadimplencia.agendador';
 import { ReguaCobrancaService } from '../../src/modules/financeiro/inadimplencia/regua-cobranca.service';
@@ -20,6 +21,17 @@ const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
 const HOJE = hojeNaClinica();
 const dia = (n: number) => new Date(`${somarDias(HOJE, n)}T00:00:00.000Z`);
 
+/**
+ * Outbox parada: aqui se confere o que a régua grava (mensagem "Pendente" e comando na outbox).
+ * Com o relay ligado, o consumidor do envio (testado em `mensagens-whatsapp`) disputava com as
+ * asserções e podia marcar a mensagem com "Falha" (o canal do teste não tem integração).
+ */
+const outboxParada = {
+  start: () => undefined,
+  stop: () => Promise.resolve(),
+  trigger: () => undefined,
+};
+
 describe('Inadimplência: painel e régua de cobrança (e2e, #166)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -27,7 +39,7 @@ describe('Inadimplência: painel e régua de cobrança (e2e, #166)', () => {
   let usuario: UsuarioTeste;
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp({}, (b) => b.overrideProvider(OutboxRelay).useValue(outboxParada));
     prisma = app.get(PrismaService);
     agendador = app.get(InadimplenciaAgendador);
   });
