@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Torres Medical - Manual de uso: leads, próxima ação, relatórios comerciais e ocupação</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #222; margin: 0; }
+  h1 { font-size: 21pt; color: #6b5420; margin: 0 0 2mm; line-height: 1.2; }
+  h2 { font-size: 14pt; color: #6b5420; border-bottom: 2px solid #c9b27a; padding-bottom: 1mm; margin: 0 0 3mm; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 2mm; break-after: avoid; }
+  .sub { color: #555; margin: 0 0 4mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.8pt; }
+  th, td { border: 1px solid #d8cfb8; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f1ead9; }
+  tr { break-inside: avoid; }
+  figure { margin: 3mm 0 5mm; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; max-height: 112mm; border: 1px solid #d8cfb8; border-radius: 2mm; }
+  figcaption { font-size: 9pt; color: #555; margin-top: 1mm; }
+  ol, ul { margin: 1mm 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  .caixa { border-left: 4px solid #c9b27a; background: #faf6ea; padding: 2mm 4mm; margin: 2mm 0 3mm; break-inside: avoid; }
+  .alerta { border-left: 4px solid #b3412f; background: #fbeeeb; padding: 2mm 4mm; margin: 2mm 0 3mm; break-inside: avoid; }
+  .quebra { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>Leads, próxima ação, relatórios comerciais e ocupação</h1>
+<p class="sub">Manual de uso passo a passo · Módulos Comercial / Atendimento, Painel e Financeiro · Issues #406, #407, #408 e #409 · 25/12/2026</p>
+
+<p>Cada atividade abaixo diz <b>onde começa</b> e <b>como termina</b>. As telas foram capturadas ao vivo, em um ambiente de demonstração com <b>dados fictícios</b>.</p>
+
+<table>
+  <tr><th style="width:30%">Atividade</th><th>Começa em</th><th>Termina quando</th></tr>
+  <tr><td>1. Cadastrar um lead (#406)</td><td>Negócios → <b>Novo Negócio</b></td><td><b>Criar Negócio</b>; aparece "Negócio criado."</td></tr>
+  <tr><td>2. Registrar visita a médico (#406)</td><td>Pipeline → <b>Novo Negócio</b>, origem Prospecção ativa</td><td><b>Criar</b>; o follow-up é agendado sozinho</td></tr>
+  <tr><td>3. Cumprir a próxima ação (#407)</td><td>Pipeline → "..." do cartão → <b>Concluir próxima ação</b></td><td><b>Agendar e concluir</b></td></tr>
+  <tr><td>4. Encerrar como ganho (#407)</td><td>Pipeline → "..." → <b>Ganho</b></td><td>No próprio clique</td></tr>
+  <tr><td>5. Encerrar como perdido (#407)</td><td>Pipeline → "..." → <b>Perdido</b></td><td><b>Marcar como perdido</b>, com o motivo</td></tr>
+  <tr><td>6. Reabrir um negócio (#407)</td><td>Negócios → aba Perdido → <b>Editar</b></td><td><b>Salvar</b>, com a nova próxima ação</td></tr>
+  <tr><td>7. Responsável pelos leads da IA (#407)</td><td>Agentes IA → cartão <b>Leads da IA</b></td><td><b>Salvar</b></td></tr>
+  <tr><td>8. Relatório Top Indicadores (#408)</td><td>Comercial → <b>Relatórios</b> → COM-05</td><td>Resultado na tela ou <b>Exportar</b></td></tr>
+  <tr><td>9. Relatório Visitas a Médicos (#408)</td><td>Comercial → <b>Relatórios</b> → COM-06</td><td>Resultado na tela ou <b>Exportar</b></td></tr>
+  <tr><td>10. Taxa de ocupação e vacância (#409)</td><td>Gestão Profissionais → Salas → <b>Contratos</b></td><td>Consulta no Painel e em Indicadores</td></tr>
+</table>
+
+<div class="caixa"><b>Regra principal (#407):</b> todo negócio <b>aberto</b> precisa de próxima ação, data, hora e responsável. Ele só deixa de exigir isso quando é marcado como <b>Ganho</b> ou <b>Perdido</b>.</div>
+
+<h3>Antes de começar: entrar no sistema</h3>
+<p>Informe seu e-mail e sua senha e clique em <b>Entrar</b>. Para sair, use o ícone ao lado do seu nome, no rodapé do menu.</p>
+<figure><img src="img/01-login.jpg" alt="Tela de login" style="max-height:34mm"><figcaption>Tela de entrada.</figcaption></figure>
+
+<h2 class="quebra">1. Cadastrar um lead (#406)</h2>
+<div class="caixa"><b>Começa:</b> Comercial / Atendimento → Negócios → <b>Novo Negócio</b> (ou o mesmo botão no Pipeline).<br><b>Termina:</b> <b>Criar Negócio</b>; o aviso "Negócio criado." aparece e o negócio entra na lista e no Pipeline.</div>
+<h3>1.1 Abrir o formulário</h3>
+<figure><img src="img/02-negocios.jpg" alt="Lista de negócios"><figcaption>Tela Negócios. Clique em <b>Novo Negócio</b>.</figcaption></figure>
+<figure><img src="img/03-novo-negocio.jpg" alt="Formulário de novo negócio"><figcaption>Preencha o <b>Título</b> (obrigatório) e os dados do negócio.</figcaption></figure>
+<h3>1.2 Escolher a origem</h3>
+<p>A origem define regras: <b>Indicação</b> torna obrigatório o campo <b>Indicado por</b>; <b>Prospecção ativa</b> abre o campo <b>Data da visita</b> (atividade 2).</p>
+<figure><img src="img/04-origem.jpg" alt="Lista de origens"><figcaption>Lista de origens. No ambiente de demonstração, "Indicação" apareceu duas vezes.</figcaption></figure>
+<h3>1.3 Preencher a ficha do lead</h3>
+<p>Nome, especialidade, cidade, telefone, Instagram, onde atende, necessidade, frequência desejada, dias, períodos, objeção, interesse e "Indicado por". Quando o contato é um profissional já cadastrado, especialidade e telefone vêm do cadastro e não são editados aqui.</p>
+<figure><img src="img/05-ficha.jpg" alt="Ficha do lead preenchida"><figcaption>Ficha do lead com origem Indicação.</figcaption></figure>
+<h3>1.4 Informar a próxima ação</h3>
+<p>Sem estes campos o sistema não cria o negócio e marca o que falta.</p>
+<figure><img src="img/06-obrigatorios.jpg" alt="Mensagens de campos obrigatórios"><figcaption>Tentativa de salvar sem a próxima ação.</figcaption></figure>
+<figure><img src="img/07-proxima-acao.jpg" alt="Próxima ação preenchida"><figcaption>Tipo, Ação, Data, Hora e Responsável preenchidos.</figcaption></figure>
+<h3>1.5 Finalizar</h3>
+<p>Clique em <b>Criar Negócio</b>. No Pipeline, o cartão mostra o lead e a próxima ação.</p>
+<figure><img src="img/08-criado.jpg" alt="Negócio criado"><figcaption>Aviso de conclusão.</figcaption></figure>
+<figure><img src="img/09-pipeline.jpg" alt="Pipeline"><figcaption>Cartão novo em Prospecção. Vermelho = <b>Atrasado</b>; amarelo = <b>Sem próxima ação</b> (negócios antigos).</figcaption></figure>
+
+<h2 class="quebra">2. Registrar uma visita a médico (#406)</h2>
+<div class="caixa"><b>Começa:</b> Pipeline → <b>Novo Negócio</b>, com a origem <b>Prospecção ativa</b>.<br><b>Termina:</b> <b>Criar</b>; o sistema agenda sozinho o "Follow-up da visita" para o dia seguinte, às 09:00, com o responsável do negócio.</div>
+<ol>
+  <li>Preencha o título, escolha o responsável e a origem <b>Prospecção ativa</b>.</li>
+  <li>Preencha a ficha do médico e a <b>Data da visita</b>.</li>
+  <li>Clique em <b>Criar</b>.</li>
+</ol>
+<figure><img src="img/14-visita.jpg" alt="Data da visita"><figcaption>Campo <b>Data da visita</b>, no fim da ficha.</figcaption></figure>
+<figure><img src="img/15-followup.jpg" alt="Follow-up criado"><figcaption>Follow-up criado automaticamente. Aqui ele já nasce "Atrasado" porque a visita informada foi dois dias antes.</figcaption></figure>
+
+<h2 class="quebra">3. Cumprir a próxima ação (#407)</h2>
+<div class="caixa"><b>Começa:</b> Pipeline → "..." do cartão → <b>Concluir próxima ação</b>.<br><b>Termina:</b> <b>Agendar e concluir</b>: a ação atual é concluída e a seguinte fica agendada.</div>
+<p>Se a ação concluída for a única pendente, o sistema pede a próxima antes. Pelo mesmo motivo, não é possível excluir a última atividade pendente nem deixá-la sem responsável.</p>
+<figure><img src="img/10-agendar.jpg" alt="Agendar próxima ação"><figcaption>Janela aberta ao concluir a última ação.</figcaption></figure>
+<figure><img src="img/11-agendar-preenchido.jpg" alt="Próxima ação preenchida"><figcaption>Preencha e clique em <b>Agendar e concluir</b>.</figcaption></figure>
+<p>Para só agendar outra ação, sem concluir a atual, use <b>Agendar Follow-up</b> no mesmo menu (o responsável também é obrigatório).</p>
+
+<h2 class="quebra">4. Encerrar o negócio como ganho (#407)</h2>
+<div class="caixa"><b>Começa:</b> Pipeline → "..." do cartão → <b>Ganho</b> (no fim do menu; role se precisar).<br><b>Termina:</b> no próprio clique. O cartão sai do funil e o contador de ganhos aumenta.</div>
+<figure><img src="img/12-menu.jpg" alt="Menu do cartão"><figcaption>Menu do cartão, rolado até Ganho, Perdido e Excluir.</figcaption></figure>
+<div class="alerta"><b>Atenção:</b> "Ganho" é aplicado sem pedir confirmação.</div>
+<figure><img src="img/13-ganho.jpg" alt="Pipeline após ganho"><figcaption>Depois do clique: 1 ganho no resumo.</figcaption></figure>
+
+<h2 class="quebra">5. Encerrar o negócio como perdido (#407)</h2>
+<div class="caixa"><b>Começa:</b> Pipeline → "..." do cartão → <b>Perdido</b>.<br><b>Termina:</b> escolha o <b>Motivo da perda</b> (obrigatório) e clique em <b>Marcar como perdido</b>.</div>
+<figure><img src="img/16-perdido.jpg" alt="Marcar como perdido" style="max-height:60mm"><figcaption>Motivo obrigatório.</figcaption></figure>
+<figure><img src="img/17-filtro-perdido.jpg" alt="Filtro de perdidos"><figcaption>Negócios → aba <b>Perdido</b>, com a coluna Motivo Perda.</figcaption></figure>
+
+<h2 class="quebra">6. Reabrir um negócio (#407)</h2>
+<div class="caixa"><b>Começa:</b> Negócios → aba Perdido (ou Ganho) → "..." → <b>Editar</b> → Status <b>Aberto</b>.<br><b>Termina:</b> preencha a <b>Próxima ação</b>, que passa a ser exigida, e clique em <b>Salvar</b>.</div>
+<p>A reabertura é feita somente na tela Negócios.</p>
+<figure><img src="img/18-reabrir.jpg" alt="Reabertura"><figcaption>Seção "Próxima ação" exigida ao voltar o status para Aberto. Na demonstração, a edição não foi salva.</figcaption></figure>
+
+<h2>7. Definir o responsável pelos leads da IA (#407)</h2>
+<div class="caixa"><b>Começa:</b> Configurações / Gestão → Agentes IA → cartão <b>Leads da IA</b>.<br><b>Termina:</b> escolha o responsável e clique em <b>Salvar</b>; aparece "Responsável pelos leads salvo."</div>
+<p>Essa pessoa responde pela próxima ação dos leads criados pela IA do WhatsApp.</p>
+<figure><img src="img/19-responsavel-ia.jpg" alt="Leads da IA"><figcaption>Responsável padrão salvo.</figcaption></figure>
+
+<h2 class="quebra">8. Relatório COM-05, Top Indicadores (#408)</h2>
+<div class="caixa"><b>Começa:</b> Comercial / Atendimento → <b>Relatórios</b> → COM-05, com o período <b>De</b> e <b>Até</b>.<br><b>Termina:</b> o resultado aparece na tela; se precisar do arquivo, use <b>Exportar</b>.</div>
+<figure><img src="img/20-relatorio-lista.jpg" alt="Lista de relatórios"><figcaption>Escolha do relatório.</figcaption></figure>
+<p>Conta os negócios criados no período que têm "Indicado por": leads indicados, contratos fechados e conversão.</p>
+<figure><img src="img/21-top-indicadores.jpg" alt="Top Indicadores"><figcaption>Indicador da atividade 1, depois do ganho da atividade 4.</figcaption></figure>
+<figure><img src="img/22-exportar.jpg" alt="Menu Exportar"><figcaption>Formatos de exportação. A exportação fica registrada na auditoria.</figcaption></figure>
+
+<h2>9. Relatório COM-06, Visitas a Médicos (#408)</h2>
+<div class="caixa"><b>Começa:</b> Relatórios → COM-06, com o período e, se quiser, os filtros de Especialidade e Responsável.<br><b>Termina:</b> o resultado aparece na tela ou é exportado.</div>
+<p>Soma as atividades do tipo Visita concluídas e a "Data da visita" da ficha (mesmo negócio no mesmo dia conta uma vez). Visitas com data futura não contam.</p>
+<figure><img src="img/23-visitas.jpg" alt="Visitas a Médicos"><figcaption>A primeira linha é a visita registrada na atividade 2.</figcaption></figure>
+
+<h2 class="quebra">10. Taxa de ocupação e vacância (#409)</h2>
+<div class="caixa"><b>Começa:</b> os indicadores são calculados a partir das salas cadastradas e do que está contratado, usado ou reservado nelas.<br><b>Termina:</b> consulta no Painel → Executivo e em Financeiro → Indicadores. Não há botão de fechamento.</div>
+<p><b>Ocupação</b> = períodos ocupados ÷ capacidade. <b>Vacância</b> = o que sobra para 100%.</p>
+<h3>10.1 Ter a sala contratada</h3>
+<ol>
+  <li>Gestão Profissionais → Salas → aba <b>Salas</b> → <b>Nova Sala</b>.</li>
+  <li>Aba <b>Contratos</b> → <b>Novo Contrato</b>: sala, SKU do catálogo, locatário, valor, data de início e <b>dias da semana</b>.</li>
+  <li>Clique em <b>Salvar</b>.</li>
+</ol>
+<div class="alerta"><b>Marque os dias da semana.</b> O sistema aceita o contrato sem eles, mas na demonstração a ocupação continuou em 0% até os dias serem marcados. O SKU precisa existir antes, em Compras / Estoque → Catálogo do Coworking.</div>
+<figure><img src="img/24-contrato-dias.jpg" alt="Dias do contrato"><figcaption>Dias da semana e horários do contrato.</figcaption></figure>
+<figure><img src="img/25-contrato-lista.jpg" alt="Lista de contratos"><figcaption>Contrato ativo.</figcaption></figure>
+<h3>10.2 Consultar no Painel</h3>
+<p>Painel → aba <b>Executivo</b> → escolha o mês → <b>Buscar</b>.</p>
+<figure><img src="img/26-painel-kpi.jpg" alt="Painel Executivo"><figcaption>Cartão Taxa de Ocupação.</figcaption></figure>
+<figure><img src="img/27-painel-meta.jpg" alt="Meta vs Atual"><figcaption>Meta vs Atual: Taxa de Ocupação e Vacância. A tabela "Ocupação por Sala (períodos)", mais abaixo, ainda não traz dados.</figcaption></figure>
+<h3>10.3 Consultar no Financeiro</h3>
+<p>Financeiro → <b>Indicadores</b> → escolha o mês. Cada cartão mostra o valor do mês, o anterior e a variação.</p>
+<figure><img src="img/28-indicadores.jpg" alt="Indicadores Financeiros"><figcaption>Ocupação de salas: Taxa de Ocupação e Vacância.</figcaption></figure>
+
+</body>
+</html>
