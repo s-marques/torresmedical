@@ -88,6 +88,15 @@ function compararNomes(a: string | null, b: string | null, direcao: 'asc' | 'des
  * pendente dele só é concluída ou cancelada depois de agendada a próxima (ou com o negócio
  * marcado como ganho/perdido).
  */
+/** Atividade de negócio aberto precisa de responsável: o informado ou o do negócio (#407). */
+function responsavelObrigatorio(): BusinessException {
+  const message = mensagemObrigatoria('Responsável');
+  return new BusinessException(ErrorCode.VALIDATION_ERROR, message, {
+    status: 400,
+    details: [{ field: 'responsavelId', message }],
+  });
+}
+
 @Injectable()
 export class AtividadesService {
   constructor(
@@ -168,11 +177,10 @@ export class AtividadesService {
   async create(input: AtividadeInput): Promise<Atividade> {
     const negocio = input.negocioId ? await this.negocios.buscarAberto(input.negocioId) : null;
     if (input.responsavelId) await this.usuarios.garantirAtivo(input.responsavelId, 'Responsável');
+    const responsavelId = input.responsavelId ?? negocio?.responsavelId ?? null;
+    if (negocio && !responsavelId) throw responsavelObrigatorio();
     const criada = await this.txHost.tx.atividadeNegocio.create({
-      data: {
-        ...this.dados(input),
-        responsavelId: input.responsavelId ?? negocio?.responsavelId ?? null,
-      },
+      data: { ...this.dados(input), responsavelId },
       include: INCLUDE,
     });
     return this.toDto(criada);
@@ -190,7 +198,10 @@ export class AtividadesService {
       trocouNegocio && input.negocioId ? await this.negocios.buscarAberto(input.negocioId) : null;
     if (input.responsavelId) await this.usuarios.garantirAtivo(input.responsavelId, 'Responsável');
     const responsavelId = input.responsavelId ?? negocio?.responsavelId ?? null;
-    if (!trocouNegocio && !responsavelId) await this.garantirResponsavel(atual);
+    if (!responsavelId) {
+      if (negocio) throw responsavelObrigatorio();
+      if (!trocouNegocio) await this.garantirResponsavel(atual);
+    }
     const alterada = await this.txHost.tx.atividadeNegocio.update({
       where: { id },
       data: { ...this.dados(input), responsavelId },
@@ -242,13 +253,15 @@ export class AtividadesService {
   ): Promise<AtividadeNegocio> {
     const negocio = await this.negocios.buscarAberto(negocioId);
     if (input.responsavelId) await this.usuarios.garantirAtivo(input.responsavelId, 'Responsável');
+    const responsavelId = input.responsavelId ?? negocio.responsavelId;
+    if (!responsavelId) throw responsavelObrigatorio();
     const criada = await this.txHost.tx.atividadeNegocio.create({
       data: {
         negocioId,
         tipo: input.tipo,
         titulo: input.titulo,
         dataHora: instanteDaAtividade(input.data, input.hora),
-        responsavelId: input.responsavelId ?? negocio.responsavelId,
+        responsavelId,
       },
     });
     const [usuarios, exige] = await Promise.all([
@@ -314,11 +327,7 @@ export class AtividadesService {
   /** A próxima ação de um negócio aberto não perde o responsável (#407). */
   private async garantirResponsavel(atual: AtividadeCompleta): Promise<void> {
     if (!atual.responsavelId || !(await this.exigeProximaAcao([atual])).has(atual.id)) return;
-    const message = mensagemObrigatoria('Responsável');
-    throw new BusinessException(ErrorCode.VALIDATION_ERROR, message, {
-      status: 400,
-      details: [{ field: 'responsavelId', message }],
-    });
+    throw responsavelObrigatorio();
   }
 
   /** Bloqueia fechar ou excluir a última atividade pendente de um negócio aberto. */

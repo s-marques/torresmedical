@@ -147,7 +147,7 @@ const QUADRO: Quadro = {
 
 type Escrita = { metodo: string; caminho: string; corpo: unknown };
 
-function api({ usuario = USUARIO_TESTE } = {}) {
+function api({ usuario = USUARIO_TESTE, quadro = QUADRO } = {}) {
   const escritas: Escrita[] = [];
   const escrever = (caminho: string, resposta: unknown) => (init?: RequestInit) => {
     escritas.push({
@@ -165,7 +165,7 @@ function api({ usuario = USUARIO_TESTE } = {}) {
         init?.method === 'POST'
           ? escrever(`${API}/pipelines`, { ...PIPELINES[1], id: P2 })(init)
           : json(PIPELINES),
-      [`${API}/quadro`]: () => json(QUADRO),
+      [`${API}/quadro`]: () => json(quadro),
       [`${API}/regras-ficha`]: () =>
         json({ origemIndicacaoId: ORIGEM_INDICACAO, origemProspeccaoId: ORIGEM_PROSPECCAO }),
       [`${API}/motivos-perda`]: (init) =>
@@ -456,6 +456,23 @@ describe('Pipeline (/crm)', () => {
     expect(await within(modal).findByText('Título é obrigatório.')).toBeInTheDocument();
     expect(within(modal).getByText('Data é obrigatória.')).toBeInTheDocument();
     expect(within(modal).getByText('Hora é obrigatória.')).toBeInTheDocument();
+    expect(escritas).toEqual([]);
+  });
+
+  it('Agendar Follow-up exige responsável quando o negócio não tem', async () => {
+    const quadro: Quadro = {
+      ...QUADRO,
+      colunas: QUADRO.colunas.map((c) => ({
+        ...c,
+        negocios: c.negocios.map((n) => ({ ...n, responsavelId: null, responsavel: null })),
+      })),
+    };
+    const { user, escritas } = renderTela({ quadro });
+    await abrirMenu(user, 'Sala 10 - Clínica geral');
+    await user.click(await screen.findByRole('menuitem', { name: 'Agendar Follow-up' }));
+    const modal = await screen.findByRole('dialog', { name: 'Agendar Follow-up' });
+    await user.click(within(modal).getByRole('button', { name: 'Agendar' }));
+    expect(await within(modal).findByText('Responsável é obrigatório.')).toBeInTheDocument();
     expect(escritas).toEqual([]);
   });
 

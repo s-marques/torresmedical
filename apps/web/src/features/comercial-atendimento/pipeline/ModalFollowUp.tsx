@@ -1,8 +1,10 @@
 import {
   ATIVIDADE_TIPO_ROTULO,
   ATIVIDADE_TIPOS,
+  atividadeComResponsavelSchema,
   atividadeNegocioInputSchema,
   type AtividadeNegocioFormulario,
+  type AtividadeNegocioInput,
   type Negocio,
 } from '@torres/shared';
 import { FormAcoes } from '@/components/shared/form/FormAcoes';
@@ -38,7 +40,10 @@ export function ModalFollowUp({
   const agendar = useAgendarFollowUp(negocio.id);
   const concluir = useConcluirAtividade();
   const responsaveis = useResponsaveis();
-  const form = useFormulario(atividadeNegocioInputSchema, {
+  // Sem responsável no negócio, a atividade não tem de quem herdar.
+  const exigeResponsavel = !negocio.responsavelId;
+  const schema = exigeResponsavel ? atividadeComResponsavelSchema : atividadeNegocioInputSchema;
+  const form = useFormulario<AtividadeNegocioFormulario, AtividadeNegocioInput>(schema, {
     defaultValues: {
       tipo: 'FOLLOW_UP',
       titulo: '',
@@ -87,7 +92,8 @@ export function ModalFollowUp({
           name="responsavelId"
           label="Responsável"
           tipo="select"
-          placeholder="Responsável do negócio"
+          placeholder={exigeResponsavel ? 'Selecione' : 'Responsável do negócio'}
+          obrigatorio={exigeResponsavel}
           opcoes={(responsaveis.data ?? []).map((r) => ({ valor: r.id, rotulo: r.nome }))}
         />
       </FormLayout>

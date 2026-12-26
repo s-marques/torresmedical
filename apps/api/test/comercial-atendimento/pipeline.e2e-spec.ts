@@ -416,6 +416,16 @@ describe('Pipeline / CRM (e2e)', () => {
       await http().patch(`${BASE}/atividades/${atividade.id}/concluir`).expect(422);
     });
 
+    it('400 sem responsável quando o negócio não tem de quem herdar (#407)', async () => {
+      const { id } = await negocioSemAcao();
+      const res = await http()
+        .post(`${BASE}/negocios/${id}/atividades`)
+        .send({ titulo: 'Ligar', data: '2099-01-10', hora: '09:00' })
+        .expect(400);
+      expect(res.body.details[0].field).toBe('responsavelId');
+      await expectNoAudit(prisma, { entity: 'AtividadeNegocio' });
+    });
+
     it('400 sem título, data e hora; 404 negócio; 403 sem permissão', async () => {
       const { id } = await negocioSemAcao();
       const res = await http().post(`${BASE}/negocios/${id}/atividades`).send({}).expect(400);

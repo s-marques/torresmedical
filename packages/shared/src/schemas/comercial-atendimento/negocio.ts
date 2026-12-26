@@ -120,6 +120,11 @@ export const atividadeNegocioInputSchema = z.strictObject({
 export type AtividadeNegocioInput = z.output<typeof atividadeNegocioInputSchema>;
 export type AtividadeNegocioFormulario = z.input<typeof atividadeNegocioInputSchema>;
 
+/** "Agendar Follow-up" quando o negócio não tem responsável para a atividade herdar (#407). */
+export const atividadeComResponsavelSchema = atividadeNegocioInputSchema.extend({
+  responsavelId: z.uuid({ error: erroObrigatorio('Responsável') }),
+});
+
 /**
  * Próxima ação informada junto com o negócio (requisito R §23, issue #407): obrigatória ao criar
  * um negócio aberto e ao reabrir um negócio sem atividade pendente com responsável. Quem confere

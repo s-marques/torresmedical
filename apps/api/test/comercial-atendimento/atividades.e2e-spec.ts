@@ -77,7 +77,10 @@ describe('Atividades (e2e)', () => {
 
   describe('GET / (listagem)', () => {
     it('200: colunas do grid, busca, tipo, status e ordenação', async () => {
-      const n = await negocio({ titulo: 'Clínica Alfa' });
+      const n = await negocio({
+        titulo: 'Clínica Alfa',
+        responsavelId: (await usuarioChamado('Dono')).id,
+      });
       await criar({ titulo: 'Bravo', tipo: 'LIGACAO', negocioId: n.id, data: '2026-11-22' });
       await criar({
         titulo: 'Alfa',
@@ -263,7 +266,7 @@ describe('Atividades (e2e)', () => {
     });
 
     it('422 ao tirar a última pendente do negócio aberto; 404 e 400', async () => {
-      const n = await negocio();
+      const n = await negocio({ responsavelId: (await usuarioChamado('Dono')).id });
       const { id } = await criar({ negocioId: n.id });
       const res = await http()
         .patch(`${BASE}/${id}`)
@@ -281,7 +284,7 @@ describe('Atividades (e2e)', () => {
 
   describe('PATCH /:id/concluir e /:id/cancelar', () => {
     it('última pendente de negócio aberto exige a próxima; depois conclui e audita', async () => {
-      const n = await negocio();
+      const n = await negocio({ responsavelId: (await usuarioChamado('Dono')).id });
       const primeira = await criar({ negocioId: n.id });
       for (const acao of ['concluir', 'cancelar']) {
         const res = await http().patch(`${BASE}/${primeira.id}/${acao}`).expect(422);
@@ -308,7 +311,7 @@ describe('Atividades (e2e)', () => {
     });
 
     it('negócio ganho libera fechar a última; avulsa cancela direto', async () => {
-      const n = await negocio();
+      const n = await negocio({ responsavelId: (await usuarioChamado('Dono')).id });
       const daQueGanhou = await criar({ negocioId: n.id });
       await prisma.negocio.update({ where: { id: n.id }, data: { status: 'GANHO' } });
       await http().patch(`${BASE}/${daQueGanhou.id}/concluir`).expect(200);
@@ -399,8 +402,14 @@ describe('Atividades (e2e)', () => {
   describe('GET /leads-sem-follow-up', () => {
     it('negócios abertos sem atividade pendente futura, com filtro por responsável', async () => {
       const semNada = await negocio({ titulo: 'Sem atividade', responsavelId: usuario.id });
-      const atrasado = await negocio({ titulo: 'Atrasado' });
-      const emDia = await negocio({ titulo: 'Em dia' });
+      const atrasado = await negocio({
+        titulo: 'Atrasado',
+        responsavelId: (await usuarioChamado('Dono')).id,
+      });
+      const emDia = await negocio({
+        titulo: 'Em dia',
+        responsavelId: (await usuarioChamado('Dono')).id,
+      });
       await negocio({ titulo: 'Ganho', status: 'GANHO' });
       await criar({ negocioId: atrasado.id, data: '2020-01-10' });
       await criar({ negocioId: emDia.id, data: '2099-01-10' });
@@ -487,6 +496,19 @@ describe('Atividades (e2e)', () => {
       expect(edicao.body.details[0].field).toBe('responsavelId');
       await expectNoAudit(prisma, { entity: ENTITY, action: 'UPDATE' });
       await expectNoAudit(prisma, { entity: ENTITY, action: 'DELETE' });
+    });
+  });
+
+  describe('negócio sem responsável (#407)', () => {
+    it('400 ao criar atividade nele sem informar o responsável, sem auditar', async () => {
+      const n = await negocio();
+      const res = await http()
+        .post(BASE)
+        .send(corpo({ negocioId: n.id }))
+        .expect(400);
+      expect(res.body.details[0].field).toBe('responsavelId');
+      await expectNoAudit(prisma, { entity: ENTITY });
+      await criar({ negocioId: n.id, responsavelId: usuario.id });
     });
   });
 });
