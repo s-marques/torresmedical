@@ -173,7 +173,8 @@ export function buildSeedEntidades(dominioEmail: string): SeedEntidades {
     id: faker.string.uuid(),
     nome,
     codigo,
-    ordem: i + 1,
+    // A posição 2 é de "Prospecção ativa", criada pela migration da ficha do lead.
+    ordem: i === 0 ? 1 : i + 2,
   }));
   // Formas de sistema (protegidas): geradas depois de tudo, para não mudar os ids anteriores.
   formasPagamento.push(
@@ -222,11 +223,38 @@ async function upsertPorId<T extends { id: string }>(registros: T[], upsert: Ups
   }
 }
 
-/** Idempotente: upsert pelos ids determinísticos, na ordem das FKs. */
+/**
+ * A migration `adicionar_ficha_lead_negocio` já cria "Indicação", com outro id: a origem é
+ * procurada pelo código e, se existir, fica como está. Retorna os ids do seed trocados pelos do
+ * banco, para quem aponta para eles.
+ */
+async function applyOrigensCliente(
+  tx: Prisma.TransactionClient,
+  origens: SeedEntidades['origensCliente'],
+): Promise<Map<string, string>> {
+  const substituidas = new Map<string, string>();
+  for (const origem of origens) {
+    const existente = await tx.origemCliente.findFirst({
+      where: { codigo: origem.codigo },
+      orderBy: [
+        { deletedAt: { sort: 'asc', nulls: 'first' } },
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ],
+      select: { id: true },
+    });
+    if (existente && existente.id !== origem.id) substituidas.set(origem.id, existente.id);
+    else
+      await tx.origemCliente.upsert({ where: { id: origem.id }, create: origem, update: origem });
+  }
+  return substituidas;
+}
+
+/** Idempotente: upsert pelos ids determinísticos (origens: pelo código), na ordem das FKs. */
 export async function applySeedEntidades(
   tx: Prisma.TransactionClient,
   dados: SeedEntidades,
-): Promise<void> {
+): Promise<{ origensSubstituidas: Map<string, string> }> {
   await upsertPorId(dados.especialidades, (a) => tx.especialidade.upsert(a));
   await upsertPorId(dados.profissionais, (a) => tx.profissional.upsert(a));
   await upsertPorId(dados.pacientes, (a) => tx.paciente.upsert(a));
@@ -238,5 +266,5 @@ export async function applySeedEntidades(
   await upsertPorId(dados.funcionarios, (a) => tx.funcionario.upsert(a));
   await upsertPorId(dados.formasPagamento, (a) => tx.formaPagamento.upsert(a));
   await upsertPorId(dados.tiposAgendamento, (a) => tx.tipoAgendamento.upsert(a));
-  await upsertPorId(dados.origensCliente, (a) => tx.origemCliente.upsert(a));
+  return { origensSubstituidas: await applyOrigensCliente(tx, dados.origensCliente) };
 }

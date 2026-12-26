@@ -189,9 +189,9 @@ export async function applySeed(prisma: PrismaClient, senhaAdmin: string): Promi
         create: usuarioAdmin,
         update: usuarioAdmin,
       });
-      await applySeedEntidades(tx, entidades);
+      const { origensSubstituidas } = await applySeedEntidades(tx, entidades);
       await applySeedWhatsapp(tx, whatsapp);
-      await applySeedCrm(tx, crm);
+      await applySeedCrm(tx, crm, origensSubstituidas);
       await applySeedLotes(tx, lotes);
       await applySeedModelosProntuario(tx);
     },

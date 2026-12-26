@@ -200,10 +200,19 @@ async function upsertPorId<T extends { id: string }>(registros: T[], upsert: Ups
 }
 
 /** Idempotente: upsert pelos ids determinísticos, na ordem das FKs. */
-export async function applySeedCrm(tx: Prisma.TransactionClient, dados: SeedCrm): Promise<void> {
+export async function applySeedCrm(
+  tx: Prisma.TransactionClient,
+  dados: SeedCrm,
+  origensSubstituidas: ReadonlyMap<string, string>,
+): Promise<void> {
+  const negocios = dados.negocios.map((negocio) => ({
+    ...negocio,
+    origemClienteId:
+      origensSubstituidas.get(negocio.origemClienteId ?? '') ?? negocio.origemClienteId,
+  }));
   await upsertPorId(dados.pipelines, (a) => tx.pipeline.upsert(a));
   await upsertPorId(dados.estagios, (a) => tx.estagioPipeline.upsert(a));
   await upsertPorId(dados.motivosPerda, (a) => tx.motivoPerda.upsert(a));
-  await upsertPorId(dados.negocios, (a) => tx.negocio.upsert(a));
+  await upsertPorId(negocios, (a) => tx.negocio.upsert(a));
   await upsertPorId(dados.atividades, (a) => tx.atividadeNegocio.upsert(a));
 }
