@@ -169,7 +169,7 @@ Comparação do documento R com as entregas. Ficaram lacunas em cards já conclu
 - [#409]: Taxa de Ocupação e Vacância no Executivo e no Financeiro (R §4, §27, §45).
 - [#410]: visitas recebidas e NPS da recepção na apresentação mensal (R §27, itens 8 e 10).
 
-## Situação dos cards em 23/12/2026
+## Situação dos cards em 26/12/2026
 
 | Card | Título | Fase | Status no board |
 |---|---|---|---|
@@ -270,13 +270,13 @@ Comparação do documento R com as entregas. Ficaram lacunas em cards já conclu
 | [#361] | [Comercial / Atendimento] Agenda: cores por profissional, troca de status, novo paciente e almoço sem bloqueio | — | Concluído |
 | [#379] | [Financeiro] Contas a Pagar: vários anexos por conta e tela dedicada de aprovação | — | Concluído |
 | [#388] | [Consultório / Assistencial] Atendimento Médico: pagamento por Voucher (permuta) consome voucher do contrato da profissional | — | Concluído |
-| [#406] | [Comercial / Atendimento] Negócios: ficha completa do lead médico | Fase 2 — Gestão | Backlog |
-| [#407] | [Comercial / Atendimento] Negócios: exigir próxima ação, data e responsável no negócio aberto | Fase 2 — Gestão | Backlog |
-| [#408] | [Comercial / Atendimento] Relatórios: Top indicadores e visitas por nome e especialidade | Fase 2 — Gestão | Backlog |
-| [#409] | [Painel] Indicadores: ligar Taxa de Ocupação e Vacância no Executivo e no Financeiro | Fase 2 — Gestão | Backlog |
-| [#410] | [Configurações / Gestão] Apresentação mensal: visitas recebidas e NPS da recepção | Fase 2 — Gestão | Backlog |
+| [#406] | [Comercial / Atendimento] Negócios: ficha completa do lead médico | Fase 2 — Gestão | Concluído |
+| [#407] | [Comercial / Atendimento] Negócios: exigir próxima ação, data e responsável no negócio aberto | Fase 2 — Gestão | Concluído |
+| [#408] | [Comercial / Atendimento] Relatórios: Top indicadores e visitas por nome e especialidade | Fase 2 — Gestão | Concluído |
+| [#409] | [Painel] Indicadores: ligar Taxa de Ocupação e Vacância no Executivo e no Financeiro | Fase 2 — Gestão | Concluído |
+| [#410] | [Configurações / Gestão] Apresentação mensal: visitas recebidas e NPS da recepção | Fase 2 — Gestão | Concluído |
 
-Total: 102 cards — Concluído: 91; Em revisão: 5; Em desenvolvimento: 1; Backlog: 5.
+Total: 102 cards — Concluído: 96; Em revisão: 5; Em desenvolvimento: 1.
 
 [#1]: https://github.com/s-marques/torresmedical/issues/1
 [#2]: https://github.com/s-marques/torresmedical/issues/2
