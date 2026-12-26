@@ -5,6 +5,7 @@ import {
   CONTRATO_MODALIDADE_CAMPOS,
   CONTRATO_TIPO_RECEITA_ROTULOS,
   CONTRATO_TIPOS_RECEITA,
+  contratoSemDias,
   createContratoSalaSchema,
   precoVigenteSchema,
   updateContratoSalaSchema,
@@ -25,6 +26,7 @@ import { apiFetch } from '@/lib/api/client';
 import { formatarMoeda } from '@/lib/forms/mascaras';
 import { SeletorDias, SeletorLocatario, SeletorModalidade } from './CamposContrato';
 import { useSalas } from './use-salas';
+import { AvisoSemDias } from './AvisoSemDias';
 import { useAlterarContrato, useCriarContrato } from './use-contratos-sala';
 
 const ID_FORMULARIO = 'form-contrato-sala';
@@ -88,6 +90,9 @@ export function ModalContrato({ contrato, onFechar }: Readonly<ModalContratoProp
   const locatarioTipo = useWatch({ control: form.control, name: 'locatarioTipo' });
   const permuta = useWatch({ control: form.control, name: 'permuta' });
   const skuId = useWatch({ control: form.control, name: 'skuId' });
+  const dias = useWatch({ control: form.control, name: 'dias' }) ?? [];
+  // O contrato novo nasce ativo (ou aguardando assinatura); o encerrado e o cancelado não contam.
+  const semDias = contratoSemDias({ status: contrato?.status ?? 'ATIVO', dias });
   const modalidadeAnterior = useRef(modalidade);
   const skuAnterior = useRef(skuId);
 
@@ -281,6 +286,11 @@ export function ModalContrato({ contrato, onFechar }: Readonly<ModalContratoProp
         <FormField name="dataFim" label="Data Fim (opcional)" tipo="data" />
         <div className="sm:col-span-2">
           <SeletorDias />
+          {semDias && (
+            <div role="status" className="mt-2">
+              <AvisoSemDias tipo="aviso" />
+            </div>
+          )}
         </div>
         <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2">
           Configurações

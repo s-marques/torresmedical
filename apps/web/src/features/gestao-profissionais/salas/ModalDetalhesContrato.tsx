@@ -4,6 +4,7 @@ import {
   CONTRATO_MODALIDADE_CAMPOS,
   CONTRATO_MODALIDADE_ROTULOS,
   CONTRATO_TIPO_RECEITA_ROTULOS,
+  contratoSemDias,
   DIAS_SEMANA,
   descreverValorContrato,
   type ContratoSala,
@@ -17,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatarData } from '@/lib/formatar';
 import { formatarMoeda } from '@/lib/forms/mascaras';
+import { AvisoSemDias } from './AvisoSemDias';
 import { SecaoReajuste } from './SecaoReajuste';
 import { SecaoVouchers } from './SecaoVouchers';
 import { StatusContrato } from './StatusContrato';
@@ -124,6 +126,7 @@ export function ModalDetalhesContrato({
       </Secao>
       <Secao titulo="Dias e horários">
         {contrato.dias.length === 0 && <Linha rotulo="Dias">{SEM_VALOR}</Linha>}
+        {contratoSemDias(contrato) && <AvisoSemDias tipo="selo" />}
         {contrato.dias.map((dia) => (
           <Linha key={dia.diaSemana} rotulo={DIAS_SEMANA[dia.diaSemana] ?? ''}>
             {dia.inicio} às {dia.fim}

@@ -410,6 +410,31 @@ describe('Contratos de salas (e2e)', () => {
   });
 
   describe('PATCH /:id', () => {
+    it('contrato sem dias da semana é criado e continua editável (issue #422)', async () => {
+      const criado = contratoSalaSchema.parse(
+        (await http().post(BASE).send(mensal()).expect(201)).body,
+      );
+      expect(criado.dias).toEqual([]);
+
+      const res = await http()
+        .patch(`${BASE}/${criado.id}`)
+        .send(mensal({ observacoes: 'Sem dia fixo' }))
+        .expect(200);
+
+      expect(contratoSalaSchema.parse(res.body)).toMatchObject({
+        dias: [],
+        observacoes: 'Sem dia fixo',
+      });
+      await expectAudit(prisma, {
+        action: 'UPDATE',
+        entity: ENTITY,
+        entityId: criado.id,
+        userId: usuario.id,
+        before: { observacoes: null },
+        after: { observacoes: 'Sem dia fixo', dias: [] },
+      });
+    });
+
     it('200, troca modalidade e substitui os dias, auditando UPDATE', async () => {
       const contrato = await criarNoBanco({
         dias: { create: [{ diaSemana: 2, inicio: '08:00', fim: '12:00' }] },

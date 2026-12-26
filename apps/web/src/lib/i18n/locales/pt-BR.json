@@ -3409,5 +3409,9 @@
   },
   "pesquisaNps": {
     "notaRecepcao": "Nota da recepção"
+  },
+  "contratoSemDias": {
+    "aviso": "Sem dias marcados, o contrato não entra no Mapa de Ocupação, na Taxa de Ocupação do Painel, na agenda por sala nem na sugestão de sala do agendamento.",
+    "selo": "Sem dias: fora da ocupação"
   }
 }
