@@ -1321,7 +1321,7 @@
       "leads": "Leads que nos contataram, por origem",
       "visitas": "Visitas a médicos",
       "nps-medicos": "NPS dos médicos clientes",
-      "nps-pacientes": "NPS dos pacientes dos médicos atendidos"
+      "nps-pacientes": "NPS dos pacientes: recepção e secretaria"
     },
     "series": {
       "ocupacao": "Ocupação",
@@ -1330,17 +1330,19 @@
       "visitas-agendadas": "Visitas agendadas",
       "visitas-realizadas": "Visitas realizadas",
       "visitas-recebidas": "Visitas recebidas na clínica",
-      "outros": "Outros"
+      "outros": "Outros",
+      "nps-geral": "NPS geral dos pacientes"
     },
     "detalhe": {
-      "visitas": "Médicos que receberam visita no mês"
+      "visitas": "Médicos que receberam visita no mês",
+      "nps-pacientes": "Para comparação, no mês"
     },
     "avisos": {
       "PRODUTO_POR_MODALIDADE": "Produto = modalidade do contrato de sala (mensal, turno ou hora), enquanto o catálogo de produtos não existe. Títulos gerados no mês.",
       "ESTOQUE_POR_CATEGORIA": "Saídas do mês por categoria, contra o esperado pela média dos 90 dias anteriores. As unidades variam entre as categorias, por isso não há total.",
       "LEADS_POR_ORIGEM": "Leads = negócios criados no mês, agrupados pela origem do cliente.",
-      "VISITAS_RECEBIDAS_INDISPONIVEL": "Visitas recebidas na clínica: dado indisponível, o sistema não tem esse registro.",
-      "NPS_PACIENTES_TODOS": "NPS de todos os pacientes pesquisados no mês: a pesquisa não distingue o atendimento pela recepção ou secretária.",
+      "VISITAS_RECEBIDAS_SEM_REGISTRO": "Visitas recebidas na clínica: nenhuma registrada como concluída no mês.",
+      "NPS_RECEPCAO_SEM_RESPOSTA": "Nenhuma resposta sobre a recepção e secretaria nas pesquisas do mês.",
       "OCUPACAO_PREVISAO_CONTRATOS": "Previsão do mês seguinte = períodos já contratados, sem estimativa."
     }
   },
@@ -3404,5 +3406,8 @@
     "nenhum": "Nenhum",
     "salvo": "Responsável pelos leads salvo.",
     "erro": "Não foi possível carregar o responsável pelos leads."
+  },
+  "pesquisaNps": {
+    "notaRecepcao": "Nota da recepção"
   }
 }

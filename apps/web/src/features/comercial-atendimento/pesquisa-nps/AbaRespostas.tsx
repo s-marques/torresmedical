@@ -8,6 +8,7 @@ import {
   type NpsStatus,
   type PesquisaNps,
 } from '@torres/shared';
+import { useTranslation } from 'react-i18next';
 import { DataGrid } from '@/components/shared/data-grid/DataGrid';
 import type { ColunaGrid, FiltroStatus } from '@/components/shared/data-grid/tipos';
 import { StatusBadge, type TomStatus } from '@/components/shared/StatusBadge';
@@ -63,6 +64,11 @@ const COLUNAS: ColunaGrid<PesquisaNps>[] = [
       ),
   },
   {
+    id: 'notaRecepcao',
+    titulo: '',
+    celula: (p) => p.notaRecepcao ?? <span className="text-muted-foreground">-</span>,
+  },
+  {
     id: 'classificacao',
     titulo: 'Classificação',
     celula: (p) =>
@@ -92,13 +98,17 @@ const COLUNAS: ColunaGrid<PesquisaNps>[] = [
 
 /** Aba Respostas: pesquisas enviadas no período (o mesmo De/Até do Dashboard). */
 export function AbaRespostas({ de, ate }: Readonly<{ de: string; ate: string }>) {
+  const { t } = useTranslation();
+  const colunas = COLUNAS.map((coluna) =>
+    coluna.id === 'notaRecepcao' ? { ...coluna, titulo: t('pesquisaNps.notaRecepcao') } : coluna,
+  );
   return (
     <DataGrid
       url={URL_PESQUISA_NPS}
       schema={pesquisaNpsPageSchema}
       querySchema={listPesquisasNpsQuerySchema}
       consultaFixa={{ de, ate }}
-      colunas={COLUNAS}
+      colunas={colunas}
       busca="Buscar paciente ou profissional..."
       status={FILTRO_CLASSIFICACAO}
       mensagemVazio="Nenhuma pesquisa encontrada no periodo."

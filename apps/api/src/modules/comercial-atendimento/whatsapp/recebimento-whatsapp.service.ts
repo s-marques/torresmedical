@@ -13,6 +13,7 @@ import {
   type MensagemGuardada,
 } from '../../configuracoes-gestao/conexao-whatsapp/eventos-whatsapp-recebidos.service';
 import type { ReciboProvedor } from '../../configuracoes-gestao/conexao-whatsapp/provedores/eventos-provedor';
+import { PesquisaNpsService } from '../pesquisa-nps/pesquisa-nps.service';
 import { EVENTO_MENSAGEM_RECEBIDA } from './ia/primeiro-atendimento-ia.service';
 import { gravarTelefoneWhatsapp, variantesTelefoneWhatsapp } from './telefone-whatsapp';
 
@@ -30,6 +31,8 @@ export type ResultadoRecebimento = 'GRAVADA' | 'DUPLICADA' | 'RECIBO' | 'JA_PROC
 /**
  * Mensagens e confirmações que chegam pelo webhook do canal (issue #376), lidas da caixa de
  * entrada do configuracoes-gestao. Decisões do dev:
+ * - Nota que responde a uma pesquisa NPS é gravada na pesquisa, sem reabrir a conversa nem
+ *   acionar a IA (#410).
  * - Contato sem conversa, ou com a última finalizada: a mensagem do cliente abre (ou reabre) a
  *   conversa com a IA (`BOT`); se ela não souber responder, transfere para a recepção.
  * - O que é enviado do próprio celular do número entra com o autor `CELULAR`, sem contar como não
@@ -45,6 +48,7 @@ export class RecebimentoWhatsappService {
     private readonly recebidos: EventosWhatsappRecebidosService,
     private readonly events: EventPublisher,
     private readonly audit: AuditService,
+    private readonly pesquisas: PesquisaNpsService,
   ) {}
 
   async processar(eventoId: string): Promise<ResultadoRecebimento> {
@@ -75,7 +79,16 @@ export class RecebimentoWhatsappService {
     if (duplicada) return null;
 
     const contato = await this.contato(recebida);
-    const conversa = await this.conversa(contato.id, canalId, recebida.deMim);
+    // Nota da pesquisa NPS (#410) não é pedido de atendimento: não reabre conversa nem aciona a IA.
+    const respondeuPesquisa =
+      !recebida.deMim &&
+      recebida.tipoMensagem === 'TEXTO' &&
+      (await this.pesquisas.responderPeloWhatsapp({
+        canalId,
+        telefone: recebida.telefone,
+        texto: recebida.conteudo,
+      }));
+    const conversa = await this.conversa(contato.id, canalId, recebida.deMim || respondeuPesquisa);
     const arquivoId =
       recebida.midia?.arquivoId ??
       (recebida.midia?.url ? await this.recebidos.baixarMidia(recebida.midia) : null);
@@ -125,7 +138,7 @@ export class RecebimentoWhatsappService {
       },
       userId: USUARIO_SISTEMA,
     });
-    if (!recebida.deMim) {
+    if (!recebida.deMim && !respondeuPesquisa) {
       await this.events.publish(
         EVENTO_MENSAGEM_RECEBIDA,
         { conversaId: conversa.id, mensagemId: mensagem.id },

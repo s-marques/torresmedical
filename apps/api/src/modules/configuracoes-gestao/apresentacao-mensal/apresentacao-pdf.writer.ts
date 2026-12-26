@@ -28,7 +28,7 @@ export const NOMES_INDICADOR: Readonly<Record<IndicadorApresentacaoId, string>> 
   leads: 'Leads que nos contataram, por origem',
   visitas: 'Visitas a médicos',
   'nps-medicos': 'NPS dos médicos clientes',
-  'nps-pacientes': 'NPS dos pacientes dos médicos atendidos',
+  'nps-pacientes': 'NPS dos pacientes: recepção e secretaria',
 };
 
 const TEXTO_AVISO: Readonly<Record<AvisoApresentacao, string>> = {
@@ -37,12 +37,16 @@ const TEXTO_AVISO: Readonly<Record<AvisoApresentacao, string>> = {
   ESTOQUE_POR_CATEGORIA:
     'Saídas do mês por categoria, contra o esperado pela média dos 90 dias anteriores. As unidades variam entre as categorias, por isso não há total.',
   LEADS_POR_ORIGEM: 'Leads = negócios criados no mês, agrupados pela origem do cliente.',
-  VISITAS_RECEBIDAS_INDISPONIVEL:
-    'Visitas recebidas na clínica: dado indisponível, o sistema não tem esse registro.',
-  NPS_PACIENTES_TODOS:
-    'NPS de todos os pacientes pesquisados no mês: a pesquisa não distingue o atendimento pela recepção ou secretária.',
+  VISITAS_RECEBIDAS_SEM_REGISTRO:
+    'Visitas recebidas na clínica: nenhuma registrada como concluída no mês.',
+  NPS_RECEPCAO_SEM_RESPOSTA: 'Nenhuma resposta sobre a recepção e secretaria nas pesquisas do mês.',
   OCUPACAO_PREVISAO_CONTRATOS:
     'Previsão do mês seguinte = períodos já contratados, sem estimativa.',
+};
+
+const TITULO_DETALHE: Readonly<Partial<Record<IndicadorApresentacaoId, string>>> = {
+  visitas: 'Médicos que receberam visita no mês',
+  'nps-pacientes': 'Para comparação, no mês',
 };
 
 const ROTULO_COMPARACAO = {
@@ -248,13 +252,14 @@ function graficoComparativo(
   return y;
 }
 
-function listaDetalhe(doc: Doc, detalhe: readonly PontoIndicador[], y: number): number {
+function listaDetalhe(doc: Doc, i: IndicadorApresentacao, y: number): number {
+  const { detalhe } = i;
   if (detalhe.length === 0) return y;
   doc
     .font('Helvetica-Bold')
     .fontSize(10)
     .fillColor(COR_TEXTO)
-    .text('Médicos que receberam visita no mês', MARGIN, y + 6);
+    .text(TITULO_DETALHE[i.id] ?? '', MARGIN, y + 6);
   let linha = doc.y + 4;
   doc.font('Helvetica').fontSize(9);
   for (const ponto of detalhe) {
@@ -295,6 +300,7 @@ function paginaDoIndicador(
 
   if (i.grafico === 'tendencia') {
     graficoTendencia(doc, i.formato, i.serie, y + 6, 230);
+    listaDetalhe(doc, i, y + 242);
   } else {
     y = graficoComparativo(
       doc,
@@ -304,7 +310,7 @@ function paginaDoIndicador(
       ROTULO_COMPARACAO[i.comparacao],
       mesPorExtenso(relatorio.mes),
     );
-    listaDetalhe(doc, i.detalhe, y);
+    listaDetalhe(doc, i, y);
   }
   rodapeAvisos(doc, i.avisos);
 }

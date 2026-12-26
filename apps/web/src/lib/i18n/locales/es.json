@@ -1433,7 +1433,7 @@
       "leads": "Leads que nos contactaron, por origen",
       "visitas": "Visitas a médicos",
       "nps-medicos": "NPS de los médicos clientes",
-      "nps-pacientes": "NPS de los pacientes de los médicos atendidos"
+      "nps-pacientes": "NPS de los pacientes: recepción y secretaría"
     },
     "series": {
       "ocupacao": "Ocupación",
@@ -1442,17 +1442,19 @@
       "visitas-agendadas": "Visitas programadas",
       "visitas-realizadas": "Visitas realizadas",
       "visitas-recebidas": "Visitas recibidas en la clínica",
-      "outros": "Otros"
+      "outros": "Otros",
+      "nps-geral": "NPS general de los pacientes"
     },
     "detalhe": {
-      "visitas": "Médicos que recibieron visita en el mes"
+      "visitas": "Médicos que recibieron visita en el mes",
+      "nps-pacientes": "Para comparar, en el mes"
     },
     "avisos": {
       "PRODUTO_POR_MODALIDADE": "Producto = modalidad del contrato de sala (mensual, turno u hora) mientras no exista el catálogo de productos. Títulos generados en el mes.",
       "ESTOQUE_POR_CATEGORIA": "Salidas del mes por categoría, frente a lo esperado por el promedio de los 90 días anteriores. Las unidades varían entre categorías, por eso no hay total.",
       "LEADS_POR_ORIGEM": "Leads = negocios creados en el mes, agrupados por el origen del cliente.",
-      "VISITAS_RECEBIDAS_INDISPONIVEL": "Visitas recibidas en la clínica: dato no disponible, el sistema no tiene ese registro.",
-      "NPS_PACIENTES_TODOS": "NPS de todos los pacientes encuestados en el mes: la encuesta no distingue si los atendió la recepción o la secretaria.",
+      "VISITAS_RECEBIDAS_SEM_REGISTRO": "Visitas recibidas en la clínica: ninguna registrada como concluida en el mes.",
+      "NPS_RECEPCAO_SEM_RESPOSTA": "Ninguna respuesta sobre la recepción y la secretaría en las encuestas del mes.",
       "OCUPACAO_PREVISAO_CONTRATOS": "Previsión del mes siguiente = períodos ya contratados, sin estimación."
     }
   },
@@ -3516,5 +3518,8 @@
     "nenhum": "Ninguno",
     "salvo": "Responsable de los leads guardado.",
     "erro": "No fue posible cargar el responsable de los leads."
+  },
+  "pesquisaNps": {
+    "notaRecepcao": "Nota de recepción"
   }
 }

@@ -1433,7 +1433,7 @@
       "leads": "Leads who contacted us, by source",
       "visitas": "Visits to doctors",
       "nps-medicos": "NPS of client doctors",
-      "nps-pacientes": "NPS of patients of the doctors served"
+      "nps-pacientes": "Patient NPS: reception and secretary"
     },
     "series": {
       "ocupacao": "Occupancy",
@@ -1442,17 +1442,19 @@
       "visitas-agendadas": "Visits scheduled",
       "visitas-realizadas": "Visits made",
       "visitas-recebidas": "Visits received at the clinic",
-      "outros": "Others"
+      "outros": "Others",
+      "nps-geral": "Overall patient NPS"
     },
     "detalhe": {
-      "visitas": "Doctors who received a visit this month"
+      "visitas": "Doctors who received a visit this month",
+      "nps-pacientes": "For comparison, this month"
     },
     "avisos": {
       "PRODUTO_POR_MODALIDADE": "Product = room contract type (monthly, shift or hourly) until the product catalog exists. Invoices issued in the month.",
       "ESTOQUE_POR_CATEGORIA": "Outgoing stock of the month by category, against the expected value from the average of the previous 90 days. Units differ between categories, so there is no total.",
       "LEADS_POR_ORIGEM": "Leads = deals created in the month, grouped by customer source.",
-      "VISITAS_RECEBIDAS_INDISPONIVEL": "Visits received at the clinic: data unavailable, the system has no record of them.",
-      "NPS_PACIENTES_TODOS": "NPS of all patients surveyed in the month: the survey does not tell whether the front desk or the secretary handled them.",
+      "VISITAS_RECEBIDAS_SEM_REGISTRO": "Visits received at the clinic: none recorded as completed in the month.",
+      "NPS_RECEPCAO_SEM_RESPOSTA": "No answers about the reception and secretary in the surveys of the month.",
       "OCUPACAO_PREVISAO_CONTRATOS": "Next month's forecast = periods already contracted, with no estimate."
     }
   },
@@ -3516,5 +3518,8 @@
     "nenhum": "None",
     "salvo": "Lead owner saved.",
     "erro": "Could not load the lead owner."
+  },
+  "pesquisaNps": {
+    "notaRecepcao": "Reception score"
   }
 }
