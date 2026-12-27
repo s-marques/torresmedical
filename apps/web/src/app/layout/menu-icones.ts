@@ -79,6 +79,7 @@ export const ICONES_TELA: Record<TelaId, LucideIcon> = {
   'painel.painel': LayoutDashboard,
   'painel.busca-inteligente': Search,
 
+  'comercial-atendimento.crm-visao-geral': LayoutDashboard,
   'comercial-atendimento.pipeline': Kanban,
   'comercial-atendimento.negocios': Handshake,
   'comercial-atendimento.atividades': ListChecks,

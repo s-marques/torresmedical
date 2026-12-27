@@ -36,6 +36,7 @@
 
 | Tela | Adm | Ger | Rec | Méd | Fin | Com |
 |---|---|---|---|---|---|---|
+| Visão Geral do CRM | T | V | — | — | — | V |
 | Pipeline | T | L | — | — | — | T |
 | Negócios | T | L | — | — | — | T |
 | Atividades | T | L | C | — | — | T |

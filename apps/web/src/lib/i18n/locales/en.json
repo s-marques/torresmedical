@@ -284,6 +284,7 @@
         "busca-inteligente": "Smart Search"
       },
       "comercial-atendimento": {
+        "crm-visao-geral": "CRM Overview",
         "pipeline": "Pipeline",
         "negocios": "Deals",
         "atividades": "Activities",
@@ -3525,5 +3526,44 @@
   "contratoSemDias": {
     "aviso": "With no weekdays selected, the contract is left out of the Occupancy Map, the main Dashboard's Occupancy Rate, the room schedule and the room suggestion when booking.",
     "selo": "No weekdays: not counted in occupancy"
+  },
+  "crmVisaoGeral": {
+    "titulo": "CRM Overview",
+    "descricao": "Customers, deals and follow-ups in one place",
+    "periodo": "Period",
+    "ultimosDias": "Last {{total}} days",
+    "erroCarregar": "Could not load the data.",
+    "indicadores": {
+      "leads": "Leads",
+      "emNegociacao": "In negotiation",
+      "noFunil": "In the funnel",
+      "fechados": "Won"
+    },
+    "funil": {
+      "titulo": "Sales funnel",
+      "pipeline": "Pipeline",
+      "verTodos": "See all",
+      "semPipeline": "No pipeline registered.",
+      "mais": "+{{total}} in this stage"
+    },
+    "atividadeRecente": {
+      "titulo": "Recent activity",
+      "vazio": "Nothing happened in the period."
+    },
+    "retornos": {
+      "titulo": "Scheduled follow-ups",
+      "novaTarefa": "Task",
+      "vazio": "No pending follow-ups.",
+      "concluir": "Complete: {{titulo}}"
+    },
+    "eventos": {
+      "ATIVIDADE": "Completed: {{titulo}}",
+      "PRIMEIRO_CONTATO": "First contact: {{titulo}}",
+      "VISITA": "Visit: {{titulo}}",
+      "PROPOSTA": "Proposal sent: {{titulo}}",
+      "CONTRATO": "Contract: {{titulo}}",
+      "GANHO": "Won: {{titulo}}",
+      "PERDIDO": "Lost: {{titulo}}"
+    }
   }
 }

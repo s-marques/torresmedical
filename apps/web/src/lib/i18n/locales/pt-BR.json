@@ -3413,5 +3413,44 @@
   "contratoSemDias": {
     "aviso": "Sem dias marcados, o contrato não entra no Mapa de Ocupação, na Taxa de Ocupação do Painel, na agenda por sala nem na sugestão de sala do agendamento.",
     "selo": "Sem dias: fora da ocupação"
+  },
+  "crmVisaoGeral": {
+    "titulo": "Visão Geral do CRM",
+    "descricao": "Clientes, negociações e retornos num lugar só",
+    "periodo": "Período",
+    "ultimosDias": "Últimos {{total}} dias",
+    "erroCarregar": "Não foi possível carregar os dados.",
+    "indicadores": {
+      "leads": "Leads",
+      "emNegociacao": "Em negociação",
+      "noFunil": "No funil",
+      "fechados": "Fechados"
+    },
+    "funil": {
+      "titulo": "Funil de vendas",
+      "pipeline": "Pipeline",
+      "verTodos": "Ver todos",
+      "semPipeline": "Nenhum pipeline cadastrado.",
+      "mais": "+{{total}} no estágio"
+    },
+    "atividadeRecente": {
+      "titulo": "Atividade recente",
+      "vazio": "Nada aconteceu no período."
+    },
+    "retornos": {
+      "titulo": "Retornos marcados",
+      "novaTarefa": "Tarefa",
+      "vazio": "Nenhum retorno pendente.",
+      "concluir": "Concluir: {{titulo}}"
+    },
+    "eventos": {
+      "ATIVIDADE": "Concluída: {{titulo}}",
+      "PRIMEIRO_CONTATO": "Primeiro contato: {{titulo}}",
+      "VISITA": "Visita: {{titulo}}",
+      "PROPOSTA": "Proposta enviada: {{titulo}}",
+      "CONTRATO": "Contrato: {{titulo}}",
+      "GANHO": "Ganho: {{titulo}}",
+      "PERDIDO": "Perdido: {{titulo}}"
+    }
   }
 }

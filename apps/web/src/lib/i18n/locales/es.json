@@ -284,6 +284,7 @@
         "busca-inteligente": "Búsqueda Inteligente"
       },
       "comercial-atendimento": {
+        "crm-visao-geral": "Visión General del CRM",
         "pipeline": "Pipeline",
         "negocios": "Negocios",
         "atividades": "Actividades",
@@ -3525,5 +3526,44 @@
   "contratoSemDias": {
     "aviso": "Sin días marcados, el contrato no entra en el Mapa de Ocupación, en la Tasa de Ocupación del Panel, en la agenda por sala ni en la sugerencia de sala al agendar.",
     "selo": "Sin días: fuera de la ocupación"
+  },
+  "crmVisaoGeral": {
+    "titulo": "Visión General del CRM",
+    "descricao": "Clientes, negociaciones y seguimientos en un solo lugar",
+    "periodo": "Período",
+    "ultimosDias": "Últimos {{total}} días",
+    "erroCarregar": "No fue posible cargar los datos.",
+    "indicadores": {
+      "leads": "Leads",
+      "emNegociacao": "En negociación",
+      "noFunil": "En el embudo",
+      "fechados": "Cerrados"
+    },
+    "funil": {
+      "titulo": "Embudo de ventas",
+      "pipeline": "Pipeline",
+      "verTodos": "Ver todos",
+      "semPipeline": "Ningún pipeline registrado.",
+      "mais": "+{{total}} en la etapa"
+    },
+    "atividadeRecente": {
+      "titulo": "Actividad reciente",
+      "vazio": "No pasó nada en el período."
+    },
+    "retornos": {
+      "titulo": "Seguimientos agendados",
+      "novaTarefa": "Tarea",
+      "vazio": "Ningún seguimiento pendiente.",
+      "concluir": "Concluir: {{titulo}}"
+    },
+    "eventos": {
+      "ATIVIDADE": "Concluida: {{titulo}}",
+      "PRIMEIRO_CONTATO": "Primer contacto: {{titulo}}",
+      "VISITA": "Visita: {{titulo}}",
+      "PROPOSTA": "Propuesta enviada: {{titulo}}",
+      "CONTRATO": "Contrato: {{titulo}}",
+      "GANHO": "Ganado: {{titulo}}",
+      "PERDIDO": "Perdido: {{titulo}}"
+    }
   }
 }

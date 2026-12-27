@@ -48,6 +48,7 @@ export const PERFIL_COMERCIAL = 'Comercial';
 
 const GERENCIA: AcessosPorTela = {
   'painel.painel': 'L',
+  'comercial-atendimento.crm-visao-geral': 'V',
   'comercial-atendimento.pipeline': 'L',
   'comercial-atendimento.negocios': 'L',
   'comercial-atendimento.atividades': 'L',
@@ -204,6 +205,7 @@ const FINANCEIRO: AcessosPorTela = {
 const COMERCIAL: AcessosPorTela = {
   'painel.painel': 'V',
   'painel.busca-inteligente': 'T',
+  'comercial-atendimento.crm-visao-geral': 'V',
   'comercial-atendimento.pipeline': 'T',
   'comercial-atendimento.negocios': 'T',
   'comercial-atendimento.atividades': 'T',

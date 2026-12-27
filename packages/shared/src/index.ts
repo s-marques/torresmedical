@@ -41,6 +41,7 @@ export * from './schemas/comercial-atendimento/ficha-lead';
 export * from './schemas/comercial-atendimento/negocio';
 export * from './schemas/comercial-atendimento/atividade';
 export * from './schemas/comercial-atendimento/meta-comercial';
+export * from './schemas/comercial-atendimento/crm-visao-geral';
 export * from './schemas/comercial-atendimento/campanha';
 export * from './schemas/comercial-atendimento/confirmacao';
 export * from './schemas/comercial-atendimento/grupo-whatsapp';

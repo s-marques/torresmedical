@@ -43,6 +43,9 @@ export const PAGINAS: Partial<Record<TelaId, ComponentType>> = {
   'comercial-atendimento.pesquisa-profissional': lazy(
     () => import('@/features/comercial-atendimento/pesquisa-profissional/PesquisaProfissionalPage'),
   ),
+  'comercial-atendimento.crm-visao-geral': lazy(
+    () => import('@/features/comercial-atendimento/visao-geral/VisaoGeralPage'),
+  ),
   'comercial-atendimento.metas': lazy(
     () => import('@/features/comercial-atendimento/metas/MetasPage'),
   ),
