@@ -79,6 +79,8 @@ import { PacotesLookupService } from './pacotes/pacotes-lookup.service';
 import { PacotesService } from './pacotes/pacotes.service';
 import { CrmConfigController } from './pipeline/crm-config.controller';
 import { CrmConfigService } from './pipeline/crm-config.service';
+import { CrmVisaoGeralController } from './crm-visao-geral/crm-visao-geral.controller';
+import { CrmVisaoGeralService } from './crm-visao-geral/crm-visao-geral.service';
 import { MetasController } from './metas/metas.controller';
 import { MetasService } from './metas/metas.service';
 import { NegociosController } from './pipeline/negocios.controller';
@@ -128,6 +130,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     AgendaMatrizController,
     AtividadesController,
     MetasController,
+    CrmVisaoGeralController,
     CampanhasController,
     ConfirmacoesController,
     GruposWhatsappController,
@@ -197,6 +200,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     NegociosLookupService,
     AtividadesService,
     MetasService,
+    CrmVisaoGeralService,
     MensagensSaidaWhatsappService,
     DestinatariosService,
     CampanhasService,

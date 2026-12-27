@@ -51,6 +51,7 @@ function useEscrita<V>(
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['data-grid', URL_ATIVIDADES] }),
         queryClient.invalidateQueries({ queryKey: CHAVE }),
+        queryClient.invalidateQueries({ queryKey: ['crm-visao-geral'] }),
         // O Pipeline mostra a próxima ação de cada negócio.
         queryClient.invalidateQueries({ queryKey: ['pipeline'] }),
       ]);

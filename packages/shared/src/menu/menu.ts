@@ -20,6 +20,7 @@ const DEFINICAO = {
   comercialAtendimento: {
     nome: 'COMERCIAL / ATENDIMENTO',
     telas: {
+      crmVisaoGeral: ['Visão Geral do CRM', '/crm/visao-geral'],
       pipeline: ['Pipeline', '/crm'],
       negocios: ['Negócios', '/negocios'],
       atividades: ['Atividades', '/atividades'],
@@ -177,6 +178,8 @@ export const TELAS_FORA_DO_INVENTARIO: readonly TelaId[] = [
   'consultorio-assistencial.encaminhamentos',
   /** Catálogo de SKUs do coworking, com preço e vigência (issue #169, C8 e R §27). */
   'compras-estoque.skus-coworking',
+  /** Visão geral do CRM: indicadores, funil e retornos (issue #426). */
+  'comercial-atendimento.crm-visao-geral',
   /** Metas comerciais projetadas × realizadas (issue #172, R §24). */
   'comercial-atendimento.metas',
   /** Pesquisa de experiência do profissional (issue #145, R §36). */
