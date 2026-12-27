@@ -1,0 +1,82 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Torres Medical - Manual de uso: Visão Geral do CRM</title><style>
+  @page { size: A4; margin: 16mm 14mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #222; margin: 0; }
+  h1 { font-size: 21pt; color: #6b5420; margin: 0 0 2mm; line-height: 1.2; }
+  h2 { font-size: 14pt; color: #6b5420; border-bottom: 2px solid #c9b27a; padding-bottom: 1mm; margin: 0 0 3mm; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 2mm; break-after: avoid; }
+  .sub { color: #555; margin: 0 0 4mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.8pt; }
+  th, td { border: 1px solid #d8cfb8; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f1ead9; }
+  tr { break-inside: avoid; }
+  figure { margin: 3mm 0 5mm; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; max-height: 112mm; border: 1px solid #d8cfb8; border-radius: 2mm; }
+  figcaption { font-size: 9pt; color: #555; margin-top: 1mm; }
+  ol, ul { margin: 1mm 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  .caixa { border-left: 4px solid #c9b27a; background: #faf6ea; padding: 2mm 4mm; margin: 2mm 0 3mm; break-inside: avoid; }
+  .alerta { border-left: 4px solid #b3412f; background: #fbeeeb; padding: 2mm 4mm; margin: 2mm 0 3mm; break-inside: avoid; }
+  .quebra { break-before: page; }
+</style></head><body>
+<h1>Visão Geral do CRM</h1>
+<p class="sub">Manual de uso de ponta a ponta · Módulo Comercial / Atendimento · Issue #426 · PR #427 · 27/12/2026</p>
+<p>As telas foram capturadas ao vivo na versão do PR #427, em um ambiente de demonstração com <b>dados fictícios</b>.</p>
+<div class="caixa">A tela entra no sistema com o <b>PR #427</b>. Antes do merge dele, o item não aparece no menu.</div>
+<table><tr><th style="width:34%">Atividade</th><th>Como fazer</th></tr>
+<tr><td>1. Entrar e abrir a tela</td><td>Comercial / Atendimento → <b>Visão Geral do CRM</b></td></tr>
+<tr><td>2. Ler os indicadores e escolher o período</td><td>Campo <b>Período</b> no topo</td></tr>
+<tr><td>3. Consultar o funil</td><td>Seletor de pipeline e <b>Ver todos</b></td></tr>
+<tr><td>4. Acompanhar a atividade recente</td><td>Quadro <b>Atividade recente</b></td></tr>
+<tr><td>5. Criar uma tarefa</td><td>Retornos marcados → <b>+ Tarefa</b></td></tr>
+<tr><td>6. Concluir um retorno</td><td>Caixa de marcação ao lado do retorno</td></tr></table>
+
+<h2>1. Entrar e abrir a tela</h2>
+<ol><li>Informe e-mail e senha e clique em <b>Entrar</b>.</li><li>No menu lateral, em <b>Comercial / Atendimento</b>, clique em <b>Visão Geral do CRM</b> (endereço <b>/crm/visao-geral</b>).</li></ol>
+<figure><img src="img/01-login.png" alt="Acesso ao sistema"><figcaption>Acesso ao sistema</figcaption></figure>
+<figure><img src="img/02-visao-geral.png" alt="Visão Geral do CRM completa"><figcaption>Visão Geral do CRM completa</figcaption></figure>
+
+<h2 class="quebra">2. Indicadores e período</h2>
+<table><tr><th style="width:26%">Indicador</th><th>O que conta</th><th style="width:24%">Muda com o período?</th></tr>
+<tr><td>Leads</td><td>Negócios criados no período</td><td>Sim</td></tr>
+<tr><td>Em negociação</td><td>Negócios abertos hoje, de todos os pipelines</td><td>Não</td></tr>
+<tr><td>No funil</td><td>Soma do valor desses negócios abertos</td><td>Não</td></tr>
+<tr><td>Fechados</td><td>Negócios ganhos no período</td><td>Sim</td></tr></table>
+<p>O período padrão são os últimos 30 dias. Também há 7 e 90 dias, sempre incluindo hoje.</p>
+<figure><img src="img/03-periodo.png" alt="Escolha do período"><figcaption>Escolha do período</figcaption></figure>
+
+<h2 class="quebra">3. Funil de vendas</h2>
+<ul><li>Mostra os estágios cadastrados de <b>um pipeline por vez</b>. O seletor aparece quando há mais de um.</li>
+<li>Cada coluna traz a quantidade do estágio e até três cartões; o restante aparece como "+N no estágio". Role para o lado para ver as demais colunas.</li></ul>
+<div class="caixa">Os indicadores somam <b>todos os pipelines</b>; o funil mostra só o escolhido. Por isso os números podem ser diferentes.</div>
+<figure><img src="img/04-pipeline.png" alt="Seletor de pipeline"><figcaption>Seletor de pipeline</figcaption></figure>
+<figure><img src="img/05-funil.png" alt="Funil resumido"><figcaption>Funil resumido</figcaption></figure>
+<p><b>Ver todos</b> abre o Pipeline, onde se cria, move e encerra negócios. Ele abre no primeiro pipeline; se você estava vendo outro, selecione-o de novo.</p>
+<figure><img src="img/12-pipeline-completo.png" alt="Pipeline aberto por Ver todos"><figcaption>Pipeline aberto por Ver todos</figcaption></figure>
+
+<h2 class="quebra">4. Atividade recente</h2>
+<p>Lista até oito acontecimentos do período: atividades concluídas, marcos do funil (primeiro contato, visita, proposta e contrato), ganhos e perdas.</p>
+<div class="alerta">Mudar um negócio para um estágio <b>sem marco</b> não aparece nesta lista.</div>
+<figure><img src="img/06-atividade-recente.png" alt="Atividade recente"><figcaption>Atividade recente</figcaption></figure>
+
+<h2>5. Criar uma tarefa</h2>
+<ol><li>Em <b>Retornos marcados</b>, clique em <b>+ Tarefa</b>.</li><li>Preencha <b>Título</b>, <b>Data Agendamento</b> e <b>Hora</b> (obrigatórios). Tipo, Negócio, Responsável e Descrição completam o registro.</li><li>Clique em <b>Criar Atividade</b>. Aparece "Atividade criada."</li></ol>
+<p>O quadro mostra os <b>seis retornos pendentes mais antigos</b>. Uma tarefa com data mais distante pode não aparecer nele; consulte a tela <b>Atividades</b>.</p>
+<figure><img src="img/07-retornos.png" alt="Retornos pendentes antes da nova tarefa"><figcaption>Retornos pendentes antes da nova tarefa</figcaption></figure>
+<figure><img src="img/08-nova-tarefa.png" alt="Preenchimento da nova atividade"><figcaption>Preenchimento da nova atividade</figcaption></figure>
+<figure><img src="img/09-tarefa-criada.png" alt="Atividade criada"><figcaption>Atividade criada</figcaption></figure>
+
+<h2 class="quebra">6. Concluir um retorno</h2>
+<h3>6.1 Conclusão direta</h3>
+<p>Marque a caixa ao lado do retorno. Aparece "Atividade concluída.", ele sai da lista e entra na atividade recente.</p>
+<figure><img src="img/10-concluida.png" alt="Retorno concluído"><figcaption>Retorno concluído</figcaption></figure>
+<h3>6.2 Última pendente de um negócio aberto</h3>
+<p>Um negócio aberto não pode ficar sem próxima ação. O sistema pede a próxima atividade antes de concluir: preencha e clique em <b>Agendar e concluir</b>. Em <b>Cancelar</b>, nada muda.</p>
+<figure><img src="img/11-proxima-atividade.png" alt="Agendamento da próxima atividade"><figcaption>Agendamento da próxima atividade</figcaption></figure>
+
+<h2>Quem vê o quê</h2>
+<table><tr><th style="width:46%">Permissão</th><th>Libera</th></tr>
+<tr><td>Visão Geral do CRM: ver</td><td>A tela, os indicadores e a atividade recente</td></tr>
+<tr><td>Pipeline: ver</td><td>O funil de vendas</td></tr>
+<tr><td>Atividades: ver / criar / editar</td><td>Retornos marcados / "+ Tarefa" / caixa de concluir</td></tr></table>
+<p>Nos perfis padrão, a tela está liberada para Administrador, Gerência e Comercial. A interface também está em inglês e espanhol, conforme o idioma do usuário.</p>
+</body></html>
