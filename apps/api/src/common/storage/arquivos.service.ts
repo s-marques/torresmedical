@@ -31,7 +31,7 @@ export interface ArquivoRecebido {
 }
 
 /** Metadados expostos: a chave interna do storage não sai da API. */
-export type ArquivoDto = Omit<Arquivo, 'chave' | 'deletedAt'>;
+export type ArquivoDto = Omit<Arquivo, 'chave' | 'deletedAt' | 'vinculadoEm'>;
 
 export interface ConteudoArquivo {
   arquivo: ArquivoDto;
@@ -39,7 +39,9 @@ export interface ConteudoArquivo {
 }
 
 const NOME_MAX = 255;
-const SEM_CHAVE = { chave: true, deletedAt: true } as const;
+const SEM_CHAVE = { chave: true, deletedAt: true, vinculadoEm: true } as const;
+/** Por quanto tempo um arquivo enviado e não vinculado ainda pode ser usado. */
+const VALIDADE_TEMPORARIO_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Serviço comum de arquivos (upload, metadados, link temporário e download).
@@ -106,6 +108,28 @@ export class ArquivosService {
     });
     if (!arquivo) throw naoEncontrado();
     return arquivo;
+  }
+
+  /**
+   * Passa um arquivo temporário para um registro: só o do uso certo, enviado há no máximo 24h
+   * por quem está na requisição e ainda sem registro. `false` não diz o motivo, para não revelar
+   * se o arquivo existe. Chame na transação da escrita; não serve para o arquivo que já é do registro.
+   */
+  async vincular(id: string, uso: ArquivoUso): Promise<boolean> {
+    const userId = this.context.getUserId();
+    if (!userId) return false;
+    const { count } = await this.txHost.tx.arquivo.updateMany({
+      where: {
+        id,
+        uso,
+        criadoPor: userId,
+        vinculadoEm: null,
+        deletedAt: null,
+        createdAt: { gt: new Date(Date.now() - VALIDADE_TEMPORARIO_MS) },
+      },
+      data: { vinculadoEm: new Date() },
+    });
+    return count === 1;
   }
 
   /** Metadados de vários arquivos de uma vez (listas). Ids sem arquivo ficam fora do mapa. */
@@ -178,6 +202,8 @@ export class ArquivosService {
           tamanho: entrada.conteudo.length,
           chave,
           criadoPor: entrada.criadoPor ?? this.context.getUserId() ?? null,
+          // Gerado pelo sistema: já nasce do recurso dono.
+          vinculadoEm: new Date(),
         },
         omit: SEM_CHAVE,
       });

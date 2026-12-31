@@ -68,6 +68,7 @@ describe('Minha Empresa (e2e)', () => {
         contentType: 'image/png',
         tamanho: 10,
         chave: `${uso}/${Math.random()}`,
+        criadoPor: usuario.id,
       },
     });
   }
@@ -388,11 +389,11 @@ describe('Minha Empresa (e2e)', () => {
       expect(removido.body.logoArquivoId).toBeNull();
     });
 
-    it('404 para arquivo inexistente', async () => {
+    it('400 para arquivo inexistente', async () => {
       await http()
         .put(`${BASE}/logo`)
         .send({ arquivoId: '00000000-0000-4000-8000-000000000000' })
-        .expect(404);
+        .expect(400);
     });
   });
 

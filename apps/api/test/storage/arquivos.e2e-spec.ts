@@ -18,7 +18,6 @@ const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   Buffer.from('conteúdo fictício de imagem'),
 ]);
-const XML = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><nfeProc versao="4.00"/>');
 
 describe('Arquivos: upload e download (e2e)', () => {
   let app: INestApplication;
@@ -34,8 +33,9 @@ describe('Arquivos: upload e download (e2e)', () => {
 
   beforeEach(async () => {
     await truncateAll(prisma);
-    // Arquivos exigem só o login, sem permissão específica.
-    usuario = await criarUsuarioTeste(app);
+    usuario = await criarUsuarioTeste(app, {
+      permissoes: ['configuracoes-gestao.configuracoes.editar'],
+    });
   });
 
   afterAll(async () => {
@@ -67,21 +67,21 @@ describe('Arquivos: upload e download (e2e)', () => {
 
   describe('POST (upload)', () => {
     it('201: grava no storage com chave aleatória, registra metadados e audita CREATE', async () => {
-      const res = await enviar('nfe-xml', XML, 'Nota fiscal de compra.XML', 'text/xml').expect(201);
+      const res = await enviar('avatar', PNG, 'Foto do perfil.PNG', 'image/png').expect(201);
 
       const arquivo = arquivoSchema.parse(res.body);
       expect(arquivo).toMatchObject({
-        uso: 'nfe-xml',
-        nomeOriginal: 'Nota fiscal de compra.XML',
-        contentType: 'application/xml',
-        tamanho: XML.length,
+        uso: 'avatar',
+        nomeOriginal: 'Foto do perfil.PNG',
+        contentType: 'image/png',
+        tamanho: PNG.length,
         criadoPor: usuario.id,
       });
       expect(res.body).not.toHaveProperty('chave');
 
       const registro = await prisma.arquivo.findUniqueOrThrow({ where: { id: arquivo.id } });
-      expect(registro.chave).toMatch(/^nfe-xml\/\d{4}\/\d{2}\/[0-9a-f-]{36}$/);
-      expect(registro.chave).not.toContain('Nota');
+      expect(registro.chave).toMatch(/^avatar\/\d{4}\/\d{2}\/[0-9a-f-]{36}$/);
+      expect(registro.chave).not.toContain('Foto');
       expect(await storage.get(registro.chave)).not.toBeNull();
 
       await expectAudit(prisma, {
@@ -89,7 +89,7 @@ describe('Arquivos: upload e download (e2e)', () => {
         entity: 'Arquivo',
         entityId: arquivo.id,
         before: null,
-        after: { id: arquivo.id, uso: 'nfe-xml', tamanho: XML.length },
+        after: { id: arquivo.id, uso: 'avatar', tamanho: PNG.length },
         userId: usuario.id,
       });
     });

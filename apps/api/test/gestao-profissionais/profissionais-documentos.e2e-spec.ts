@@ -64,6 +64,7 @@ describe('Documentos do profissional (e2e)', () => {
         contentType: 'application/pdf',
         tamanho: 10,
         chave: `${uso}/${Math.random().toString(36).slice(2)}`,
+        criadoPor: usuario.id,
       },
     });
     return arquivo.id;
@@ -133,7 +134,7 @@ describe('Documentos do profissional (e2e)', () => {
       await expectNoAudit(prisma, { entity: ENTITY });
     });
 
-    it('404 com profissional ou arquivo inexistente', async () => {
+    it('404 com profissional inexistente; 400 com arquivo inexistente', async () => {
       await http()
         .post(url(INEXISTENTE))
         .send(await corpo())
@@ -141,7 +142,7 @@ describe('Documentos do profissional (e2e)', () => {
       await http()
         .post(url())
         .send(await corpo({ arquivoId: INEXISTENTE }))
-        .expect(404);
+        .expect(400);
     });
 
     it('403 sem permissão de editar, e para perfil restrito a outro profissional', async () => {

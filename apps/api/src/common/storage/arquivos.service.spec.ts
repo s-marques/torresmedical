@@ -99,7 +99,7 @@ describe('ArquivosService', () => {
           chave,
           criadoPor: 'u-1',
         },
-        omit: { chave: true, deletedAt: true },
+        omit: { chave: true, deletedAt: true, vinculadoEm: true },
       });
     });
 
@@ -164,7 +164,7 @@ describe('ArquivosService', () => {
       await expect(service.findById(ID)).resolves.toBe(DTO);
       expect(arquivo.findFirst).toHaveBeenCalledWith({
         where: { id: ID, deletedAt: null },
-        omit: { chave: true, deletedAt: true },
+        omit: { chave: true, deletedAt: true, vinculadoEm: true },
       });
     });
 
@@ -189,7 +189,7 @@ describe('ArquivosService', () => {
       expect(arquivo.findMany).toHaveBeenCalledTimes(1);
       expect(arquivo.findMany).toHaveBeenCalledWith({
         where: { id: { in: [ID] }, deletedAt: null },
-        omit: { chave: true, deletedAt: true },
+        omit: { chave: true, deletedAt: true, vinculadoEm: true },
       });
       expect(mapa.get(ID)).toBe(DTO);
     });
@@ -279,7 +279,7 @@ describe('ArquivosService', () => {
       expect(arquivo.update).toHaveBeenCalledWith({
         where: { id: ID },
         data: { deletedAt: expect.any(Date) },
-        omit: { chave: true, deletedAt: true },
+        omit: { chave: true, deletedAt: true, vinculadoEm: true },
       });
     });
   });

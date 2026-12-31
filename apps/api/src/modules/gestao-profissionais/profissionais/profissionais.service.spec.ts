@@ -28,7 +28,9 @@ function setup(registros: unknown[] = [PROFISSIONAL], arquivo?: { uso: string })
     export: jest.fn().mockResolvedValue({ filename: 'profissionais.xlsx' }),
   };
   const arquivos = {
-    findById: jest.fn().mockResolvedValue(arquivo ?? { uso: 'foto-profissional' }),
+    vincular: jest.fn((_id: string, uso: string) =>
+      Promise.resolve(uso === (arquivo?.uso ?? 'foto-profissional')),
+    ),
   };
   const onboarding = { garantirPodeAtivar: jest.fn().mockResolvedValue(undefined) };
   const acesso = { avaliar: jest.fn().mockResolvedValue([]) };
@@ -461,7 +463,7 @@ describe('ProfissionaisService', () => {
       const remover = setup([COMPLETO]);
       await remover.service.definirArquivo(PROFISSIONAL.id, 'logo-receita', null);
       expect(remover.delegate.update.mock.calls[0][0].data).toEqual({ logoReceitaArquivoId: null });
-      expect(remover.arquivos.findById).not.toHaveBeenCalled();
+      expect(remover.arquivos.vincular).not.toHaveBeenCalled();
     });
 
     it('export: mesmos filtros da listagem, só as colunas pedidas', async () => {

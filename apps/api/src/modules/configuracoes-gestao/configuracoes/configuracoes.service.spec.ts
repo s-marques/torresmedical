@@ -54,7 +54,7 @@ function setup({
     tx: { usuario, preferenciaUsuario },
   } as unknown as TransactionHost<PrismaAdapter>;
   const usuarios = { ensureEmailDisponivel: jest.fn().mockResolvedValue(undefined) };
-  const arquivos = { findById: jest.fn().mockResolvedValue({ id: ARQUIVO_ID, uso: usoArquivo }) };
+  const arquivos = { vincular: jest.fn().mockResolvedValue(usoArquivo === 'avatar') };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const service = new ConfiguracoesService(
     txHost,

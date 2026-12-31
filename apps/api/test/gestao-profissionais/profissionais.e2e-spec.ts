@@ -388,6 +388,7 @@ describe('Profissionais (e2e)', () => {
           contentType: 'image/png',
           tamanho: 10,
           chave: `${uso}/${Math.random()}`,
+          criadoPor: usuario.id,
         },
       });
     }
@@ -426,7 +427,7 @@ describe('Profissionais (e2e)', () => {
       expect(removido.body.fotoArquivoId).toBeNull();
     });
 
-    it('400 para campo inválido; 404 para arquivo ou profissional inexistente', async () => {
+    it('400 para campo ou arquivo inválido; 404 para profissional inexistente', async () => {
       const profissional = await criarNoBanco('Ana Teste');
 
       await http()
@@ -436,7 +437,7 @@ describe('Profissionais (e2e)', () => {
       await http()
         .put(`${BASE}/${profissional.id}/arquivos/foto`)
         .send({ arquivoId: INEXISTENTE })
-        .expect(404);
+        .expect(400);
       await http()
         .put(`${BASE}/${INEXISTENTE}/arquivos/foto`)
         .send({ arquivoId: null })

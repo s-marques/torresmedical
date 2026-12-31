@@ -53,6 +53,7 @@ describe('Configurações (e2e)', () => {
         contentType: 'image/png',
         tamanho: 10,
         chave: `${uso}/${Math.random()}`,
+        criadoPor: usuario.id,
       },
     });
   }
@@ -184,7 +185,7 @@ describe('Configurações (e2e)', () => {
       expect(res.body.avatarArquivoId).toBeNull();
     });
 
-    it('400 para arquivo de outro uso e 404 para arquivo inexistente', async () => {
+    it('400 para arquivo de outro uso ou inexistente', async () => {
       const logo = await criarArquivo('logo-empresa');
 
       const invalido = await http()
@@ -196,7 +197,7 @@ describe('Configurações (e2e)', () => {
       await http()
         .put(`${BASE}/perfil/avatar`)
         .send({ arquivoId: '7f1c2a8e-5b9d-4f3e-8a6c-1d2e3f4a5b6c' })
-        .expect(404);
+        .expect(400);
       await expectNoAudit(prisma, { entity: 'Usuario' });
     });
   });

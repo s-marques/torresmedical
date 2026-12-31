@@ -48,6 +48,7 @@ describe('Contas a Pagar: anexos (e2e)', () => {
         contentType: 'application/pdf',
         tamanho: 100,
         chave: `e2e/anexo-${contador}.pdf`,
+        criadoPor: lancador.id,
       },
     });
     return criado.id;

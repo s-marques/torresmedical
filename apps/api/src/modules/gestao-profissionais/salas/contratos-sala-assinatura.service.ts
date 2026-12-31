@@ -47,7 +47,9 @@ export class ContratosSalaAssinaturaService {
         details: [{ field: 'assinadoEm', message: 'A data de assinatura não pode ser futura' }],
       });
     }
-    if (input.pdfArquivoId) await this.garantirPdf(input.pdfArquivoId);
+    if (input.pdfArquivoId && input.pdfArquivoId !== contrato.pdfArquivoId) {
+      await this.garantirPdf(input.pdfArquivoId);
+    }
 
     await this.txHost.tx.contratoSala.update({
       where: { id },
@@ -80,8 +82,7 @@ export class ContratosSalaAssinaturaService {
   }
 
   private async garantirPdf(arquivoId: string): Promise<void> {
-    const arquivo = await this.arquivos.findById(arquivoId);
-    if (arquivo.uso !== 'contrato-sala') {
+    if (!(await this.arquivos.vincular(arquivoId, 'contrato-sala'))) {
       throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Arquivo inválido para este campo', {
         status: 400,
         details: [{ field: 'pdfArquivoId', message: 'O arquivo enviado não é do tipo esperado' }],
