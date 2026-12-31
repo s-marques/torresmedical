@@ -2339,6 +2339,11 @@
     }
   },
   "contasPagar": {
+    "grupos": {
+      "lancamento": "Lançamento",
+      "pagamento": "Pagamento",
+      "parcelamento": "Parcelamento e documento"
+    },
     "competencia": "Competência",
     "centroCusto": "Centro de Custo",
     "centroCustoPlaceholder": "Selecione (opcional)",

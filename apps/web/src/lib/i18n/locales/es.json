@@ -2452,6 +2452,11 @@
     }
   },
   "contasPagar": {
+    "grupos": {
+      "lancamento": "Asiento",
+      "pagamento": "Pago",
+      "parcelamento": "Cuotas y documento"
+    },
     "competencia": "Competencia",
     "centroCusto": "Centro de Costo",
     "centroCustoPlaceholder": "Seleccione (opcional)",

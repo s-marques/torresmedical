@@ -204,6 +204,7 @@ export function ModalContaPagar({ conta, onFechar }: Readonly<ModalContaPagarPro
         onFechar={onFechar}
         finalidade="pagar"
         opcoesStatus={OPCOES_STATUS}
+        agrupar
         pessoa={<CampoBeneficiario />}
         aposStatus={
           <>
@@ -212,16 +213,18 @@ export function ModalContaPagar({ conta, onFechar }: Readonly<ModalContaPagarPro
                 {t('contasPagar.aprovacao.avisoEdicao')}
               </p>
             )}
-            <CamposAjusteContaPagar
-              novos={novos}
-              onNovos={setNovos}
-              existentes={existentes}
-              onRemoverExistente={(id) =>
-                setExistentes((atuais) => atuais.filter((a) => a.id !== id))
-              }
-              avisarReenvio={conta?.aprovacao === 'APROVADA'}
-            />
           </>
+        }
+        complemento={
+          <CamposAjusteContaPagar
+            novos={novos}
+            onNovos={setNovos}
+            existentes={existentes}
+            onRemoverExistente={(id) =>
+              setExistentes((atuais) => atuais.filter((a) => a.id !== id))
+            }
+            avisarReenvio={conta?.aprovacao === 'APROVADA'}
+          />
         }
       />
       {alerta && (
