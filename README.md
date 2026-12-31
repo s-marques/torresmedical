@@ -84,7 +84,7 @@ O `.env` nunca é commitado. O [`.env.example`](.env.example) lista as variávei
 | `STORAGE_S3_*`                                      | Endpoint, bucket e chaves do S3/MinIO               |
 | `STORAGE_S3_BUCKET_TEST`                            | Bucket dos testes (nome termina com `-test`)        |
 | `STORAGE_LOCAL_DIR`                                 | Pasta do driver `local` (padrão `storage`)          |
-| `STORAGE_URL_SECRET`                                | Sem uso desde que o download exige sessão  |
+| `STORAGE_URL_SECRET`                                | Sem uso desde que o download exige sessão           |
 | `STORAGE_URL_TTL_SECONDS`                           | Validade dessas URLs (padrão 300)                   |
 | `BACKUP_*`                                          | Backup e restauração (seção "Backup e restauração") |
 
@@ -433,6 +433,7 @@ aplicam o escopo do profissional responsável (#153) e gravam o acesso de leitur
 **Acesso a arquivos:** baixar exige a sessão, e o módulo dono do registro confere permissão e escopo
 (`ArquivoAcessoRegistry`). Uso sem dono registrado é negado; envio ainda não vinculado só é visto por
 quem enviou, por 24 horas.
+
 - **Documentos emitidos** (`/documentos`): atestado, declaração e solicitação de exame (tipo, texto e data
   de emissão). Só o registro do texto; PDF com timbre e modelos ficam para a #152.
 - **Assinatura** (`POST .../assinatura`, permissão `consultorio-assistencial.prontuarios.assinar`): confirmação
