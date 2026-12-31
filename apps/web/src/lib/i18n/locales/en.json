@@ -2467,7 +2467,8 @@
       "abrir": "Open {{nome}}",
       "titulo": "Attached documents",
       "comprovantesBaixa": "Payment receipts",
-      "comprovante": "Receipt"
+      "comprovante": "Receipt",
+      "erroBaixar": "Could not download the file."
     },
     "aprovacaoTela": {
       "titulo": "Accounts Payable Approval",

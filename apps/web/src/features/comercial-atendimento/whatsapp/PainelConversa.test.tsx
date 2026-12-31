@@ -1,3 +1,4 @@
+import { arquivo as respostaArquivo, simularBlobs } from '@/test/arquivos';
 import {
   PERMISSOES,
   PREFERENCIAS_PADRAO,
@@ -7,7 +8,7 @@ import {
 } from '@torres/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   apiFalsa,
   chamadasPara,
@@ -19,6 +20,12 @@ import {
 
 // Vários modais e consultas por teste: o padrão de 5 s estoura com cobertura no CI.
 vi.setConfig({ testTimeout: 20_000 });
+
+let blobs: ReturnType<typeof simularBlobs>;
+beforeEach(() => {
+  blobs = simularBlobs();
+});
+afterEach(() => blobs.restaurar());
 
 const CONVERSAS = '/api/comercial-atendimento/conversas-whatsapp';
 const ID = '00000000-0000-4000-8000-0000000000d1';
@@ -801,7 +808,7 @@ describe('Painel da conversa (/atendimento)', () => {
 describe('Histórico do legado no painel', () => {
   const MIDIA = (n: number) => `${CONVERSAS}/${ID}/mensagens/${uuid(n)}/midia`;
   const link = (arquivo: string) =>
-    json({ url: `/api/arquivos/${arquivo}/conteudo?expira=1&assinatura=x`, expiraEm: ANTES });
+    json({ url: `/api/arquivos/${arquivo}/conteudo`, expiraEm: ANTES });
 
   async function abrirComMensagens(mensagens: MensagemWhatsapp[], rotas: Rotas = {}) {
     const fetchMock = api({ mensagens, rotas });
@@ -812,7 +819,7 @@ describe('Histórico do legado no painel', () => {
 
   it('mídia disponível abre pelo link da API: imagem, áudio, vídeo e documento', async () => {
     const midia = (nome: string, contentType: string) => ({ nome, contentType });
-    const { fetchMock, linha } = await abrirComMensagens(
+    const { fetchMock, user, linha } = await abrirComMensagens(
       [
         mensagem({ id: uuid(11), tipo: 'IMAGEM', midia: midia('foto.jpg', 'image/jpeg') }),
         mensagem({ id: uuid(12), tipo: 'AUDIO', midia: midia('voz.ogg', 'audio/ogg') }),
@@ -826,25 +833,23 @@ describe('Histórico do legado no painel', () => {
         [MIDIA(13)]: () => link('a3'),
         [MIDIA(14)]: () => link('a4'),
         [MIDIA(15)]: () => link('a5'),
+        ...Object.fromEntries(
+          [1, 2, 3, 4, 5].map((n) => [`/api/arquivos/a${n}/conteudo`, () => respostaArquivo()]),
+        ),
       },
     );
 
-    expect(await within(linha).findByAltText('Imagem')).toHaveAttribute(
-      'src',
-      expect.stringContaining('/api/arquivos/a1/conteudo'),
-    );
-    expect(await within(linha).findByLabelText('Áudio')).toHaveAttribute(
-      'src',
-      expect.stringContaining('/api/arquivos/a2/conteudo'),
-    );
-    expect(await within(linha).findByLabelText('Vídeo')).toHaveAttribute(
-      'src',
-      expect.stringContaining('/api/arquivos/a3/conteudo'),
-    );
-    expect(await within(linha).findByRole('link', { name: 'laudo.pdf' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/api/arquivos/a4/conteudo'),
-    );
+    const blob = expect.stringContaining('blob:');
+    expect(await within(linha).findByAltText('Imagem')).toHaveAttribute('src', blob);
+    // Áudio, vídeo e documento só são baixados a pedido.
+    expect(chamadasPara(fetchMock, '/api/arquivos/a2/conteudo')).toHaveLength(0);
+    await user.click(await within(linha).findByRole('button', { name: 'Carregar áudio' }));
+    expect(await within(linha).findByLabelText('Áudio')).toHaveAttribute('src', blob);
+    await user.click(await within(linha).findByRole('button', { name: 'Carregar vídeo' }));
+    expect(await within(linha).findByLabelText('Vídeo')).toHaveAttribute('src', blob);
+    await user.click(await within(linha).findByRole('button', { name: 'laudo.pdf' }));
+    await waitFor(() => expect(blobs.salvos).toHaveBeenCalled());
+    expect(chamadasPara(fetchMock, '/api/arquivos/a4/conteudo')).toHaveLength(1);
     expect(await within(linha).findByAltText('Figurinha')).toBeVisible();
     expect(chamadasPara(fetchMock, MIDIA(11))).toHaveLength(1);
   });

@@ -1,3 +1,4 @@
+import { arquivo as respostaArquivo, simularBlobs } from '@/test/arquivos';
 import {
   PERMISSOES,
   PREFERENCIAS_PADRAO,
@@ -8,7 +9,7 @@ import {
 } from '@torres/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 import {
   divergenciaEmCentavos,
@@ -17,6 +18,12 @@ import {
 } from './regras-conta-pagar';
 
 vi.setConfig({ testTimeout: 20_000 });
+
+let blobs: ReturnType<typeof simularBlobs>;
+beforeEach(() => {
+  blobs = simularBlobs();
+});
+afterEach(() => blobs.restaurar());
 
 const upload = vi.hoisted(() => ({ uploadArquivo: vi.fn() }));
 vi.mock('@/lib/api/upload-arquivo', async (original) => ({
@@ -207,7 +214,7 @@ describe('Contas a Pagar: competência, centro de custo e anexos (#163, #379)', 
   });
 
   it('o detalhe mostra competência, centro de custo e o link do documento', async () => {
-    const link = `/api/arquivos/${ID_2}/link`;
+    const link = `/api/arquivos/${ID_2}/conteudo`;
     const { user } = renderTela(
       api({
         [API]: () =>
@@ -248,11 +255,7 @@ describe('Contas a Pagar: competência, centro de custo e anexos (#163, #379)', 
               createdAt: '2026-11-04T12:00:00.000Z',
             },
           ]),
-        [link]: () =>
-          json({
-            url: 'https://arquivos.example.com/boleto.pdf',
-            expiraEm: '2026-11-05T00:00:00.000Z',
-          }),
+        [link]: () => respostaArquivo(),
       }),
     );
     await abrirMenu(user, 'Água Cuiaba', 'Detalhar');
@@ -260,10 +263,8 @@ describe('Contas a Pagar: competência, centro de custo e anexos (#163, #379)', 
 
     expect(within(modal).getByText('10/2026')).toBeVisible();
     expect(within(modal).getByText('Administrativo')).toBeVisible();
-    expect(await within(modal).findByRole('link', { name: 'Abrir boleto.pdf' })).toHaveAttribute(
-      'href',
-      'https://arquivos.example.com/boleto.pdf',
-    );
+    await user.click(await within(modal).findByRole('button', { name: 'Abrir boleto.pdf' }));
+    await waitFor(() => expect(blobs.salvos).toHaveBeenCalled());
     expect(await within(modal).findByText('Multa por atraso')).toBeVisible();
     expect(within(modal).getByText('R$ 20,00')).toBeVisible();
   });

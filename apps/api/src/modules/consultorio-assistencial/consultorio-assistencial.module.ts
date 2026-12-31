@@ -37,7 +37,8 @@ import { ReceituarioBlocosService } from './receituarios/receituario-blocos.serv
  * Módulo CONSULTÓRIO / ASSISTENCIAL do inventário. Dono de Prontuário, Atendimento, Evolução,
  * Anamnese, Prestador (de serviço de manutenção) e Receituários (blocos e prescrições)
  * e Soroterapia (checklists) e Encaminhamentos de pacientes entre profissionais (#146).
- */
+ */ import { ProntuarioArquivosAcesso } from './prontuario-arquivos.acesso';
+
 @Module({
   // Paciente e Agendamento (comercial-atendimento) e Profissional (gestao-profissionais) são
   // lidos pelos services exportados, sem FK nas tabelas deste módulo (CLAUDE.md, seção 3).
@@ -63,6 +64,7 @@ import { ReceituarioBlocosService } from './receituarios/receituario-blocos.serv
     criarRelatoriosController('consultorio-assistencial.relatorios', RelatoriosAssistencial),
   ],
   providers: [
+    ProntuarioArquivosAcesso,
     ProntuariosLoteFonte,
     ProntuariosService,
     ProntuarioExportacaoService,

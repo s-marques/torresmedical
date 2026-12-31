@@ -60,7 +60,8 @@ import { ProfissionaisClassificacaoService } from './profissionais/profissionais
 import { ProfissionaisController } from './profissionais/profissionais.controller';
 import { ProfissionaisService } from './profissionais/profissionais.service';
 
-/** Módulo GESTÃO PROFISSIONAIS do inventário. Dono das entidades Profissional e Especialidade. */
+/** Módulo GESTÃO PROFISSIONAIS do inventário. Dono das entidades Profissional e Especialidade. */ import { ProfissionaisArquivosAcesso } from './profissionais-arquivos.acesso';
+
 @Module({
   imports: [
     forwardRef(() => ComercialAtendimentoModule),
@@ -95,6 +96,7 @@ import { ProfissionaisService } from './profissionais/profissionais.service';
     criarRelatoriosController('gestao-profissionais.relatorios', RelatoriosReceitaProfissionais),
   ],
   providers: [
+    ProfissionaisArquivosAcesso,
     ProfissionaisLoteFonte,
     ContratosSalaLoteFonte,
     ProfissionaisService,

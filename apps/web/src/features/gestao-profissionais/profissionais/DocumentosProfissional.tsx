@@ -1,3 +1,4 @@
+import { baixarArquivo } from '@/lib/api/download';
 import type { ProfissionalDocumento, ProfissionalDocumentoSituacao } from '@torres/shared';
 import { CheckIcon, DownloadIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -44,7 +45,7 @@ export function DocumentosProfissional({ profissionalId }: Readonly<{ profission
   async function baixar(documento: ProfissionalDocumento) {
     try {
       const link = await linkDoDocumento(profissionalId, documento.id);
-      window.open(link.url, '_blank', 'noopener,noreferrer');
+      await baixarArquivo(link.url);
     } catch {
       toast.error(t('profissionalDocumentos.erroBaixar'));
     }

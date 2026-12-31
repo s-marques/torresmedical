@@ -47,7 +47,8 @@ const SERVICES = [
  * Módulo COMPRAS / ESTOQUE do inventário. Dono das entidades Fornecedor, Produto/Serviço,
  * Categoria e Unidade de medida, da Entrada de Compras, do Estoque (saldo e movimentações), dos
  * Lotes / Validade e dos Pedidos de Compra (Pedidos em Trânsito).
- */
+ */ import { ComprasArquivosAcesso } from './compras-arquivos.acesso';
+
 @Module({
   imports: [
     forwardRef(() => FinanceiroModule),
@@ -73,7 +74,7 @@ const SERVICES = [
     BaixasInsumosController,
     criarRelatoriosController('compras-estoque.relatorios', RelatoriosEstoque),
   ],
-  providers: SERVICES,
+  providers: [...SERVICES, ComprasArquivosAcesso],
   exports: SERVICES,
 })
 export class ComprasEstoqueModule {}

@@ -88,7 +88,8 @@ const SERVICES = [
 /**
  * Módulo CONFIGURAÇÕES / GESTÃO do inventário. Dono das entidades Empresa, Unidade,
  * Tipo de Agendamento, Resposta Rápida, Documento de Conhecimento, Perfil de Acesso, Usuário, Canal WhatsApp e Integração WhatsApp.
- */
+ */ import { ConfiguracoesArquivosAcesso } from './configuracoes-arquivos.acesso';
+
 @Module({
   // Os relatórios GES-02 a GES-04 usam services exportados destes módulos (que usam os daqui).
   imports: [
@@ -126,6 +127,7 @@ const SERVICES = [
     criarRelatoriosController('configuracoes-gestao.relatorios', RelatoriosGestao),
   ],
   providers: [
+    ConfiguracoesArquivosAcesso,
     ...SERVICES,
     ExportacaoLoteService,
     RelatoriosGestao,

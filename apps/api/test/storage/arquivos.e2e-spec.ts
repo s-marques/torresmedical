@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { apiErrorSchema, arquivoLinkSchema, arquivoSchema } from '@torres/shared';
+import { apiErrorSchema, arquivoSchema } from '@torres/shared';
 import request from 'supertest';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import {
@@ -182,43 +182,12 @@ describe('Arquivos: upload e download (e2e)', () => {
     });
   });
 
-  describe('GET /:id', () => {
-    it('200 com os metadados', async () => {
+  describe('conteúdo do envio próprio', () => {
+    it('baixa o mesmo conteúdo enviado, como anexo', async () => {
       const id = await enviarPng();
-
-      const res = await http().get(`${BASE}/${id}`).expect(200);
-
-      expect(arquivoSchema.parse(res.body)).toMatchObject({ id, uso: 'avatar' });
-    });
-
-    it('404 para inexistente e 400 para id inválido', async () => {
-      const inexistente = await http().get(`${BASE}/${INEXISTENTE}`).expect(404);
-      const invalido = await http().get(`${BASE}/abc`).expect(400);
-
-      expect(inexistente.body).toMatchObject({
-        code: 'NOT_FOUND',
-        message: 'Arquivo não encontrado',
-      });
-      expect(invalido.body.details).toEqual([
-        expect.objectContaining({ field: 'id', message: 'Identificador inválido' }),
-      ]);
-    });
-  });
-
-  describe('link e download', () => {
-    it('baixa pelo link temporário o mesmo conteúdo enviado, como anexo', async () => {
-      const id = await enviarPng();
-
-      const link = arquivoLinkSchema.parse(
-        (await http().get(`${BASE}/${id}/link`).expect(200)).body,
-      );
-      expect(link.url).toMatch(
-        new RegExp(`^/api/arquivos/${id}/conteudo\\?expira=\\d+&assinatura=`),
-      );
-      expect(Date.parse(link.expiraEm)).toBeGreaterThan(Date.now());
 
       const res = await http()
-        .get(link.url)
+        .get(`${BASE}/${id}/conteudo`)
         .buffer(true)
         .parse((response, callback) => {
           const partes: Buffer[] = [];
@@ -236,41 +205,17 @@ describe('Arquivos: upload e download (e2e)', () => {
       expect(res.headers['cache-control']).toBe('private, no-store');
     });
 
-    it('403 para assinatura adulterada ou link expirado', async () => {
-      const id = await enviarPng();
-      const { url } = (await http().get(`${BASE}/${id}/link`).expect(200)).body as { url: string };
-      const adulterado = url.replace(
-        /expira=(\d+)/,
-        (_m, n: string) => `expira=${Number(n) + 3600}`,
-      );
+    it('404 para inexistente e 400 para id inválido', async () => {
+      const inexistente = await http().get(`${BASE}/${INEXISTENTE}/conteudo`).expect(404);
+      await http().get(`${BASE}/abc/conteudo`).expect(400);
 
-      const invalido = await http().get(adulterado).expect(403);
-      const expirado = await http()
-        .get(`${BASE}/${id}/conteudo`)
-        .query({ expira: 1, assinatura: 'a'.repeat(43) })
-        .expect(403);
-
-      expect(invalido.body).toMatchObject({ code: 'LINK_INVALIDO' });
-      // Assinatura errada também para o link expirado: a validade só é conferida com assinatura válida.
-      expect(expirado.body).toMatchObject({ code: 'LINK_INVALIDO' });
-    });
-
-    it('400 para link malformado e 404 para arquivo inexistente', async () => {
-      const malformado = await http()
-        .get(`${BASE}/${INEXISTENTE}/conteudo`)
-        .query({ expira: 'x' })
-        .expect(400);
-      const inexistente = await http().get(`${BASE}/${INEXISTENTE}/link`).expect(404);
-
-      expect(malformado.body.code).toBe('VALIDATION_ERROR');
-      expect(inexistente.body.code).toBe('NOT_FOUND');
+      expect(inexistente.body).toMatchObject({ code: 'NOT_FOUND' });
     });
   });
 
   describe('DELETE /:id', () => {
     it('exclusão lógica, audita DELETE e o arquivo deixa de ser baixado', async () => {
       const id = await enviarPng();
-      const { url } = (await http().get(`${BASE}/${id}/link`).expect(200)).body as { url: string };
 
       const res = await http().delete(`${BASE}/${id}`).expect(200);
 
@@ -285,9 +230,7 @@ describe('Arquivos: upload e download (e2e)', () => {
         after: null,
         userId: usuario.id,
       });
-      await http().get(`${BASE}/${id}`).expect(404);
-      const download = await http().get(url).expect(404);
-      expect(download.body.code).toBe('NOT_FOUND');
+      await http().get(`${BASE}/${id}/conteudo`).expect(404);
     });
 
     it('404 para inexistente, sem auditoria', async () => {
@@ -298,25 +241,13 @@ describe('Arquivos: upload e download (e2e)', () => {
     });
   });
 
-  describe('acesso', () => {
-    it('upload, metadados, link e exclusão exigem login (401 sem token)', async () => {
-      const anonimo = () => request(app.getHttpServer());
+  it('envio, conteúdo e exclusão exigem login (401 sem token)', async () => {
+    const anonimo = () => request(app.getHttpServer());
 
-      await anonimo().post(BASE).query({ uso: 'avatar' }).expect(401);
-      await anonimo().get(`${BASE}/${INEXISTENTE}`).expect(401);
-      await anonimo().get(`${BASE}/${INEXISTENTE}/link`).expect(401);
-      const res = await anonimo().delete(`${BASE}/${INEXISTENTE}`).expect(401);
+    await anonimo().post(BASE).query({ uso: 'avatar' }).expect(401);
+    await anonimo().get(`${BASE}/${INEXISTENTE}/conteudo`).expect(401);
+    const res = await anonimo().delete(`${BASE}/${INEXISTENTE}`).expect(401);
 
-      expect(res.body).toMatchObject({ code: 'UNAUTHORIZED' });
-    });
-
-    it('o download pelo link assinado não exige login', async () => {
-      const id = await enviarPng();
-      const { url } = (await http().get(`${BASE}/${id}/link`).expect(200)).body as { url: string };
-
-      const res = await request(app.getHttpServer()).get(url).expect(200);
-
-      expect(res.headers['content-type']).toMatch(/^image\/png/);
-    });
+    expect(res.body).toMatchObject({ code: 'UNAUTHORIZED' });
   });
 });

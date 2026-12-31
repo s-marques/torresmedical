@@ -2467,7 +2467,8 @@
       "abrir": "Abrir {{nome}}",
       "titulo": "Documentos adjuntos",
       "comprovantesBaixa": "Comprobantes de pago",
-      "comprovante": "Comprobante"
+      "comprovante": "Comprobante",
+      "erroBaixar": "No fue posible descargar el archivo."
     },
     "aprovacaoTela": {
       "titulo": "Aprobación de Cuentas a Pagar",

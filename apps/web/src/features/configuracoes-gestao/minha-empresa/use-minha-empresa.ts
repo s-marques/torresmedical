@@ -1,5 +1,4 @@
 import {
-  arquivoLinkSchema,
   empresaSchema,
   enderecoCepSchema,
   horariosFuncionamentoResponseSchema,
@@ -59,16 +58,7 @@ export function useDefinirLogoEmpresa() {
   });
 }
 
-/** Link temporário para exibir o logo (mesmo padrão de `foto-profissional`/`logo-receita`). */
-export function useLinkArquivo(arquivoId: string | null) {
-  return useQuery({
-    queryKey: ['arquivo-link', arquivoId],
-    enabled: arquivoId !== null,
-    staleTime: 60_000,
-    queryFn: ({ signal }) =>
-      apiFetch(`/api/arquivos/${arquivoId}/link`, { schema: arquivoLinkSchema, signal }),
-  });
-}
+export { useLinkArquivo } from '@/hooks/use-link-arquivo';
 
 /** Aba Usuários: somente leitura (criar/editar/excluir é a tela própria "Usuários"). */
 export function useUsuariosEmpresa() {

@@ -6,7 +6,6 @@ import {
   ARQUIVO_OBRIGATORIO_MENSAGEM,
   formatoDoArquivo,
   validarArquivo,
-  type ArquivoConteudoQuery,
   type ArquivoLink,
   type ArquivoUso,
 } from '@torres/shared';
@@ -14,12 +13,14 @@ import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import type { Arquivo } from '../../generated/prisma/client';
 import { RequestContextService } from '../context/request-context.service';
-import { BusinessException, ValidationException } from '../errors/api.exception';
-import { ErrorCode } from '../errors/error-codes';
+import { ValidationException } from '../errors/api.exception';
 import type { PrismaAdapter } from '../prisma/prisma-transaction';
+import {
+  arquivoNaoEncontrado as naoEncontrado,
+  VALIDADE_TEMPORARIO_MS,
+} from './arquivo-acesso.registry';
 import { conteudoConfere } from './content-signature';
 import { STORAGE_DRIVER, type StorageDriver } from './drivers/storage-driver';
-import { UrlSigner } from './signed-url';
 import { STORAGE_CONFIG, type StorageConfig } from './storage.config';
 
 /** Arquivo recebido no multipart (subconjunto do `Express.Multer.File`). */
@@ -40,8 +41,6 @@ export interface ConteudoArquivo {
 
 const NOME_MAX = 255;
 const SEM_CHAVE = { chave: true, deletedAt: true, vinculadoEm: true } as const;
-/** Por quanto tempo um arquivo enviado e não vinculado ainda pode ser usado. */
-const VALIDADE_TEMPORARIO_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Serviço comum de arquivos (upload, metadados, link temporário e download).
@@ -50,16 +49,13 @@ const VALIDADE_TEMPORARIO_MS = 24 * 60 * 60 * 1000;
 @Injectable()
 export class ArquivosService {
   private readonly logger = new Logger(ArquivosService.name);
-  private readonly signer: UrlSigner;
 
   constructor(
     private readonly txHost: TransactionHost<PrismaAdapter>,
     private readonly context: RequestContextService,
     @Inject(STORAGE_DRIVER) private readonly storage: StorageDriver,
     @Inject(STORAGE_CONFIG) private readonly config: StorageConfig,
-  ) {
-    this.signer = new UrlSigner(config.urlSecret);
-  }
+  ) {}
 
   /** Valida tipo, tamanho e conteúdo, grava no storage com nome aleatório e registra os metadados. */
   async upload(uso: ArquivoUso, recebido: ArquivoRecebido | undefined): Promise<ArquivoDto> {
@@ -143,41 +139,24 @@ export class ArquivosService {
     return new Map(arquivos.map((arquivo) => [arquivo.id, arquivo]));
   }
 
-  /** URL relativa e temporária para `<img src>`/`<a href>`, que não enviam o header de autenticação. */
+  /**
+   * Caminho do conteúdo, para quem já conferiu o acesso. Não dá acesso sozinho: o download
+   * exige a sessão e confere de novo o registro dono.
+   */
   async link(id: string, agora = Date.now()): Promise<ArquivoLink> {
     await this.findById(id);
     const expira = Math.floor(agora / 1000) + this.config.urlTtlSeconds;
-    const query = new URLSearchParams({
-      expira: String(expira),
-      assinatura: this.signer.sign(id, expira),
-    });
     return {
-      url: `/api/arquivos/${id}/conteudo?${query.toString()}`,
+      url: `/api/arquivos/${id}/conteudo`,
       expiraEm: new Date(expira * 1000).toISOString(),
     };
   }
 
-  /** Confere a assinatura da URL e devolve o conteúdo do arquivo. */
-  async conteudo(id: string, query: ArquivoConteudoQuery): Promise<ConteudoArquivo> {
-    const verificacao = this.signer.verify(id, query.expira, query.assinatura);
-    if (verificacao === 'invalido') {
-      throw new BusinessException('LINK_INVALIDO', 'Link de download inválido', { status: 403 });
-    }
-    if (verificacao === 'expirado') {
-      throw new BusinessException('LINK_EXPIRADO', 'Link de download expirado. Gere um novo', {
-        status: 403,
-      });
-    }
-
+  /** Registro completo, só para conferir o acesso. */
+  async registro(id: string): Promise<Arquivo> {
     const registro = await this.txHost.tx.arquivo.findFirst({ where: { id, deletedAt: null } });
     if (!registro) throw naoEncontrado();
-    const stream = await this.storage.get(registro.chave);
-    if (!stream) {
-      this.logger.error({ arquivoId: id }, 'Arquivo registrado sem conteúdo no storage');
-      throw naoEncontrado();
-    }
-    this.logger.log({ arquivoId: id, userId: this.context.getUserId() }, 'Download de arquivo');
-    return { arquivo: toDto(registro), stream };
+    return registro;
   }
 
   /**
@@ -253,10 +232,6 @@ function toDto({
 
 function invalido(message: string): ValidationException {
   return new ValidationException([{ field: ARQUIVO_CAMPO, message }]);
-}
-
-function naoEncontrado(): BusinessException {
-  return new BusinessException(ErrorCode.NOT_FOUND, 'Arquivo não encontrado', { status: 404 });
 }
 
 /** `<uso>/<aaaa>/<mm>/<uuid>`: sem o nome original nem a extensão. */

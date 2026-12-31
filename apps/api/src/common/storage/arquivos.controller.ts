@@ -13,44 +13,36 @@ import {
 import { ApiBody, ApiConsumes, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import {
   ARQUIVO_CAMPO,
-  ARQUIVO_USOS,
   ARQUIVO_USO_KEYS,
-  arquivoConteudoQuerySchema,
-  arquivoLinkSchema,
   arquivoSchema,
   uploadArquivoQuerySchema,
-  type ArquivoConteudoQuery,
-  type ArquivoLink,
   type UploadArquivoQuery,
 } from '@torres/shared';
 import { Audit } from '../audit/audit.decorator';
-import { Public, SomenteAutenticado } from '../auth/auth.decorators';
+import { SomenteAutenticado } from '../auth/auth.decorators';
 import { semPermissao } from '../auth/escopo-dados.service';
 import type { RequisicaoAutenticada } from '../auth/usuario-autenticado';
 import { ApiErrorResponses, ApiZodQuery, ApiZodResponse } from '../swagger/zod-openapi';
 import { IdParam } from '../validation/id-param.decorator';
 import { ZodValidationPipe } from '../validation/zod-validation.pipe';
+import { ArquivoAcessoRegistry, arquivoNaoEncontrado } from './arquivo-acesso.registry';
 import { ArquivosService, type ArquivoDto, type ArquivoRecebido } from './arquivos.service';
 import { PERMISSOES_UPLOAD } from './permissoes-upload';
 
 const ENTITY = 'Arquivo';
 
-/** Arquivo clínico (uso `privado`): só o recurso dono o entrega, depois de conferir o escopo. */
-function garantirNaoPrivado(arquivo: ArquivoDto): void {
-  const config = (ARQUIVO_USOS as Record<string, { privado?: boolean } | undefined>)[arquivo.uso];
-  if (config?.privado) throw semPermissao();
-}
-
 /**
- * Serviço comum de arquivos, usado pelos formulários de várias telas: exige só o login.
- * A autorização de cada tela vale quando ela grava o id do arquivo no próprio endpoint.
- * `GET /:id/conteudo` é público: quem autoriza é a assinatura da URL temporária.
+ * Arquivos dos formulários de várias telas. O envio exige a permissão do uso; o conteúdo,
+ * o acesso ao registro dono (`ArquivoAcessoRegistry`).
  */
 @ApiTags('Arquivos')
 @SomenteAutenticado()
 @Controller('arquivos')
 export class ArquivosController {
-  constructor(private readonly arquivos: ArquivosService) {}
+  constructor(
+    private readonly arquivos: ArquivosService,
+    private readonly acesso: ArquivoAcessoRegistry,
+  ) {}
 
   @Post()
   @Audit({ entity: ENTITY })
@@ -80,38 +72,19 @@ export class ArquivosController {
     return this.arquivos.upload(query.uso, arquivo);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Metadados do arquivo' })
-  @ApiZodResponse(200, arquivoSchema)
-  @ApiErrorResponses(400, 401, 404)
-  async findById(@IdParam() id: string): Promise<ArquivoDto> {
-    const arquivo = await this.arquivos.findById(id);
-    garantirNaoPrivado(arquivo);
-    return arquivo;
-  }
-
-  @Get(':id/link')
-  @ApiOperation({ summary: 'URL temporária de download (para <img src> e <a href>)' })
-  @ApiZodResponse(200, arquivoLinkSchema)
-  @ApiErrorResponses(400, 401, 404)
-  async link(@IdParam() id: string): Promise<ArquivoLink> {
-    garantirNaoPrivado(await this.arquivos.findById(id));
-    return this.arquivos.link(id);
-  }
-
   @Get(':id/conteudo')
-  @Public()
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ summary: 'Download pelo link temporário (assinatura e validade na query)' })
-  @ApiZodQuery(arquivoConteudoQuerySchema)
+  @ApiOperation({ summary: 'Conteúdo, depois de conferir o acesso ao registro dono' })
   @ApiProduces('application/octet-stream')
-  @ApiErrorResponses(400, 403, 404)
+  @ApiErrorResponses(400, 401, 403, 404)
   async conteudo(
     @IdParam() id: string,
-    @Query(new ZodValidationPipe(arquivoConteudoQuerySchema)) query: ArquivoConteudoQuery,
+    @Req() { usuario }: RequisicaoAutenticada,
   ): Promise<StreamableFile> {
-    const { arquivo, stream } = await this.arquivos.conteudo(id, query);
+    if (!usuario) throw semPermissao();
+    await this.acesso.autorizar(await this.arquivos.registro(id), usuario);
+    const { arquivo, stream } = await this.arquivos.ler(id);
     return new StreamableFile(stream, {
       type: arquivo.contentType,
       length: arquivo.tamanho,
@@ -122,11 +95,16 @@ export class ArquivosController {
   @Delete(':id')
   @HttpCode(200)
   @Audit({ entity: ENTITY })
-  @ApiOperation({ summary: 'Exclui (exclusão lógica)' })
+  @ApiOperation({ summary: 'Descarta um envio próprio ainda não vinculado' })
   @ApiZodResponse(200, arquivoSchema)
   @ApiErrorResponses(400, 401, 404)
-  async remove(@IdParam() id: string): Promise<ArquivoDto> {
-    garantirNaoPrivado(await this.arquivos.findById(id));
+  async remove(
+    @IdParam() id: string,
+    @Req() { usuario }: RequisicaoAutenticada,
+  ): Promise<ArquivoDto> {
+    const registro = await this.arquivos.registro(id);
+    // Arquivo de um registro só sai pela tela dono.
+    if (registro.vinculadoEm || registro.criadoPor !== usuario?.id) throw arquivoNaoEncontrado();
     return this.arquivos.remove(id);
   }
 }

@@ -177,6 +177,12 @@ export class AtendimentoWhatsappService {
     return this.arquivos.link(mensagem.arquivoId);
   }
 
+  /** A mídia é de uma conversa de canal que o usuário acessa. */
+  async temAcessoAMidia(arquivoId: string): Promise<boolean> {
+    const where = { arquivoId, conversa: { canal: this.canais.filtroAcesso() } };
+    return (await this.txHost.tx.mensagemWhatsapp.count({ where })) > 0;
+  }
+
   /** Só em atendimento. A mensagem fica "Pendente" até a integração entregá-la ao provedor. */
   async enviarMensagem(
     id: string,

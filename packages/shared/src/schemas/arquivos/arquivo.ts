@@ -242,20 +242,10 @@ export const arquivoSchema = z.object({
 
 export type Arquivo = z.infer<typeof arquivoSchema>;
 
-/** `GET /api/arquivos/:id/link`: URL temporária de download. */
+/** Onde baixar um arquivo. O download exige a sessão e o acesso ao registro dono. */
 export const arquivoLinkSchema = z.object({
   url: z.string(),
   expiraEm: z.iso.datetime(),
 });
 
 export type ArquivoLink = z.infer<typeof arquivoLinkSchema>;
-
-/** Query de `GET /api/arquivos/:id/conteudo` (vem da URL assinada). */
-export const arquivoConteudoQuerySchema = z.strictObject({
-  expira: z.coerce.number({ error: 'Link inválido' }).int({ error: 'Link inválido' }).positive({
-    error: 'Link inválido',
-  }),
-  assinatura: z.string({ error: 'Link inválido' }).regex(/^[\w-]{43}$/, { error: 'Link inválido' }),
-});
-
-export type ArquivoConteudoQuery = z.infer<typeof arquivoConteudoQuerySchema>;

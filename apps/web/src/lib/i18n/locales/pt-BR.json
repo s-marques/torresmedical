@@ -2354,7 +2354,8 @@
       "abrir": "Abrir {{nome}}",
       "titulo": "Documentos anexos",
       "comprovantesBaixa": "Comprovantes das baixas",
-      "comprovante": "Comprovante"
+      "comprovante": "Comprovante",
+      "erroBaixar": "Não foi possível baixar o arquivo."
     },
     "aprovacaoTela": {
       "titulo": "Aprovação de Contas a Pagar",

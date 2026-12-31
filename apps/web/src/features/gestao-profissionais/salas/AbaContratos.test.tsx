@@ -1,3 +1,4 @@
+import { arquivo as respostaArquivo, simularBlobs } from '@/test/arquivos';
 import { PREFERENCIAS_PADRAO, type ContratoSala, type Sala } from '@torres/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,6 +16,12 @@ import {
 } from '@/test/render-app';
 
 vi.setConfig({ testTimeout: 30_000 });
+
+let blobs: ReturnType<typeof simularBlobs>;
+beforeEach(() => {
+  blobs = simularBlobs();
+});
+afterEach(() => blobs.restaurar());
 
 const uploadMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api/upload-arquivo', async (importOriginal) => ({
@@ -742,15 +749,15 @@ describe('Gestão de Salas: aba Contratos', () => {
   });
 
   it('PDF: baixar abre o link temporário em outra aba', async () => {
-    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
     const { user } = await renderAba(
       api({
         rotas: {
           [`/api/arquivos/${ARQUIVO_ID}/link`]: () =>
             json({
-              url: '/api/arquivos/x/conteudo?assinatura=1',
+              url: '/api/arquivos/x/conteudo',
               expiraEm: '2026-10-21T12:05:00.000Z',
             }),
+          '/api/arquivos/x/conteudo': () => respostaArquivo(),
         },
       }),
     );
@@ -758,13 +765,7 @@ describe('Gestão de Salas: aba Contratos', () => {
 
     await user.click(screen.getByRole('button', { name: /Baixar PDF do contrato de Bruno/ }));
 
-    await waitFor(() =>
-      expect(abrir).toHaveBeenCalledWith(
-        '/api/arquivos/x/conteudo?assinatura=1',
-        '_blank',
-        'noopener,noreferrer',
-      ),
-    );
+    await waitFor(() => expect(blobs.salvos).toHaveBeenCalled());
   });
 });
 

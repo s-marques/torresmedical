@@ -8,6 +8,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleInit,
 } from '@nestjs/common';
+import { ArquivoAcessoRegistry } from './arquivo-acesso.registry';
 import { ArquivosController } from './arquivos.controller';
 import { ArquivosService } from './arquivos.service';
 import { LocalStorageDriver } from './drivers/local-storage.driver';
@@ -30,8 +31,9 @@ export function createStorageDriver(config: StorageConfig): StorageDriver {
     { provide: STORAGE_CONFIG, useFactory: () => loadStorageConfig(process.env) },
     { provide: STORAGE_DRIVER, useFactory: createStorageDriver, inject: [STORAGE_CONFIG] },
     ArquivosService,
+    ArquivoAcessoRegistry,
   ],
-  exports: [ArquivosService],
+  exports: [ArquivosService, ArquivoAcessoRegistry],
 })
 export class StorageModule implements NestModule, OnModuleInit, OnApplicationShutdown {
   constructor(@Inject(STORAGE_DRIVER) private readonly driver: StorageDriver) {}
