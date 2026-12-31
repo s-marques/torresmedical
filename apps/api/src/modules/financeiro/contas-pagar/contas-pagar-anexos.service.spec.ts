@@ -31,6 +31,7 @@ function setup() {
   const txHost = { tx: { contaPagarAnexo } } as unknown as TransactionHost<PrismaAdapter>;
   const arquivos = {
     metadadosPorIds: jest.fn().mockResolvedValue(new Map()),
+    vincular: jest.fn().mockResolvedValue(true),
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const contexto = { getUserId: jest.fn().mockReturnValue('00000000-0000-4000-8000-0000000000e1') };
@@ -53,27 +54,27 @@ describe('mesmosArquivos', () => {
 });
 
 describe('ContasPagarAnexosService', () => {
-  it('validar aceita arquivos do uso documento-conta-pagar', async () => {
+  it('validar vincula cada arquivo novo ao uso documento-conta-pagar', async () => {
     const { service, arquivos } = setup();
-    arquivos.metadadosPorIds.mockResolvedValue(
-      new Map([[ARQ_1, { id: ARQ_1, uso: 'documento-conta-pagar' }]]),
-    );
-    await expect(service.validar([ARQ_1])).resolves.toBeUndefined();
+    await expect(service.validar([ARQ_1, ARQ_1, ARQ_2])).resolves.toBeUndefined();
+    expect(arquivos.vincular.mock.calls).toEqual([
+      [ARQ_1, 'documento-conta-pagar'],
+      [ARQ_2, 'documento-conta-pagar'],
+    ]);
   });
 
-  it('validar recusa arquivo inexistente ou de outro uso', async () => {
+  it('validar e vincularComprovante recusam o arquivo que não pode ser vinculado', async () => {
     const { service, arquivos } = setup();
-    arquivos.metadadosPorIds.mockResolvedValue(
-      new Map([[ARQ_1, { id: ARQ_1, uso: 'anexo-atendimento' }]]),
-    );
-    await expect(service.validar([ARQ_1])).rejects.toMatchObject({ code: 'ARQUIVO_USO_INVALIDO' });
-    await expect(service.validar([ARQ_2])).rejects.toMatchObject({ code: 'ARQUIVO_USO_INVALIDO' });
+    arquivos.vincular.mockResolvedValue(false);
+    const erro = { code: 'ARQUIVO_USO_INVALIDO' };
+    await expect(service.validar([ARQ_1])).rejects.toMatchObject(erro);
+    await expect(service.vincularComprovante(ARQ_2)).rejects.toMatchObject(erro);
   });
 
   it('validar sem arquivos não consulta o storage', async () => {
     const { service, arquivos } = setup();
     await service.validar([]);
-    expect(arquivos.metadadosPorIds).not.toHaveBeenCalled();
+    expect(arquivos.vincular).not.toHaveBeenCalled();
   });
 
   it('sincronizar vincula os novos, remove logicamente os que saíram e audita cada um', async () => {

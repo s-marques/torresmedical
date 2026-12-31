@@ -2645,6 +2645,8 @@ model Arquivo {
   criadoPor    String?   @map("criado_por")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+  /// Quando passou a pertencer a um registro. `null`: temporário, só de quem enviou.
+  vinculadoEm  DateTime? @map("vinculado_em") @db.Timestamptz(3)
 
   @@index([uso])
   @@map("arquivos")

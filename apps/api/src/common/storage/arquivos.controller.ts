@@ -6,6 +6,7 @@ import {
   HttpCode,
   Post,
   Query,
+  Req,
   StreamableFile,
   UploadedFile,
 } from '@nestjs/common';
@@ -25,10 +26,12 @@ import {
 import { Audit } from '../audit/audit.decorator';
 import { Public, SomenteAutenticado } from '../auth/auth.decorators';
 import { semPermissao } from '../auth/escopo-dados.service';
+import type { RequisicaoAutenticada } from '../auth/usuario-autenticado';
 import { ApiErrorResponses, ApiZodQuery, ApiZodResponse } from '../swagger/zod-openapi';
 import { IdParam } from '../validation/id-param.decorator';
 import { ZodValidationPipe } from '../validation/zod-validation.pipe';
 import { ArquivosService, type ArquivoDto, type ArquivoRecebido } from './arquivos.service';
+import { PERMISSOES_UPLOAD } from './permissoes-upload';
 
 const ENTITY = 'Arquivo';
 
@@ -65,11 +68,15 @@ export class ArquivosController {
     },
   })
   @ApiZodResponse(201, arquivoSchema)
-  @ApiErrorResponses(400, 401)
+  @ApiErrorResponses(400, 401, 403)
   upload(
     @Query(new ZodValidationPipe(uploadArquivoQuerySchema)) query: UploadArquivoQuery,
     @UploadedFile() arquivo: ArquivoRecebido | undefined,
+    @Req() { usuario }: RequisicaoAutenticada,
   ): Promise<ArquivoDto> {
+    if (!PERMISSOES_UPLOAD[query.uso].some((p) => usuario?.permissoes.has(p))) {
+      throw semPermissao();
+    }
     return this.arquivos.upload(query.uso, arquivo);
   }
 

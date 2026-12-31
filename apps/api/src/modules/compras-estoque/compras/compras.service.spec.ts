@@ -1,3 +1,4 @@
+import type { ArquivosService } from '../../../common/storage/arquivos.service';
 import type { TransactionHost } from '@nestjs-cls/transactional';
 import { Prisma } from '../../../generated/prisma/client';
 import type { ExportService } from '../../../common/export/export.service';
@@ -110,6 +111,7 @@ function setup(status: 'PENDENTE' | 'RECEBIDA' | 'CANCELADA' = 'RECEBIDA') {
     planoContas as unknown as PlanoContasService,
     estoque as unknown as EstoqueService,
     formasPagamento as unknown as FormasPagamentoService,
+    { vincular: jest.fn().mockResolvedValue(true) } as unknown as ArquivosService,
   );
   return { service, tx, exportService, fornecedores, planoContas, estoque, formasPagamento };
 }

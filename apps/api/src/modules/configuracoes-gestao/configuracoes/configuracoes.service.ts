@@ -58,16 +58,15 @@ export class ConfiguracoesService {
   /** "Enviar avatar": o arquivo já foi enviado em `/api/arquivos` com o uso `avatar`. */
   @Transactional()
   async definirAvatar(usuarioId: string, arquivoId: string | null): Promise<MeuPerfil> {
-    if (arquivoId) {
-      const arquivo = await this.arquivos.findById(arquivoId);
-      if (arquivo.uso !== 'avatar') {
+    const antes = await this.buscarUsuario(usuarioId);
+    if (arquivoId && arquivoId !== antes.avatarArquivoId) {
+      if (!(await this.arquivos.vincular(arquivoId, 'avatar'))) {
         throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Arquivo inválido para este campo', {
           status: 400,
           details: [{ field: 'arquivoId', message: 'O arquivo enviado não é do tipo esperado' }],
         });
       }
     }
-    const antes = await this.buscarUsuario(usuarioId);
     const depois = await this.txHost.tx.usuario.update({
       where: { id: usuarioId },
       data: { avatarArquivoId: arquivoId },

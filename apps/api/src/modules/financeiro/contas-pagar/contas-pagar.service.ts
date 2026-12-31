@@ -201,7 +201,8 @@ export class ContasPagarService {
     );
     if (anexosMudaram) {
       this.exigirAnexosEditaveis(atual.status);
-      await this.anexos.validar(input.anexosArquivoIds);
+      const atuais = new Set(atual.anexos.map((a) => a.arquivoId));
+      await this.anexos.validar(input.anexosArquivoIds.filter((a) => !atuais.has(a)));
     }
     const reenviar = this.exigeNovaAprovacao(atual, input, anexosMudaram);
     this.exigirAprovadaParaPago(input.status, reenviar ? 'LANCADA' : atual.aprovacao, atual.status);
@@ -275,6 +276,9 @@ export class ContasPagarService {
     if (input.contaBancariaId) await this.buscarContaBancaria(input.contaBancariaId);
 
     const { divergencia, justificativaDivergencia } = await this.divergenciaDaBaixa(conta, input);
+    if (input.comprovanteArquivoId) {
+      await this.anexos.vincularComprovante(input.comprovanteArquivoId);
+    }
     await this.txHost.tx.contaPagarBaixa.create({
       data: {
         contaPagarId: id,

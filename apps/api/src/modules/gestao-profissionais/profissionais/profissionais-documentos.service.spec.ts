@@ -50,6 +50,7 @@ function montar(opcoes: { escopo?: readonly string[]; profissao?: string | null 
     },
   };
   const arquivos = {
+    vincular: jest.fn().mockResolvedValue(true),
     findById: jest.fn(async () => ({
       id: ARQ,
       uso: 'documento-profissional',
@@ -144,7 +145,7 @@ describe('ProfissionaisDocumentosService', () => {
 
     it('recusa arquivo de outro uso com ARQUIVO_USO_INVALIDO', async () => {
       const { service, arquivos } = montar();
-      arquivos.findById.mockResolvedValue({ id: ARQ, uso: 'avatar', nomeOriginal: 'a.png' });
+      arquivos.vincular.mockResolvedValue(false);
       await expect(service.criar(PROF, INPUT)).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'ARQUIVO_USO_INVALIDO' }),
       });

@@ -278,11 +278,10 @@ export class ProfissionaisService extends EntidadeLookupService<
     campo: ProfissionalArquivoCampo,
     arquivoId: string | null,
   ): Promise<ProfissionalDto> {
-    await this.buscar(id);
+    const atual = await this.buscar(id);
     const { uso, coluna } = ARQUIVOS[campo];
-    if (arquivoId) {
-      const arquivo = await this.arquivos.findById(arquivoId);
-      if (arquivo.uso !== uso) {
+    if (arquivoId && arquivoId !== atual[coluna]) {
+      if (!(await this.arquivos.vincular(arquivoId, uso))) {
         throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Arquivo inválido para este campo', {
           status: 400,
           details: [{ field: 'arquivoId', message: 'O arquivo enviado não é do tipo esperado' }],

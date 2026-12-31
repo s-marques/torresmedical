@@ -106,16 +106,15 @@ export class MinhaEmpresaService {
 
   @Transactional()
   async definirLogo(empresaId: string, arquivoId: string | null): Promise<EmpresaDto> {
-    if (arquivoId) {
-      const arquivo = await this.arquivos.findById(arquivoId);
-      if (arquivo.uso !== 'logo-empresa') {
+    const antes = await this.txHost.tx.empresa.findUniqueOrThrow({ where: { id: empresaId } });
+    if (arquivoId && arquivoId !== antes.logoArquivoId) {
+      if (!(await this.arquivos.vincular(arquivoId, 'logo-empresa'))) {
         throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Arquivo inválido para este campo', {
           status: 400,
           details: [{ field: 'arquivoId', message: 'O arquivo enviado não é do tipo esperado' }],
         });
       }
     }
-    const antes = await this.txHost.tx.empresa.findUniqueOrThrow({ where: { id: empresaId } });
     const atualizada = await this.txHost.tx.empresa.update({
       where: { id: empresaId },
       data: { logoArquivoId: arquivoId },

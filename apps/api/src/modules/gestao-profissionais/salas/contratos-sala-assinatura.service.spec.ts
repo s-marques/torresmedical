@@ -36,7 +36,7 @@ function montar(atual: ContratoSala) {
   };
   const cobrancas = { gerarParcela: jest.fn().mockResolvedValue(ativo) };
   const onboarding = { iniciar: jest.fn().mockResolvedValue(undefined) };
-  const arquivos = { findById: jest.fn().mockResolvedValue({ uso: 'contrato-sala' }) };
+  const arquivos = { vincular: jest.fn().mockResolvedValue(true) };
   const service = new ContratosSalaAssinaturaService(
     { tx: { contratoSala: { update } } } as unknown as TransactionHost<PrismaAdapter>,
     contratos as unknown as ContratosSalaService,
@@ -131,7 +131,7 @@ describe('ContratosSalaAssinaturaService', () => {
 
   it('400 para PDF de outro uso de arquivo', async () => {
     const { service, arquivos, update } = montar(contrato());
-    arquivos.findById.mockResolvedValue({ uso: 'avatar' });
+    arquivos.vincular.mockResolvedValue(false);
 
     await expect(
       service.assinar(ID, { assinadoEm: '2026-11-20', pdfArquivoId: PDF }, AGORA),

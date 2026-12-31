@@ -519,6 +519,7 @@ describe('Contratos de salas (e2e)', () => {
           contentType: 'application/pdf',
           tamanho: 10,
           chave: `${uso}/${Math.random()}`,
+          criadoPor: usuario.id,
         },
       });
     }

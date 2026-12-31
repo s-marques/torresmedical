@@ -17,6 +17,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import { BusinessException } from '../../../common/errors/api.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { ExportService, selectColumns } from '../../../common/export/export.service';
+import { ArquivosService } from '../../../common/storage/arquivos.service';
 import type { ExportColumn, ExportFile } from '../../../common/export/export.types';
 import { paginate, type Page } from '../../../common/pagination/paginate';
 import type { PrismaAdapter } from '../../../common/prisma/prisma-transaction';
@@ -68,6 +69,7 @@ export class ComprasService {
     private readonly estoque: EstoqueService,
     @Inject(forwardRef(() => FormasPagamentoService))
     private readonly formasPagamento: FormasPagamentoService,
+    private readonly arquivos: ArquivosService,
   ) {}
 
   async list(query: ListComprasQuery): Promise<Page<Compra>> {
@@ -99,6 +101,7 @@ export class ComprasService {
   async create(input: CreateCompraInput): Promise<Compra> {
     await this.validar(input);
     await this.garantirChaveUnica(input.chaveNf);
+    await this.vincularNf(input.arquivoNfId);
     const compra = await this.txHost.tx.compra.create({
       data: { ...this.dados(input), status: 'RECEBIDA', itens: { create: this.itens(input) } },
       include: INCLUDE,
@@ -117,6 +120,7 @@ export class ComprasService {
     }
     await this.validar(input);
     await this.garantirChaveUnica(input.chaveNf, id);
+    if (input.arquivoNfId !== atual.arquivoNfId) await this.vincularNf(input.arquivoNfId);
     if (atual.status === 'RECEBIDA')
       await this.estoque.movimentarCompra(atual, atual.itens, 'ESTORNO');
     await this.txHost.tx.compraItem.deleteMany({ where: { compraId: id } });
@@ -128,6 +132,14 @@ export class ComprasService {
     if (compra.status === 'RECEBIDA')
       await this.estoque.movimentarCompra(compra, compra.itens, 'ENTRADA');
     return this.toCompra(compra);
+  }
+
+  private async vincularNf(arquivoId: string | null | undefined): Promise<void> {
+    if (!arquivoId || (await this.arquivos.vincular(arquivoId, 'nota-fiscal-compra'))) return;
+    throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Arquivo da NF inválido', {
+      status: 400,
+      details: [{ field: 'arquivoNfId', message: 'Envie o arquivo novamente' }],
+    });
   }
 
   /** "Cancelar compra": status Cancelada e devolução da entrada no estoque. */

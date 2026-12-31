@@ -221,8 +221,7 @@ export class ProfissionaisDocumentosService {
   }
 
   private async garantirArquivo(arquivoId: string): Promise<void> {
-    const arquivo = await this.arquivos.findById(arquivoId);
-    if (arquivo.uso !== USO_ARQUIVO) {
+    if (!(await this.arquivos.vincular(arquivoId, USO_ARQUIVO))) {
       throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Arquivo inválido para este campo', {
         status: 400,
         details: [{ field: 'arquivoId', message: 'O arquivo enviado não é do tipo esperado' }],

@@ -36,17 +36,27 @@ export class ContasPagarAnexosService {
     private readonly contexto: RequestContextService,
   ) {}
 
-  /** Confere que cada arquivo existe e foi enviado para este uso. */
-  async validar(arquivoIds: readonly string[]): Promise<void> {
-    if (arquivoIds.length === 0) return;
-    const metadados = await this.arquivos.metadadosPorIds(arquivoIds);
-    const invalidos = arquivoIds.filter((id) => metadados.get(id)?.uso !== USO_ARQUIVO_ANEXO);
-    if (invalidos.length > 0) {
+  /** Passa para a conta os arquivos novos (temporários de quem está lançando). */
+  async validar(novos: readonly string[]): Promise<void> {
+    let invalidos = 0;
+    for (const id of new Set(novos)) {
+      if (!(await this.arquivos.vincular(id, USO_ARQUIVO_ANEXO))) invalidos++;
+    }
+    if (invalidos > 0) {
       throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Anexo inválido', {
         status: 400,
         details: [
           { field: 'anexosArquivoIds', message: 'Há arquivo inexistente ou de outro tipo' },
         ],
+      });
+    }
+  }
+
+  async vincularComprovante(arquivoId: string): Promise<void> {
+    if (!(await this.arquivos.vincular(arquivoId, 'comprovante-conta-pagar'))) {
+      throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Comprovante inválido', {
+        status: 400,
+        details: [{ field: 'comprovanteArquivoId', message: 'Envie o arquivo novamente' }],
       });
     }
   }

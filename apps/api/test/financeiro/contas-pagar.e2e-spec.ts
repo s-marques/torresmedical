@@ -264,6 +264,7 @@ describe('Contas a Pagar (e2e)', () => {
           contentType: 'application/pdf',
           tamanho: 10,
           chave: 'e2e/boleto-163.pdf',
+          criadoPor: usuario.id,
         },
       });
       const res = await http()

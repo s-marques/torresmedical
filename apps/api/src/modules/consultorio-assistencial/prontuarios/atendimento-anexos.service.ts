@@ -54,8 +54,7 @@ export class AtendimentoAnexosService {
     input: CreateAtendimentoAnexoInput,
   ): Promise<AnexoDto> {
     const atendimento = await this.acesso.carregar(pacienteId, atendimentoId);
-    const arquivo = await this.arquivos.findById(input.arquivoId);
-    if (arquivo.uso !== USO_ARQUIVO) {
+    if (!(await this.arquivos.vincular(input.arquivoId, USO_ARQUIVO))) {
       throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Arquivo inválido para este campo', {
         status: 400,
         details: [{ field: 'arquivoId', message: 'O arquivo enviado não é do tipo esperado' }],

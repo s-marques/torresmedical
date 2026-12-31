@@ -875,7 +875,7 @@ describe('ContasPagarService: anexos da conta (#379)', () => {
     const { service, contaPagar, anexos } = setup();
     contaPagar.findFirst.mockResolvedValue({ ...CONTA, anexos: [ANEXO] });
     await service.update(ID, { ...NOVA_CONTA, anexosArquivoIds: [ID, ARQUIVO_2] });
-    expect(anexos.validar).toHaveBeenCalledWith([ID, ARQUIVO_2]);
+    expect(anexos.validar).toHaveBeenCalledWith([ARQUIVO_2]);
     expect(anexos.sincronizar).toHaveBeenCalledWith(ID, [ANEXO], [ID, ARQUIVO_2]);
     expect(contaPagar.update.mock.calls[0][0].data).toMatchObject({ aprovacao: 'LANCADA' });
   });

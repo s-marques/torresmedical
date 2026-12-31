@@ -375,10 +375,9 @@ export class ContratosSalaService implements SalaEmUsoVerificador {
 
   /** Grava (ou remove, com `null`) o PDF do contrato, já enviado em `/api/arquivos`. */
   async definirPdf(id: string, arquivoId: string | null): Promise<ContratoSalaDto> {
-    await this.buscar(id);
-    if (arquivoId) {
-      const arquivo = await this.arquivos.findById(arquivoId);
-      if (arquivo.uso !== 'contrato-sala') {
+    const atual = await this.buscar(id);
+    if (arquivoId && arquivoId !== atual.pdfArquivoId) {
+      if (!(await this.arquivos.vincular(arquivoId, 'contrato-sala'))) {
         throw new BusinessException('ARQUIVO_USO_INVALIDO', 'Arquivo inválido para este campo', {
           status: 400,
           details: [{ field: 'arquivoId', message: 'O arquivo enviado não é do tipo esperado' }],

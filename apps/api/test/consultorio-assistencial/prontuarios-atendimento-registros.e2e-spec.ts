@@ -373,13 +373,22 @@ describe('Prontuários: anexos, documentos, assinatura e versões (e2e)', () => 
     it('400: dados inválidos e arquivo de outro uso', async () => {
       const sem = await comUsuario(app, medicoA).post(url('/anexos')).send({}).expect(400);
       expect(erro(sem.body).code).toBe('VALIDATION_ERROR');
-      const outroUso = await enviarArquivo(medicoA, 'documento-profissional');
+      const { id: outroUso } = await prisma.arquivo.create({
+        data: {
+          uso: 'documento-profissional',
+          nomeOriginal: 'crm.pdf',
+          contentType: 'application/pdf',
+          tamanho: 10,
+          chave: 'e2e/outro-uso.pdf',
+          criadoPor: medicoA.id,
+        },
+      });
       const res = await comUsuario(app, medicoA)
         .post(url('/anexos'))
         .send(corpo(outroUso))
         .expect(400);
       expect(erro(res.body).code).toBe('ARQUIVO_USO_INVALIDO');
-      await comUsuario(app, medicoA).post(url('/anexos')).send(corpo(INEXISTENTE)).expect(404);
+      await comUsuario(app, medicoA).post(url('/anexos')).send(corpo(INEXISTENTE)).expect(400);
       expect(await prisma.atendimentoAnexo.count()).toBe(0);
     });
 
