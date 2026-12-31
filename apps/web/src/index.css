@@ -241,3 +241,19 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/*
+ * Quem pede menos movimento no sistema operacional não vê animações nem transições. O indicador
+ * de carregamento (`animate-spin`) continua: parado, pareceria travado. A duração é quase zero,
+ * e não zero, para os eventos de fim de animação (fechar modal e menu) continuarem disparando.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
