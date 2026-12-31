@@ -352,6 +352,104 @@ describe('Confirmações (e2e)', () => {
     });
   });
 
+  describe('Escopo por profissional (#153)', () => {
+    let outroId: string;
+
+    beforeEach(async () => {
+      outroId = (
+        await prisma.profissional.create({
+          data: { nome: 'Dra. Outra Fictícia', corCalendario: 'azul' },
+        })
+      ).id;
+    });
+
+    const restrito = (profissionalIds: string[]) =>
+      criarUsuarioTeste(app, {
+        permissoes: PERMISSOES,
+        escopoDados: 'PROFISSIONAIS_VINCULADOS',
+        profissionalIds,
+      });
+    const doisProfissionais = async () => ({
+      meu: await agendar('Ana Fictícia'),
+      alheio: await agendar('Bia Fictícia', { profissionalId: outroId }),
+    });
+    const registrarHistorico = async (agendamentoId: string) => {
+      await prisma.envioConfirmacao.create({
+        data: { agendamentoId, etapa: 'MSG1', tentativa: 1, status: 'ENVIADO' },
+      });
+      await prisma.respostaConfirmacao.create({
+        data: { agendamentoId, tipo: 'CONFIRMOU', canal: 'MANUAL', respondidoEm: CONSULTA },
+      });
+    };
+
+    it('lista, resumo e exportação mostram só os profissionais vinculados', async () => {
+      const { meu, alheio } = await doisProfissionais();
+      await registrarHistorico(meu.id);
+      await registrarHistorico(alheio.id);
+      const u = comUsuario(app, await restrito([profissionalId]));
+
+      const lista = confirmacaoPageSchema.parse(
+        (await u.get(BASE).query({ dataEnvio: DIA_ENVIO }).expect(200)).body,
+      );
+      expect(lista.data.map((c) => c.id)).toEqual([meu.id]);
+      expect(lista.meta.total).toBe(1);
+
+      const resumo = resumoConfirmacoesSchema.parse(
+        (await u.get(`${BASE}/resumo`).query({ dataEnvio: DIA_ENVIO }).expect(200)).body,
+      );
+      expect(resumo).toEqual({ pendentes: 1, msg1: 1, msg2: 0, msg3: 0 });
+
+      const csv = await u
+        .get(`${BASE}/export`)
+        .query({ dataEnvio: DIA_ENVIO, format: 'csv' })
+        .expect(200);
+      expect(csv.text).toContain('Ana Fictícia');
+      expect(csv.text).not.toContain('Bia Fictícia');
+    });
+
+    it('o histórico traz só envios e respostas do escopo, com o total certo', async () => {
+      const { meu, alheio } = await doisProfissionais();
+      await registrarHistorico(meu.id);
+      await registrarHistorico(alheio.id);
+      const u = comUsuario(app, await restrito([profissionalId]));
+
+      const { data, meta } = confirmacaoHistoricoPageSchema.parse(
+        (await u.get(`${BASE}/historico`).expect(200)).body,
+      );
+      expect(meta.total).toBe(2);
+      expect(data.map((l) => l.agendamentoNumero)).toEqual([meu.numero, meu.numero]);
+    });
+
+    it('perfil restrito sem vínculo não vê nada', async () => {
+      const { meu } = await doisProfissionais();
+      await registrarHistorico(meu.id);
+      const u = comUsuario(app, await restrito([]));
+
+      const lista = await u.get(BASE).query({ dataEnvio: DIA_ENVIO }).expect(200);
+      expect(confirmacaoPageSchema.parse(lista.body).meta.total).toBe(0);
+      const historico = await u.get(`${BASE}/historico`).expect(200);
+      expect(confirmacaoHistoricoPageSchema.parse(historico.body).meta.total).toBe(0);
+    });
+
+    it('403 nas ações sobre agendamento de outro profissional, sem mudar nada', async () => {
+      const { meu, alheio } = await doisProfissionais();
+      const motivo = await criarMotivo(prisma, 'CONSULTA');
+      const u = comUsuario(app, await restrito([profissionalId]));
+
+      await u.post(`${BASE}/${alheio.id}/enviar`).expect(403);
+      await u.post(`${BASE}/${alheio.id}/confirmar`).expect(403);
+      await u.post(`${BASE}/${alheio.id}/cancelar`).send({ motivoId: motivo.id }).expect(403);
+
+      const depois = await prisma.agendamento.findUniqueOrThrow({ where: { id: alheio.id } });
+      expect(depois.status).toBe('AGENDADO');
+      expect(await prisma.envioConfirmacao.count()).toBe(0);
+      expect(await prisma.respostaConfirmacao.count()).toBe(0);
+      await expectNoAudit(prisma, { entity: 'Agendamento', entityId: alheio.id });
+
+      await u.post(`${BASE}/${meu.id}/confirmar`).expect(200);
+    });
+  });
+
   describe('Modelos e Config', () => {
     const configuracao = {
       ativo: false,

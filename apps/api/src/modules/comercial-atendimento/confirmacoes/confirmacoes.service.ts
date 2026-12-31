@@ -19,6 +19,7 @@ import {
 } from '@torres/shared';
 import { type AgendamentoStatus, Prisma } from '../../../generated/prisma/client';
 import { AuditService } from '../../../common/audit/audit.service';
+import { EscopoDadosService } from '../../../common/auth/escopo-dados.service';
 import { isUuid } from '../../../common/auth/tokens';
 import { CancelamentosService } from '../../../common/cancelamentos/cancelamentos.service';
 import { BusinessException } from '../../../common/errors/api.exception';
@@ -117,6 +118,7 @@ export class ConfirmacoesService {
     private readonly cancelamentos: CancelamentosService,
     private readonly audit: AuditService,
     private readonly atendimento: AgendamentosAtendimentoService,
+    private readonly escopo: EscopoDadosService,
   ) {}
 
   // ---------- Aba Pendentes ----------
@@ -178,20 +180,23 @@ export class ConfirmacoesService {
   async historico(query: ListHistoricoConfirmacoesQuery): Promise<Page<ConfirmacaoHistorico>> {
     const { page, pageSize } = query;
     const limite = page * pageSize;
+    const doEscopo = { agendamento: { profissionalId: this.escopo.filtroProfissional() } };
     const ordem = [{ createdAt: 'desc' }, { id: 'desc' }] as const;
     const [envios, respostas, totalEnvios, totalRespostas] = await Promise.all([
       this.txHost.tx.envioConfirmacao.findMany({
+        where: doEscopo,
         orderBy: [...ordem],
         take: limite,
         include: { agendamento: { select: { numero: true } } },
       }),
       this.txHost.tx.respostaConfirmacao.findMany({
+        where: doEscopo,
         orderBy: [{ respondidoEm: 'desc' }, { id: 'desc' }],
         take: limite,
         include: { agendamento: { select: { numero: true } } },
       }),
-      this.txHost.tx.envioConfirmacao.count(),
-      this.txHost.tx.respostaConfirmacao.count(),
+      this.txHost.tx.envioConfirmacao.count({ where: doEscopo }),
+      this.txHost.tx.respostaConfirmacao.count({ where: doEscopo }),
     ]);
     const linhas: ConfirmacaoHistorico[] = [
       ...envios.map((e) => ({
@@ -318,6 +323,7 @@ export class ConfirmacoesService {
       deletedAt: null,
       status: { in: STATUS_DO_GRID },
       inicio: intervaloDoDia(dia),
+      profissionalId: this.escopo.filtroProfissional(),
       ...(search ? { paciente: { nome: { contains: search, mode: 'insensitive' } } } : {}),
     };
   }
@@ -334,6 +340,7 @@ export class ConfirmacoesService {
         status: 404,
       });
     }
+    this.escopo.garantirProfissional(agendamento.profissionalId);
     return agendamento;
   }
 
