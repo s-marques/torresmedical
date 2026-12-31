@@ -115,7 +115,7 @@ type Usuario = ReturnType<typeof userEvent.setup>;
 
 async function abrirAbaMetas(user: Usuario) {
   await user.click(await screen.findByRole('tab', { name: 'Metas' }));
-  await screen.findByText('Receita nova', { selector: 'td' });
+  await screen.findByText('Receita nova', { selector: 'td > div' });
 }
 
 async function escolher(user: Usuario, modal: HTMLElement, campo: RegExp | string, opcao: string) {
@@ -204,14 +204,14 @@ describe('Metas (/crm/metas)', { timeout: 20_000 }, () => {
       'Ações',
     ]);
     const receita = screen
-      .getByText('Receita nova', { selector: 'td' })
+      .getByText('Receita nova', { selector: 'td > div' })
       .closest('tr') as HTMLElement;
     expect(within(receita).getByText('4º trimestre de 2026')).toBeVisible();
     expect(within(receita).getByText('Ana Teste')).toBeVisible();
     expect(within(receita).getByText('R$ 20.000,00')).toBeVisible();
     expect(within(receita).getByText('R$ 25.000,00')).toBeVisible();
     expect(within(receita).getByText('125%')).toBeVisible();
-    const leads = screen.getByText('Leads', { selector: 'td' }).closest('tr') as HTMLElement;
+    const leads = screen.getByText('Leads', { selector: 'td > div' }).closest('tr') as HTMLElement;
     expect(within(leads).getByText('Equipe comercial toda')).toBeVisible();
     expect(within(leads).getByText('62,5%')).toBeVisible();
 
@@ -299,7 +299,7 @@ describe('Metas (/crm/metas)', { timeout: 20_000 }, () => {
     const { user } = renderTela(fetchMock);
     await abrirAbaMetas(user);
 
-    const linha = screen.getByText('Leads', { selector: 'td' }).closest('tr') as HTMLElement;
+    const linha = screen.getByText('Leads', { selector: 'td > div' }).closest('tr') as HTMLElement;
     await user.click(within(linha).getByRole('button', { name: 'Ações' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Editar' }));
     const modal = await screen.findByRole('dialog', { name: 'Editar Meta' });
@@ -324,7 +324,7 @@ describe('Metas (/crm/metas)', { timeout: 20_000 }, () => {
     const { user } = renderTela(fetchMock);
     await abrirAbaMetas(user);
 
-    const linha = screen.getByText('Leads', { selector: 'td' }).closest('tr') as HTMLElement;
+    const linha = screen.getByText('Leads', { selector: 'td > div' }).closest('tr') as HTMLElement;
     await user.click(within(linha).getByRole('button', { name: 'Ações' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Excluir' }));
     const confirmacao = await screen.findByRole('alertdialog');

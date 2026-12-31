@@ -53,6 +53,11 @@ const COLUNA_ACOES = '__acoes';
 const COLUNA_SELECAO = '__selecao';
 const SEM_LINHAS: never[] = [];
 const LINHAS_CARREGANDO = 3;
+/** A coluna de ações fica presa à direita, à vista mesmo quando a tabela rola na horizontal. */
+const ACOES_FIXAS = 'sticky right-0 w-12 shadow-[-1px_0_0_var(--border)]';
+/** O fundo precisa ser opaco (o conteúdo passa por baixo) e acompanhar o destaque da linha. */
+const FUNDO_ACOES =
+  'bg-background group-hover:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]';
 
 type Definicao<T extends RowData> = ColumnDef<typeof FEATURES, T>;
 
@@ -242,7 +247,9 @@ export function DataGrid<T extends RowData>({
             <TableHeader>
               <TableRow>
                 {visiveis.map((coluna) =>
-                  coluna.id === COLUNA_SELECAO && selecao ? (
+                  coluna.id === COLUNA_ACOES ? (
+                    <CabecalhoAcoes key={coluna.id} />
+                  ) : coluna.id === COLUNA_SELECAO && selecao ? (
                     <CabecalhoSelecao
                       key={coluna.id}
                       selecao={selecao}
@@ -270,16 +277,31 @@ export function DataGrid<T extends RowData>({
                 onTentarDeNovo={() => void consulta.refetch()}
               />
               {linhas.map((linha) => (
-                <TableRow
+                <LinhaTabela
                   key={linha.id}
-                  {...(aoClicarLinha && propsDeLinhaClicavel(() => aoClicarLinha(linha.original)))}
+                  abrir={aoClicarLinha && (() => aoClicarLinha(linha.original))}
                 >
-                  {linha.getVisibleCells().map((celula) => (
-                    <TableCell key={celula.id} className={porId.get(celula.column.id)?.className}>
-                      <table.FlexRender cell={celula} />
-                    </TableCell>
-                  ))}
-                </TableRow>
+                  {linha.getVisibleCells().map((celula) => {
+                    const coluna = porId.get(celula.column.id);
+                    return (
+                      <TableCell
+                        key={celula.id}
+                        className={cn(
+                          coluna?.className,
+                          celula.column.id === COLUNA_ACOES && [ACOES_FIXAS, FUNDO_ACOES],
+                        )}
+                      >
+                        {coluna ? (
+                          <Conteudo>
+                            <table.FlexRender cell={celula} />
+                          </Conteudo>
+                        ) : (
+                          <table.FlexRender cell={celula} />
+                        )}
+                      </TableCell>
+                    );
+                  })}
+                </LinhaTabela>
               ))}
             </TableBody>
             {rodape && consulta.data?.totais && (
@@ -322,6 +344,35 @@ function propsDeLinhaClicavel(abrir: () => void) {
   };
 }
 
+function LinhaTabela({ abrir, children }: Readonly<{ abrir?: () => void; children: ReactNode }>) {
+  const { className, ...props } = abrir ? propsDeLinhaClicavel(abrir) : {};
+  return (
+    <TableRow className={cn('group', className)} {...props}>
+      {children}
+    </TableRow>
+  );
+}
+
+/**
+ * Texto longo quebra em vez de alargar a coluna sem limite; o curto continua numa linha só.
+ * Nada é cortado. É `inline-block` para respeitar o alinhamento da coluna.
+ */
+function Conteudo({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <div className="inline-block w-max max-w-72 align-middle break-words whitespace-normal">
+      {children}
+    </div>
+  );
+}
+
+function CabecalhoAcoes() {
+  return (
+    <TableHead className={cn(ACOES_FIXAS, 'bg-background')}>
+      <span className="sr-only">{i18next.t('comum.acoes')}</span>
+    </TableHead>
+  );
+}
+
 function RodapeTotais<T>({
   colunas,
   rotulo,
@@ -337,7 +388,14 @@ function RodapeTotais<T>({
     <TableFooter>
       <TableRow>
         {colunas.map((id, indice) => (
-          <TableCell key={id} className={cn('font-semibold', porId.get(id)?.className)}>
+          <TableCell
+            key={id}
+            className={cn(
+              'font-semibold',
+              porId.get(id)?.className,
+              id === COLUNA_ACOES && [ACOES_FIXAS, 'bg-muted'],
+            )}
+          >
             {indice === 0 ? rotulo : celulas[id]}
           </TableCell>
         ))}
@@ -416,13 +474,7 @@ function Cabecalho<T>({
   ordenacao,
   onOrdenar,
 }: Readonly<{ coluna?: ColunaGrid<T>; ordenacao?: string; onOrdenar: (sort?: string) => void }>) {
-  if (!coluna) {
-    return (
-      <TableHead className="w-12">
-        <span className="sr-only">{i18next.t('comum.acoes')}</span>
-      </TableHead>
-    );
-  }
+  if (!coluna) return <CabecalhoAcoes />;
   const campo = campoDe(coluna.ordenavel, coluna.id);
   if (!campo) return <TableHead className={coluna.className}>{coluna.titulo}</TableHead>;
 
