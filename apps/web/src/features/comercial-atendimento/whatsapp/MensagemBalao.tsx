@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { useArquivoProtegido } from '@/hooks/use-arquivo-protegido';
+import { baixarArquivo } from '@/lib/api/download';
 import {
   lerContatoWhatsapp,
   lerLocalizacaoWhatsapp,
@@ -126,6 +130,13 @@ function MidiaDaMensagem({
   const link = useMidiaDaMensagem(conversaId, mensagem.id, midia !== null);
   const Icone = ICONE_TIPO[tipo];
   const rotulo = MENSAGEM_WHATSAPP_ROTULO_TIPO[tipo];
+  const imagem = tipo === 'IMAGEM' || tipo === 'FIGURINHA';
+  const player = tipo === 'AUDIO' || tipo === 'VIDEO';
+  // Arquivo grande só é baixado quando a pessoa pede.
+  const [pedido, setPedido] = useState(false);
+  const arquivo = useArquivoProtegido(
+    imagem || (player && pedido) ? (link.data?.url ?? null) : null,
+  );
 
   if (midia === null) {
     return (
@@ -138,7 +149,7 @@ function MidiaDaMensagem({
       </Etiqueta>
     );
   }
-  if (link.isError) {
+  if (link.isError || arquivo.isError) {
     return (
       <Etiqueta icone={Icone}>
         {rotulo}
@@ -146,15 +157,41 @@ function MidiaDaMensagem({
       </Etiqueta>
     );
   }
-  if (!link.data) {
+  const carregando = (
+    <Etiqueta icone={Icone}>
+      <span role="status">Carregando {rotulo.toLowerCase()}…</span>
+    </Etiqueta>
+  );
+  if (!link.data) return carregando;
+  const botao = 'flex items-center gap-2 rounded-md bg-background/60 px-3 py-2 text-sm underline';
+  if (!imagem && !player) {
+    const { url: caminho } = link.data;
     return (
-      <Etiqueta icone={Icone}>
-        <span role="status">Carregando {rotulo.toLowerCase()}…</span>
-      </Etiqueta>
+      <button
+        type="button"
+        onClick={() =>
+          baixarArquivo(caminho, undefined, midia.nome).catch(() =>
+            toast.error('Não foi possível baixar o arquivo.'),
+          )
+        }
+        className={botao}
+      >
+        <Icone aria-hidden className="size-4 shrink-0" />
+        {midia.nome}
+      </button>
     );
   }
-  const url = link.data.url;
-  if (tipo === 'IMAGEM' || tipo === 'FIGURINHA') {
+  if (player && !pedido) {
+    return (
+      <button type="button" onClick={() => setPedido(true)} className={botao}>
+        <Icone aria-hidden className="size-4 shrink-0" />
+        Carregar {rotulo.toLowerCase()}
+      </button>
+    );
+  }
+  if (!arquivo.data) return carregando;
+  const { url } = arquivo.data;
+  if (imagem) {
     return (
       <a href={url} target="_blank" rel="noreferrer" aria-label={`Abrir ${rotulo.toLowerCase()}`}>
         <img
@@ -169,28 +206,14 @@ function MidiaDaMensagem({
   if (tipo === 'AUDIO') {
     return <audio controls preload="none" src={url} aria-label={rotulo} className="max-w-full" />;
   }
-  if (tipo === 'VIDEO') {
-    return (
-      <video
-        controls
-        preload="none"
-        src={url}
-        aria-label={rotulo}
-        className="max-h-72 max-w-full rounded-md"
-      />
-    );
-  }
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      download={midia.nome}
-      className="flex items-center gap-2 rounded-md bg-background/60 px-3 py-2 text-sm underline"
-    >
-      <Icone aria-hidden className="size-4 shrink-0" />
-      {midia.nome}
-    </a>
+    <video
+      controls
+      preload="none"
+      src={url}
+      aria-label={rotulo}
+      className="max-h-72 max-w-full rounded-md"
+    />
   );
 }
 

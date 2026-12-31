@@ -819,7 +819,7 @@ describe('WhatsApp (e2e)', () => {
           .get(`${CONVERSAS}/${conversa.id}/mensagens/${mensagem.id}/midia`)
           .expect(200);
 
-        expect(res.body.url).toContain(`/api/arquivos/${mensagem.arquivoId}/conteudo?`);
+        expect(res.body.url).toContain(`/api/arquivos/${mensagem.arquivoId}/conteudo`);
         expect(res.body.expiraEm).toEqual(expect.any(String));
       });
 
@@ -838,12 +838,19 @@ describe('WhatsApp (e2e)', () => {
         expect(invalido.body).toMatchObject({ code: 'VALIDATION_ERROR' });
       });
 
-      it('o arquivo não sai pelos endpoints genéricos de /api/arquivos (uso privado)', async () => {
+      it('o conteúdo da mídia exige acesso à conversa', async () => {
         const conversa = await novaConversa('EM_ATENDIMENTO');
         const mensagem = await mensagemComMidia(conversa.id);
+        await prisma.arquivo.update({
+          where: { id: mensagem.arquivoId as string },
+          data: { vinculadoEm: new Date() },
+        });
+        const conteudo = `/api/arquivos/${mensagem.arquivoId}/conteudo`;
+        const semPermissao = await criarUsuarioTeste(app, { permissoes: [] });
 
-        const res = await http().get(`/api/arquivos/${mensagem.arquivoId}/link`).expect(403);
-        expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
+        await comUsuario(app, semPermissao).get(conteudo).expect(403);
+        // O arquivo do teste não tem conteúdo no storage: autorizado, chega ao 404.
+        await http().get(conteudo).expect(404);
       });
     });
 

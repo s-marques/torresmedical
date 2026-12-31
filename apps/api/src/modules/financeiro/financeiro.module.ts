@@ -39,7 +39,8 @@ import { PlanoContasController } from './plano-contas/plano-contas.controller';
 import { PlanoContasService } from './plano-contas/plano-contas.service';
 import { RelatoriosFinanceiro } from './relatorios/relatorios-financeiro';
 
-/** Módulo FINANCEIRO do inventário. Dono das entidades Forma de Pagamento e Bandeira. */
+/** Módulo FINANCEIRO do inventário. Dono das entidades Forma de Pagamento e Bandeira. */ import { FinanceiroArquivosAcesso } from './financeiro-arquivos.acesso';
+
 @Module({
   imports: [
     forwardRef(() => ComprasEstoqueModule),
@@ -66,6 +67,7 @@ import { RelatoriosFinanceiro } from './relatorios/relatorios-financeiro';
     criarRelatoriosController('financeiro.relatorios', RelatoriosFinanceiro),
   ],
   providers: [
+    FinanceiroArquivosAcesso,
     ContasReceberLoteFonte,
     ContasPagarLoteFonte,
     FormasPagamentoService,

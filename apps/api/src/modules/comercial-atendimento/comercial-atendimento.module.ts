@@ -113,7 +113,8 @@ import { TagsAtendimentoController } from './whatsapp/tags-atendimento.controlle
 import { MensagensSaidaWhatsappService } from './whatsapp/mensagens-saida-whatsapp.service';
 import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
 
-/** Módulo COMERCIAL / ATENDIMENTO do inventário. Dono das entidades Paciente/Cliente, Origem de Cliente, Agendamento, Orçamento, Venda (Vendas/PDV), Conversa WhatsApp e Negócio (CRM). */
+/** Módulo COMERCIAL / ATENDIMENTO do inventário. Dono das entidades Paciente/Cliente, Origem de Cliente, Agendamento, Orçamento, Venda (Vendas/PDV), Conversa WhatsApp e Negócio (CRM). */ import { WhatsappArquivosAcesso } from './whatsapp-arquivos.acesso';
+
 @Module({
   // Profissional pertence a gestao-profissionais, que por sua vez usa Paciente daqui.
   // Consultório: pacientes vinculados ao profissional do usuário (tela Pacientes, issue #153).
@@ -163,6 +164,7 @@ import { TagsAtendimentoService } from './whatsapp/tags-atendimento.service';
     AnunciosWhatsappController,
   ],
   providers: [
+    WhatsappArquivosAcesso,
     PacientesLoteFonte,
     AgendamentosLoteFonte,
     PacientesService,

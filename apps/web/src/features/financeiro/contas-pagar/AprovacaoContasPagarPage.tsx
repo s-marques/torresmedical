@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import {
   CONTA_PAGAR_ROTULO_STATUS_EXIBICAO,
   rotuloParcelaContaPagar,
@@ -24,16 +25,23 @@ import {
   useBaixasContaPagar,
   useContasAguardandoAprovacao,
 } from './use-contas-pagar';
-import { useLinkArquivo } from '@/hooks/use-link-arquivo';
+import { baixarArquivoDoSistema } from './baixar-anexo';
 
 function LinkComprovante({ arquivoId }: Readonly<{ arquivoId: string }>) {
   const { t } = useTranslation();
-  const link = useLinkArquivo(arquivoId);
-  return link.data ? (
-    <a href={link.data.url} target="_blank" rel="noreferrer" className="text-primary underline">
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        baixarArquivoDoSistema(arquivoId).catch(() =>
+          toast.error(t('contasPagar.anexos.erroBaixar')),
+        )
+      }
+      className="text-primary underline"
+    >
       {t('contasPagar.anexos.comprovante')}
-    </a>
-  ) : null;
+    </button>
+  );
 }
 
 /** Comprovantes das baixas já registradas, quando houver (a baixa vem depois da aprovação). */

@@ -11,7 +11,6 @@ import {
   type ArquivoRecebido,
 } from './arquivos.service';
 import type { StorageDriver } from './drivers/storage-driver';
-import { UrlSigner } from './signed-url';
 import type { StorageConfig } from './storage.config';
 
 const ID = '0b9c1f7e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
@@ -202,71 +201,37 @@ describe('ArquivosService', () => {
     });
   });
 
-  describe('link', () => {
-    it('gera URL relativa assinada com a validade configurada', async () => {
+  describe('link e registro', () => {
+    it('devolve o caminho do conteúdo, sem assinatura que dispense a sessão', async () => {
       const { service } = setup();
-      const agora = Date.parse('2026-10-14T12:00:00.000Z');
 
-      const link = await service.link(ID, agora);
-
-      const expira = agora / 1000 + 300;
-      const assinatura = new UrlSigner(SECRET).sign(ID, expira);
-      expect(link).toEqual({
-        url: `/api/arquivos/${ID}/conteudo?expira=${expira}&assinatura=${assinatura}`,
+      await expect(service.link(ID, Date.parse('2026-10-14T12:00:00.000Z'))).resolves.toEqual({
+        url: `/api/arquivos/${ID}/conteudo`,
         expiraEm: '2026-10-14T12:05:00.000Z',
       });
     });
+
+    it('registro: completo, ou 404', async () => {
+      const { service, arquivo } = setup();
+      arquivo.findFirst.mockResolvedValueOnce(REGISTRO).mockResolvedValueOnce(null);
+
+      await expect(service.registro(ID)).resolves.toBe(REGISTRO);
+      expect(await capture(service.registro(ID))).toMatchObject({ code: 'NOT_FOUND' });
+    });
   });
 
-  describe('conteudo', () => {
-    const signer = new UrlSigner(SECRET);
-    const futuro = Math.floor(Date.now() / 1000) + 60;
-
-    it('devolve metadados (sem chave) e o stream do storage', async () => {
-      const { service, arquivo, storage } = setup();
-      arquivo.findFirst.mockResolvedValue(REGISTRO);
-
-      const result = await service.conteudo(ID, {
-        expira: futuro,
-        assinatura: signer.sign(ID, futuro),
-      });
-
-      expect(result.arquivo).toEqual(DTO);
-      expect(storage.get).toHaveBeenCalledWith(REGISTRO.chave);
-    });
-
-    it('403 para assinatura inválida ou link expirado', async () => {
-      const { service } = setup();
-      const passado = Math.floor(Date.now() / 1000) - 1;
-
-      const invalido = await capture(
-        service.conteudo(ID, { expira: futuro, assinatura: signer.sign(ID, futuro - 1) }),
-      );
-      const expirado = await capture(
-        service.conteudo(ID, { expira: passado, assinatura: signer.sign(ID, passado) }),
-      );
-
-      expect(invalido).toMatchObject({ code: 'LINK_INVALIDO' });
-      expect((invalido as BusinessException).getStatus()).toBe(403);
-      expect(expirado).toMatchObject({ code: 'LINK_EXPIRADO' });
-      expect((expirado as BusinessException).getStatus()).toBe(403);
-    });
-
+  describe('ler', () => {
     it('404 quando o registro ou o objeto não existem', async () => {
       const { service, arquivo, storage } = setup();
-      const query = { expira: futuro, assinatura: signer.sign(ID, futuro) };
 
       arquivo.findFirst.mockResolvedValueOnce(null);
-      expect(await capture(service.conteudo(ID, query))).toMatchObject({ code: 'NOT_FOUND' });
+      expect(await capture(service.ler(ID))).toMatchObject({ code: 'NOT_FOUND' });
 
       arquivo.findFirst.mockResolvedValueOnce(REGISTRO);
       storage.get.mockResolvedValueOnce(null);
       const log = jest.spyOn(Logger.prototype, 'error').mockImplementation();
-      expect(await capture(service.conteudo(ID, query))).toMatchObject({ code: 'NOT_FOUND' });
-      expect(log).toHaveBeenCalledWith(
-        { arquivoId: ID },
-        'Arquivo registrado sem conteúdo no storage',
-      );
+      expect(await capture(service.ler(ID))).toMatchObject({ code: 'NOT_FOUND' });
+      expect(log).toHaveBeenCalled();
       log.mockRestore();
     });
   });

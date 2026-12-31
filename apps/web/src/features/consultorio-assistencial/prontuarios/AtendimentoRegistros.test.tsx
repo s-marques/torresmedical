@@ -1,3 +1,4 @@
+import { arquivo as respostaArquivo, simularBlobs } from '@/test/arquivos';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -11,12 +12,18 @@ import {
   type PacienteResumoProntuario,
   type Prontuario,
 } from '@torres/shared';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { formatarDataHora } from '@/lib/formatar';
 import { aplicarIdioma } from '@/lib/i18n';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 vi.setConfig({ testTimeout: 30_000 });
+
+let blobs: ReturnType<typeof simularBlobs>;
+beforeEach(() => {
+  blobs = simularBlobs();
+});
+afterEach(() => blobs.restaurar());
 
 const API = '/api/consultorio-assistencial/prontuarios';
 const ID_PACIENTE = '00000000-0000-4000-8000-0000000000b1';
@@ -306,15 +313,14 @@ describe('Atendimento: exames, anexos, documentos, assinatura e versões (#151)'
   });
 
   it('exame: baixa pelo link temporário e exclui com confirmação (antes de assinar)', async () => {
-    const aberto = vi.fn();
-    vi.stubGlobal('open', aberto);
     let excluiu = false;
     const fetchMock = api(atendimento(), {
       [`${BASE}/anexos/${ID_ANEXO}/link`]: () =>
         json({
-          url: '/api/arquivos/x/conteudo?expira=1&assinatura=y',
+          url: '/api/arquivos/x/conteudo',
           expiraEm: '2026-11-24T12:00:00.000Z',
         }),
+      '/api/arquivos/x/conteudo': () => respostaArquivo(),
       [`${BASE}/anexos/${ID_ANEXO}`]: (init) => {
         if (init?.method === 'DELETE') excluiu = true;
         return json(ANEXO);
@@ -323,13 +329,7 @@ describe('Atendimento: exames, anexos, documentos, assinatura e versões (#151)'
     const { user, dialogo } = await abrirDetalhe(fetchMock);
 
     await user.click(await within(dialogo).findByRole('button', { name: /Baixar hemograma/ }));
-    await waitFor(() =>
-      expect(aberto).toHaveBeenCalledWith(
-        '/api/arquivos/x/conteudo?expira=1&assinatura=y',
-        '_blank',
-        'noopener,noreferrer',
-      ),
-    );
+    await waitFor(() => expect(blobs.salvos).toHaveBeenCalled());
 
     await user.click(within(dialogo).getByRole('button', { name: /Excluir hemograma/ }));
     const confirmacao = await screen.findByRole('alertdialog');

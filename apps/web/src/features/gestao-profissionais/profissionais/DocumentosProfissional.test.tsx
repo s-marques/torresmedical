@@ -1,3 +1,4 @@
+import { arquivo as respostaArquivo, simularBlobs } from '@/test/arquivos';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -8,13 +9,19 @@ import {
   type UsuarioSessao,
 } from '@torres/shared';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { entrar } from '@/lib/auth/sessao';
 import { apiFalsa, chamadasPara, json, sessaoJson, USUARIO_TESTE } from '@/test/render-app';
 import { DocumentosProfissional } from './DocumentosProfissional';
 
 vi.setConfig({ testTimeout: 20_000 });
+
+let blobs: ReturnType<typeof simularBlobs>;
+beforeEach(() => {
+  blobs = simularBlobs();
+});
+afterEach(() => blobs.restaurar());
 
 const PROF = '00000000-0000-4000-8000-0000000000b1';
 const DOC_1 = '00000000-0000-4000-8000-0000000000d1';
@@ -212,16 +219,15 @@ describe('Documentos do profissional', () => {
   });
 
   it('baixa o documento pelo link temporário da API', async () => {
-    const abrir = vi.fn();
-    vi.stubGlobal('open', abrir);
     const { user } = await renderSecao({
       rotas: {
         [URL]: () => lista(),
         [`${URL}/${DOC_1}/link`]: () =>
           json({
-            url: `/api/arquivos/${ARQUIVO}/conteudo?expira=1&assinatura=x`,
+            url: `/api/arquivos/${ARQUIVO}/conteudo`,
             expiraEm: '2026-11-24T12:05:00.000Z',
           }),
+        [`/api/arquivos/${ARQUIVO}/conteudo`]: () => respostaArquivo(),
       },
     });
 
@@ -229,13 +235,7 @@ describe('Documentos do profissional', () => {
       await screen.findByRole('button', { name: 'Baixar Registro no conselho (CRM, CRN…)' }),
     );
 
-    await waitFor(() =>
-      expect(abrir).toHaveBeenCalledWith(
-        `/api/arquivos/${ARQUIVO}/conteudo?expira=1&assinatura=x`,
-        '_blank',
-        'noopener,noreferrer',
-      ),
-    );
+    await waitFor(() => expect(blobs.salvos).toHaveBeenCalled());
   });
 
   it('sem permissão de editar e de validar, só mostra o download', async () => {

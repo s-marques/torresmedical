@@ -1,11 +1,18 @@
+import { arquivo as respostaArquivo, simularBlobs } from '@/test/arquivos';
 import { PERMISSOES, PREFERENCIAS_PADRAO, type ContaPagar } from '@torres/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { aplicarIdioma } from '@/lib/i18n';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 vi.setConfig({ testTimeout: 20_000 });
+
+let blobs: ReturnType<typeof simularBlobs>;
+beforeEach(() => {
+  blobs = simularBlobs();
+});
+afterEach(() => blobs.restaurar());
 
 const API = '/api/financeiro/contas-pagar';
 const ID_COM_ANEXOS = '00000000-0000-4000-8000-0000000000c1';
@@ -77,11 +84,7 @@ function api(
   usuario = USUARIO_TESTE,
 ) {
   const link = (arquivo: string) => ({
-    [`/api/arquivos/${arquivo}/link`]: () =>
-      json({
-        url: `https://arquivos.example.com/${arquivo}.pdf`,
-        expiraEm: '2026-12-15T00:00:00.000Z',
-      }),
+    [`/api/arquivos/${arquivo}/conteudo`]: () => respostaArquivo(),
   });
   return apiFalsa({
     usuario,
@@ -129,13 +132,9 @@ describe('Aprovação de Contas a Pagar: tela dedicada (#379)', () => {
     expect(within(painel).getByText('Distribuidora Alfa')).toBeVisible();
     expect(within(painel).getByText('NF-77')).toBeVisible();
     expect(within(painel).getByText('Documentos anexados (2)')).toBeVisible();
-    expect(await within(painel).findByRole('link', { name: 'Abrir boleto.pdf' })).toHaveAttribute(
-      'href',
-      `https://arquivos.example.com/${ARQ_1}.pdf`,
-    );
-    expect(
-      await within(painel).findByRole('link', { name: 'Abrir comprovante.pdf' }),
-    ).toHaveAttribute('href', `https://arquivos.example.com/${ARQ_2}.pdf`);
+    await user.click(await within(painel).findByRole('button', { name: 'Abrir boleto.pdf' }));
+    await waitFor(() => expect(blobs.salvos).toHaveBeenCalled());
+    expect(within(painel).getByRole('button', { name: 'Abrir comprovante.pdf' })).toBeVisible();
   });
 
   it('conta sem anexos mostra o aviso para conferir com quem lançou', async () => {

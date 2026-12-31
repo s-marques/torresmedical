@@ -1,3 +1,4 @@
+import { baixarArquivo } from '@/lib/api/download';
 import type {
   Atendimento,
   AtendimentoAnexo,
@@ -63,7 +64,7 @@ export function SecaoAnexos({ atendimento }: Readonly<SecaoProps>) {
   async function baixar(anexo: AtendimentoAnexo) {
     try {
       const link = await linkDoAnexo(pacienteId, atendimentoId, anexo.id);
-      window.open(link.url, '_blank', 'noopener,noreferrer');
+      await baixarArquivo(link.url);
     } catch {
       toast.error(t('atendimentoRegistros.mensagens.erroBaixar'));
     }

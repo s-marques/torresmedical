@@ -371,7 +371,7 @@ describe('Documentos do profissional (e2e)', () => {
         .get(url(profissionalId, `/${doc.id}/link`))
         .expect(200);
       const link = arquivoLinkSchema.parse(res.body);
-      expect(link.url).toContain(`/api/arquivos/${doc.arquivoId}/conteudo?`);
+      expect(link.url).toContain(`/api/arquivos/${doc.arquivoId}/conteudo`);
     });
 
     it('404 documento inexistente; 403 sem permissão ou fora do escopo', async () => {

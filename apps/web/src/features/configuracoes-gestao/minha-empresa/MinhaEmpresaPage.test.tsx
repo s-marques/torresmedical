@@ -1,3 +1,4 @@
+import { arquivo as respostaArquivo, simularBlobs } from '@/test/arquivos';
 import {
   PREFERENCIAS_PADRAO,
   type DiaHorario,
@@ -7,12 +8,18 @@ import {
 } from '@torres/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { definirFusoClinica, fusoClinica } from '@/lib/fuso-clinica';
 import { aplicarIdioma } from '@/lib/i18n';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
 
 vi.setConfig({ testTimeout: 20_000 });
+
+let blobs: ReturnType<typeof simularBlobs>;
+beforeEach(() => {
+  blobs = simularBlobs();
+});
+afterEach(() => blobs.restaurar());
 
 const API_BASE = '/api/configuracoes-gestao/minha-empresa';
 const API_UNIDADES = '/api/configuracoes-gestao/unidades';
@@ -166,8 +173,7 @@ describe('Minha Empresa (/settings/empresa)', () => {
         [`${API_BASE}/usuarios`]: () => json({ data: [] }),
         [`${API_BASE}/horarios`]: () => json({ data: diasFechados() }),
         [API_UNIDADES]: () => paginaUnidades(),
-        '/api/arquivos/00000000-0000-4000-8000-0000000000f1/link': () =>
-          json({ url: 'https://exemplo.test/logo.png', expiraEm: '2026-10-15T12:15:00.000Z' }),
+        '/api/arquivos/00000000-0000-4000-8000-0000000000f1/conteudo': () => respostaArquivo(),
       },
     });
     renderTela(fetchMock);
@@ -176,7 +182,7 @@ describe('Minha Empresa (/settings/empresa)', () => {
     expect(screen.getByLabelText('E-mail')).toHaveValue('');
     expect(await screen.findByAltText('Logo da empresa')).toHaveAttribute(
       'src',
-      'https://exemplo.test/logo.png',
+      expect.stringContaining('blob:'),
     );
   });
 

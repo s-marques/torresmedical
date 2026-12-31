@@ -5,7 +5,6 @@ import {
   ARQUIVO_MAX_BYTES,
   ARQUIVO_USOS,
   ARQUIVO_VAZIO_MENSAGEM,
-  arquivoConteudoQuerySchema,
   arquivoUsoConfig,
   descreverFormatos,
   extensaoArquivo,
@@ -80,20 +79,5 @@ describe('uploadArquivoQuerySchema', () => {
     expect(uploadArquivoQuerySchema.safeParse({ uso: 'x' }).error?.issues[0]?.message).toBe(
       'Uso de arquivo inválido',
     );
-  });
-});
-
-describe('arquivoConteudoQuerySchema', () => {
-  it('converte a expiração e confere o formato da assinatura', () => {
-    const assinatura = 'a'.repeat(43);
-    expect(arquivoConteudoQuerySchema.parse({ expira: '1700000000', assinatura })).toEqual({
-      expira: 1700000000,
-      assinatura,
-    });
-    const invalido = arquivoConteudoQuerySchema.safeParse({ expira: 'x', assinatura: 'curta' });
-    expect(invalido.error?.issues.map((i) => i.message)).toEqual([
-      'Link inválido',
-      'Link inválido',
-    ]);
   });
 });

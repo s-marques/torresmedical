@@ -1,3 +1,4 @@
+import { baixarArquivo } from '@/lib/api/download';
 import { validarArquivo, type ContratoSala } from '@torres/shared';
 import { DownloadIcon, Loader2Icon, UploadIcon, XCircleIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -44,7 +45,7 @@ export function PdfContrato({ contrato }: Readonly<{ contrato: ContratoSala }>) 
   async function abrir(arquivoId: string) {
     try {
       const link = await linkDoPdf(arquivoId);
-      window.open(link.url, '_blank', 'noopener,noreferrer');
+      await baixarArquivo(link.url);
     } catch {
       toast.error('Não foi possível abrir o PDF.');
     }

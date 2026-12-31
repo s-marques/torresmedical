@@ -362,7 +362,8 @@ describe('Prontuários: anexos, documentos, assinatura e versões (e2e)', () => 
             .expect(200)
         ).body,
       );
-      const download = await request(app.getHttpServer()).get(link.url).expect(200);
+      const download = await comUsuario(app, medicoA).get(link.url).expect(200);
+      await request(app.getHttpServer()).get(link.url).expect(401);
       expect(download.headers['content-type']).toContain('application/pdf');
       expect(Buffer.from(download.body as Buffer).toString()).toContain('%PDF-1.7');
 
@@ -409,11 +410,14 @@ describe('Prontuários: anexos, documentos, assinatura e versões (e2e)', () => 
         .expect(404);
     });
 
-    it('os endpoints genéricos de arquivos não entregam o exame (uso privado)', async () => {
+    it('o conteúdo do exame só sai para quem acessa o atendimento', async () => {
       const arquivoId = await enviarArquivo(medicoA);
-      await comUsuario(app, medicoB).get(`/api/arquivos/${arquivoId}/link`).expect(403);
-      await comUsuario(app, medicoB).get(`/api/arquivos/${arquivoId}`).expect(403);
-      await comUsuario(app, medicoB).delete(`/api/arquivos/${arquivoId}`).expect(403);
+      await comUsuario(app, medicoA).post(url('/anexos')).send(corpo(arquivoId)).expect(201);
+      const conteudo = `/api/arquivos/${arquivoId}/conteudo`;
+
+      await comUsuario(app, medicoA).get(conteudo).expect(200);
+      await comUsuario(app, medicoB).get(conteudo).expect(403);
+      await comUsuario(app, medicoB).delete(`/api/arquivos/${arquivoId}`).expect(404);
     });
 
     it('exclui antes de assinar; depois da assinatura mantém (409) mas aceita novo exame', async () => {

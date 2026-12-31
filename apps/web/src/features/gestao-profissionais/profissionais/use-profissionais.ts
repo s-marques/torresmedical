@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  arquivoLinkSchema,
   bloqueioAgendaSchema,
   bloqueiosResponseSchema,
   contratosProfissionalResponseSchema,
@@ -82,17 +81,7 @@ export function useDefinirArquivoProfissional(id: string) {
   );
 }
 
-/** Link temporário para exibir um arquivo (`<img src>`). */
-export function useLinkArquivo(arquivoId: string | null) {
-  return useQuery({
-    queryKey: ['arquivo-link', arquivoId],
-    enabled: arquivoId !== null,
-    // O link expira (5 min): não reaproveita um link velho.
-    staleTime: 60_000,
-    queryFn: ({ signal }) =>
-      apiFetch(`/api/arquivos/${arquivoId}/link`, { schema: arquivoLinkSchema, signal }),
-  });
-}
+export { useLinkArquivo } from '@/hooks/use-link-arquivo';
 
 // ---------------------------------------------------------------------------------------------
 // Contratos de sala (somente leitura, issue #140)
