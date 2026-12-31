@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp } from '@/test/render-app';
+import { fixarAgora } from '@/test/relogio';
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -357,6 +358,8 @@ describe('Mensalidades (/mensalidades)', () => {
   });
 
   it('Gerar Títulos do Mês: abre com mês e ano atuais, envia a competência e mostra o resumo', async () => {
+    // 23h de 31/12 em Brasília; no navegador (UTC ou a leste) já é janeiro.
+    fixarAgora('2027-01-01T02:00:00Z');
     const corpos: unknown[] = [];
     const { user } = renderTela(
       apiMensalidades((metodo, caminho, corpo) => {
@@ -370,15 +373,11 @@ describe('Mensalidades (/mensalidades)', () => {
     expect(modal).toHaveTextContent(
       'Selecione o mês e ano para gerar os títulos a receber das mensalidades ativas.',
     );
-    const hoje = new Date();
-    expect(within(modal).getByRole('combobox', { name: 'Ano' })).toHaveTextContent(
-      String(hoje.getFullYear()),
-    );
+    expect(within(modal).getByRole('combobox', { name: 'Ano' })).toHaveTextContent('2026');
     await user.click(within(modal).getByRole('button', { name: 'Gerar Títulos' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    const competencia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
-    expect(corpos).toEqual([{ competencia }]);
+    expect(corpos).toEqual([{ competencia: '2026-12' }]);
     expect(
       await screen.findByText(
         '3 título(s) gerado(s) para 11/2026; 2 mensalidade(s) já tinham título no mês.',
@@ -387,6 +386,7 @@ describe('Mensalidades (/mensalidades)', () => {
   });
 
   it('Gerar Títulos do Mês: permite escolher outro mês e Cancelar fecha sem enviar', async () => {
+    fixarAgora('2026-06-15T12:00:00Z');
     const { fetchMock, user } = renderTela();
     await screen.findByText('Cliente Teste');
 
@@ -406,7 +406,7 @@ describe('Mensalidades (/mensalidades)', () => {
     );
     const [, init] = escritas(fetchMock, `${API}/gerar-titulos`, 'POST')[0] ?? [];
     expect(JSON.parse(String(init?.body))).toEqual({
-      competencia: `${new Date().getFullYear()}-12`,
+      competencia: '2026-12',
     });
   });
 });

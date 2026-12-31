@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
+import { fixarAgora } from '@/test/relogio';
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -103,13 +104,13 @@ describe('Indicadores Financeiros (/financeiro/indicadores)', () => {
   });
 
   it('busca o mês atual ao abrir e de novo ao trocar o mês', async () => {
+    // 23h de 31/12 em Brasília; no navegador (UTC ou a leste) já é janeiro.
+    fixarAgora('2027-01-01T02:00:00Z');
     const { fetchMock } = renderTela();
-    const hoje = new Date();
-    const atual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
 
     const campo = await screen.findByLabelText('Mês');
-    expect(campo).toHaveValue(atual);
-    expect(chamadasPara(fetchMock, API)[0]?.[0]).toContain(`mes=${atual}`);
+    expect(campo).toHaveValue('2026-12');
+    expect(chamadasPara(fetchMock, API)[0]?.[0]).toContain('mes=2026-12');
 
     fireEvent.change(campo, { target: { value: '2026-10' } });
 
