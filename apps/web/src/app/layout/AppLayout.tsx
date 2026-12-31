@@ -5,11 +5,13 @@ import { usePermissoes } from '@/lib/auth/use-sessao';
 import { AppHeader } from './AppHeader';
 import { AppSidebar } from './AppSidebar';
 import { CommandPalette } from './CommandPalette';
+import { useTituloDaAba } from './use-titulo-da-aba';
 
 /** Layout das telas autenticadas: menu lateral, cabeçalho e a página da rota. */
 export function AppLayout() {
   const [buscaAberta, setBuscaAberta] = useState(false);
   const permissoes = usePermissoes();
+  useTituloDaAba();
 
   return (
     <SidebarProvider>
