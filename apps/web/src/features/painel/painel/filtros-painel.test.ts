@@ -37,6 +37,12 @@ describe('filtros na URL', () => {
     });
   });
 
+  it('o mês padrão é o da clínica, não o do navegador', () => {
+    // 23h de 31/12 em Brasília; em UTC e a leste já é janeiro.
+    const virada = new Date('2027-01-01T02:00:00Z');
+    expect(filtrosDaUrl(new URLSearchParams(), virada).mes).toBe('2026-12');
+  });
+
   it('valores inválidos voltam ao padrão', () => {
     const filtros = filtrosDaUrl(new URLSearchParams('aba=x&modo=y&mes=2026-99&base=z'), HOJE);
     expect(filtros).toMatchObject({

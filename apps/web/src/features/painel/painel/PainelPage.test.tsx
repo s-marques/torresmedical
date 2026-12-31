@@ -8,7 +8,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiFalsa, chamadasPara, json, renderApp, USUARIO_TESTE } from '@/test/render-app';
-import { mesDe } from './filtros-painel';
+import { fixarAgora } from '@/test/relogio';
 
 const API = (aba: AbaPainel) => `/api/painel/dashboard/${aba}`;
 const PERIODO = { de: '2026-10-01', ate: '2026-10-31' };
@@ -303,6 +303,8 @@ describe('aba Hoje (#170)', () => {
 
 describe('Painel (/)', () => {
   it('na aba Executivo, com o mês atual, e mostra indicadores, meta, alerta e tabelas', async () => {
+    // 23h de 31/12 em Brasília; no navegador (UTC ou a leste) já é janeiro.
+    fixarAgora('2027-01-01T02:00:00Z');
     const fetchMock = api();
     renderApp('/?aba=executivo', fetchMock);
 
@@ -329,7 +331,7 @@ describe('Painel (/)', () => {
 
     expect(consulta(fetchMock, 'executivo')).toEqual({
       modo: 'mes',
-      mes: mesDe(new Date()),
+      mes: '2026-12',
       base: 'recebimento',
     });
   });
@@ -351,6 +353,8 @@ describe('Painel (/)', () => {
   });
 
   it('mês e base só valem ao clicar em Buscar', async () => {
+    // 23h de 31/12 em Brasília; no navegador (UTC ou a leste) já é janeiro.
+    fixarAgora('2027-01-01T02:00:00Z');
     const user = userEvent.setup();
     const fetchMock = api();
     const { router } = renderApp('/?aba=executivo', fetchMock);

@@ -39,10 +39,6 @@ export function rotuloDoMes(mes: string): string {
   return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} de ${ano}`;
 }
 
-export function mesDe(data: Date): string {
-  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`;
-}
-
 export function mesesDisponiveis(hoje = new Date()): string[] {
   const atual = mesAtualISO(hoje);
   return Array.from({ length: QUANTIDADE_MESES }, (_, i) => somarMesesISO(atual, -i));
@@ -83,7 +79,7 @@ export function filtrosDaUrl(params: URLSearchParams, hoje = new Date()): Filtro
   return {
     aba: escolher(params.get('aba'), ABAS_PAINEL, 'hoje'),
     modo: escolher(params.get('modo'), MODOS_PERIODO, 'mes'),
-    mes: mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : mesDe(hoje),
+    mes: mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : mesAtualISO(hoje),
     de: params.get('de') ?? '',
     ate: params.get('ate') ?? '',
     base: escolher(params.get('base'), BASES_PERIODO, 'recebimento'),
