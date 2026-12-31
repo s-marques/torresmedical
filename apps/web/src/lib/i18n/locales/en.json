@@ -2452,6 +2452,11 @@
     }
   },
   "contasPagar": {
+    "grupos": {
+      "lancamento": "Entry",
+      "pagamento": "Payment",
+      "parcelamento": "Installments and document"
+    },
     "competencia": "Accounting period",
     "centroCusto": "Cost Center",
     "centroCustoPlaceholder": "Select (optional)",
