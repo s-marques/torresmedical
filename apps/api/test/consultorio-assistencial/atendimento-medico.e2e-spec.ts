@@ -19,6 +19,7 @@ import { comUsuario, criarUsuarioTeste, type UsuarioTeste } from '../utils/auth'
 import { createE2eApp } from '../utils/create-e2e-app';
 import { truncateAll } from '../utils/database';
 import { expectAudit, expectNoAudit } from '../utils/expect-audit';
+import { diaAtual } from '../../src/modules/gestao-profissionais/salas/competencia-cobranca';
 
 const BASE = '/api/consultorio-assistencial/atendimento-medico';
 const PERMISSOES = [
@@ -517,11 +518,11 @@ describe('Atendimento Médico (e2e)', () => {
   });
 
   describe('Voucher da permuta (#388)', () => {
-    /** Primeiro dia do mês corrente: com data de fim aberta, o total é 1 mês de vouchers. */
-    const primeiroDiaDoMes = () => {
-      const hoje = new Date();
-      return new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1));
-    };
+    /**
+     * Primeiro dia do mês corrente na data da clínica, a mesma que o service usa: com data de fim
+     * aberta, o total é 1 mês de vouchers. O mês em UTC vira três horas antes.
+     */
+    const primeiroDiaDoMes = () => new Date(`${diaAtual().slice(0, 7)}-01T00:00:00.000Z`);
 
     async function contratoDePermuta(
       profissionalId: string,
