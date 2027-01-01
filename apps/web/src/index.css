@@ -20,7 +20,7 @@
   --card-foreground: oklch(0.26 0.01 107);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.26 0.01 107);
-  --primary: oklch(0.55 0.085 83.25);
+  --primary: oklch(0.528 0.085 83.25);
   --primary-foreground: oklch(0.99 0.003 95);
   --secondary: oklch(0.955 0.006 95);
   --secondary-foreground: oklch(0.3 0.012 107);
@@ -28,7 +28,11 @@
   --muted-foreground: oklch(0.501 0.012 106.84);
   --accent: oklch(0.95 0.02 85);
   --accent-foreground: oklch(0.3 0.012 107);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.519 0.245 27.325);
+  --success: oklch(0.506 0.118 165.612);
+  --warning: oklch(0.537 0.163 48.998);
+  --info: oklch(0.488 0.243 264.376);
+  --highlight: oklch(0.491 0.27 292.581);
   --border: oklch(0.91 0.007 95);
   --input: oklch(0.91 0.007 95);
   --ring: oklch(0.748 0.081 83.25);
@@ -61,6 +65,10 @@
   --accent: oklch(0.29 0.01 107);
   --accent-foreground: oklch(0.96 0.005 95);
   --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.845 0.143 164.978);
+  --warning: oklch(0.879 0.169 91.605);
+  --info: oklch(0.809 0.105 251.813);
+  --highlight: oklch(0.811 0.111 293.571);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.748 0.081 83.25);
@@ -82,22 +90,22 @@
  * `data-cor` e `data-densidade` (src/lib/aparencia.ts e o script do index.html).
  */
 :root[data-cor='esmeralda'] {
-  --primary: oklch(0.527 0.154 150.069);
+  --primary: oklch(0.503 0.154 150.069);
   --ring: oklch(0.627 0.194 149.214);
   --sidebar-primary: oklch(0.723 0.192 149.579);
   --sidebar-ring: oklch(0.627 0.194 149.214);
 }
 :root.dark[data-cor='esmeralda'] {
-  --primary: oklch(0.627 0.194 149.214);
+  --primary: oklch(0.635 0.194 149.214);
 }
 :root[data-cor='azul'] {
-  --primary: oklch(0.546 0.245 262.881);
+  --primary: oklch(0.538 0.245 262.881);
   --ring: oklch(0.623 0.214 259.815);
   --sidebar-primary: oklch(0.707 0.165 254.624);
   --sidebar-ring: oklch(0.623 0.214 259.815);
 }
 :root.dark[data-cor='azul'] {
-  --primary: oklch(0.623 0.214 259.815);
+  --primary: oklch(0.679 0.214 259.815);
 }
 :root[data-cor='violeta'] {
   --primary: oklch(0.541 0.281 293.009);
@@ -106,19 +114,19 @@
   --sidebar-ring: oklch(0.606 0.25 292.717);
 }
 :root.dark[data-cor='violeta'] {
-  --primary: oklch(0.606 0.25 292.717);
+  --primary: oklch(0.708 0.25 292.717);
 }
 :root[data-cor='rosa'] {
-  --primary: oklch(0.592 0.249 0.584);
+  --primary: oklch(0.522 0.249 0.584);
   --ring: oklch(0.656 0.241 354.308);
   --sidebar-primary: oklch(0.718 0.202 349.761);
   --sidebar-ring: oklch(0.656 0.241 354.308);
 }
 :root.dark[data-cor='rosa'] {
-  --primary: oklch(0.656 0.241 354.308);
+  --primary: oklch(0.704 0.241 354.308);
 }
 :root[data-cor='laranja'] {
-  --primary: oklch(0.646 0.222 41.116);
+  --primary: oklch(0.54 0.222 41.116);
   --ring: oklch(0.705 0.213 47.604);
   --sidebar-primary: oklch(0.75 0.183 55.934);
   --sidebar-ring: oklch(0.705 0.213 47.604);
@@ -166,6 +174,10 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-highlight: var(--highlight);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

@@ -27,28 +27,19 @@ do valor e este documento, da regra de uso.
 | Fundo, texto, superfície | `--background`, `--foreground`, `--card`, `--popover` | Vigente |
 | Texto de apoio | `--muted-foreground` | Vigente |
 | Destrutivo | `--destructive` | Vigente |
-| Sucesso, alerta, informação | `--success`, `--warning`, `--info` | **Meta**: hoje o `StatusBadge` usa cores do Tailwind |
+| Sucesso, alerta, informação, destaque | `--success`, `--warning`, `--info`, `--highlight` | Vigente no `StatusBadge` |
 
 Regras:
 
 - **Meta:** não usar cor crua do Tailwind (`emerald-700`, `red-50`) em tela; usar token.
 - **Vigente:** status sempre tem texto, nunca só cor. Use `StatusBadge` com o `tom`.
-- **Meta:** texto comum com contraste mínimo de 4,5:1 nos dois temas.
+- **Vigente nos tokens:** texto comum com contraste mínimo de 4,5:1 nos dois temas.
 
-### Contraste medido
+### Contraste
 
-Calculado a partir dos valores do `index.css` (conversão de OKLCH para sRGB).
-
-| Par | Claro | Escuro |
-|---|---|---|
-| Texto sobre o fundo | 14,86 | 16,44 |
-| Texto de apoio sobre o fundo | 5,71 | 7,45 |
-| Texto do botão primário (cor Torres) | 4,75 | 8,04 |
-| Primária como texto sobre `--accent` | **4,22** | 6,26 |
-
-Nos esquemas de cores escolhidos em Configurações, o texto do botão primário fica abaixo de 4,5:1
-em três casos: **rosa** no claro (4,42), **laranja** no claro (3,49) e **violeta** no escuro (4,11).
-Ajustar esses tons é **meta**.
+O teste `apps/web/src/lib/contraste-tema.test.ts` calcula, a partir do `index.css`, o contraste da
+cor primária (todos os esquemas, claro e escuro) e dos selos de status, e exige 4,5:1. Ao mudar
+um desses tokens, rode o teste.
 
 ## Tipografia
 
